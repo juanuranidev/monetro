@@ -11,6 +11,8 @@ import { AccountDetailPage } from './features/accounts/account-detail-page';
 import { AccountsPage } from './features/accounts/accounts-page';
 import { CategoriesPage } from './features/categories/categories-page';
 import { DashboardPage } from './features/dashboard/dashboard-page';
+import { RulesPage } from './features/rules/rules-page';
+import { SettingsPage } from './features/settings/settings-page';
 import { TransactionsPage } from './features/transactions/transactions-page';
 import { LoginPage } from './features/auth/login-page';
 import { RegisterPage } from './features/auth/register-page';
@@ -42,7 +44,8 @@ const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
   beforeLoad: async ({ context }) => {
-    if (!(await context.queryClient.ensureQueryData(sessionQuery))) throw redirect({ to: '/login' });
+    if (!(await context.queryClient.ensureQueryData(sessionQuery)))
+      throw redirect({ to: '/login' });
   },
   component: AppLayout,
 });
@@ -71,6 +74,18 @@ const accountsRoute = createRoute({
   component: AccountsPage,
 });
 
+const rulesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/reglas',
+  component: RulesPage,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/configuracion',
+  component: SettingsPage,
+});
+
 const categoriesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/categorias',
@@ -88,6 +103,8 @@ export function createAppRouter(queryClient: QueryClient) {
         accountsRoute,
         accountDetailRoute,
         categoriesRoute,
+        rulesRoute,
+        settingsRoute,
       ]),
     ]),
     context: { queryClient },

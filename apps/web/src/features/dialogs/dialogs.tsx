@@ -1,16 +1,25 @@
-import type { Account, Category, CreditCard, Transaction, TransactionType } from '@monetro/shared';
+import type {
+  Account,
+  Category,
+  CreditCard,
+  Rule,
+  Transaction,
+  TransactionType,
+} from '@monetro/shared';
 import { createContext, type ReactNode, use, useState } from 'react';
 import { FormDialog } from '@/components/form-dialog';
 import { AccountForm } from '@/features/accounts/account-form';
 import { CardForm } from '@/features/accounts/card-form';
 import { CategoryForm } from '@/features/categories/category-form';
+import { RuleForm } from '@/features/rules/rule-form';
 import { TransactionForm } from '@/features/transactions/transaction-form';
 
 export type DialogRequest =
   | { kind: 'transaction'; transaction?: Transaction; type?: TransactionType; accountId?: string }
   | { kind: 'account'; account?: Account }
   | { kind: 'card'; card?: CreditCard; accountId?: string }
-  | { kind: 'category'; category?: Category };
+  | { kind: 'category'; category?: Category }
+  | { kind: 'rule'; rule?: Rule };
 
 const DialogsContext = createContext<(request: DialogRequest) => void>(() => {});
 
@@ -31,6 +40,8 @@ function titleFor(r: DialogRequest) {
       return r.card ? 'Editar tarjeta' : 'Nueva tarjeta';
     case 'category':
       return r.category ? 'Editar categoría' : 'Nueva categoría';
+    case 'rule':
+      return r.rule ? 'Editar regla' : 'Nueva regla';
   }
 }
 
@@ -63,6 +74,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
         {request?.kind === 'card' && (
           <CardForm card={request.card} defaultAccountId={request.accountId} onDone={close} />
         )}
+        {request?.kind === 'rule' && <RuleForm rule={request.rule} onDone={close} />}
         {request?.kind === 'category' && (
           <CategoryForm category={request.category} onDone={close} />
         )}

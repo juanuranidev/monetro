@@ -40,11 +40,28 @@ export class TransactionsRepository {
     return rows.map(toEntity);
   }
 
-  async find(userId: string, id: string) {
-    const [row] = await this.db
+  async listAll(userId: string) {
+    const rows = await this.db
       .select()
       .from(transactions)
+      .where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt)));
+    return rows.map(toEntity);
+  }
+
+  /** Cambia campos que no afectan las invariantes del movimiento (categoría, exclusión, descripción). */
+  async patch(
+    userId: string,
+    id: string,
+    change: { categoryId?: string; excludeFromStats?: boolean; description?: string },
+  ) {
+    await this.db
+      .update(transactions)
+      .set({ ...change, updatedAt: new Date() })
       .where(this.owned(userId, id));
+  }
+
+  async find(userId: string, id: string) {
+    const [row] = await this.db.select().from(transactions).where(this.owned(userId, id));
     return row && toEntity(row);
   }
 

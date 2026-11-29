@@ -44,7 +44,11 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
           control={form.control}
           name="emoji"
           render={({ field }) => (
-            <EmojiPicker label="Ícono de la cuenta" value={field.value ?? '🏦'} onChange={field.onChange} />
+            <EmojiPicker
+              label="Ícono de la cuenta"
+              value={field.value ?? '🏦'}
+              onChange={field.onChange}
+            />
           )}
         />
         <div className="flex-1">

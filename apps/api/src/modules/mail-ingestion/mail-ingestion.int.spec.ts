@@ -1,0 +1,151 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { v7 as uuidv7 } from 'uuid';
+import { AppModule } from '../../app.module.js';
+import { setupApp } from '../../app.setup.js';
+import { encrypt } from '../../common/crypto.js';
+import { DB, type Db } from '../../database/database.module.js';
+import { mailboxes } from './infrastructure/mail.schema.js';
+import { MailIngestionService } from './mail-ingestion.service.js';
+import { BANK_PARSERS, type BankParser, type IncomingMail } from './parsers/bank-parser.js';
+
+// Plantilla de prueba: "Compra $ 1234,50 tarjeta 4321" desde avisos@banco.test.
+const fakeParser: BankParser = {
+  id: 'fake',
+  senders: ['avisos@banco.test'],
+  canParse: (m) => m.from === 'avisos@banco.test',
+  parse: (m) => {
+    const match = /Compra \$ ([\d.]+,\d{2}) tarjeta (\d{4})/.exec(m.text);
+    if (!match) return null;
+    return {
+      type: 'expense',
+      amount: match[1]!.replace(/\./g, '').replace(',', '.'),
+      currency: 'ARS',
+      description: m.subject,
+      occurredAt: m.date,
+      cardLastFour: match[2]!,
+    };
+  },
+};
+
+const mail = (over: Partial<IncomingMail>): IncomingMail => ({
+  messageId: `<${uuidv7()}@banco.test>`,
+  from: 'avisos@banco.test',
+  subject: 'Consumo en COTO',
+  date: new Date('2026-11-20T15:00:00-03:00'),
+  text: 'Compra $ 1.234,50 tarjeta 4321',
+  html: '',
+  ...over,
+});
+
+describe('importación por mail', () => {
+  let app: INestApplication;
+  let auth: { Authorization: string };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(BANK_PARSERS)
+      .useValue([fakeParser])
+      .compile();
+    app = moduleRef.createNestApplication();
+    setupApp(app);
+    await app.init();
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Mail',
+        email: `mail-${Date.now()}@monetro.test`,
+        password: 'clave-segura-123',
+      })
+      .expect(201);
+    auth = { Authorization: `Bearer ${res.body.accessToken}` };
+  });
+  afterAll(() => app.close());
+
+  const http = () => request(app.getHttpServer());
+
+  it('crea movimientos pendientes, asigna la tarjeta y no duplica', async () => {
+    const account = (
+      await http()
+        .post('/api/accounts')
+        .set(auth)
+        .send({ name: 'Banco', currency: 'ARS' })
+        .expect(201)
+    ).body;
+    const card = (
+      await http()
+        .post('/api/credit-cards')
+        .set(auth)
+        .send({
+          accountId: account.id,
+          name: 'Visa',
+          brand: 'visa',
+          level: 'gold',
+          lastFour: '4321',
+        })
+        .expect(201)
+    ).body;
+    const userId = (await http().get('/api/users/me').set(auth)).body.id as string;
+
+    const db = app.get<Db>(DB);
+    const [mailbox] = await db
+      .insert(mailboxes)
+      .values({
+        id: uuidv7(),
+        userId,
+        email: 'yo@gmail.com',
+        passwordSealed: encrypt('abcdabcdabcdabcd'),
+        defaultAccountId: account.id,
+      })
+      .returning();
+    const service = app.get(MailIngestionService);
+
+    const aviso = mail({});
+    await service.ingest(mailbox!, aviso);
+    await service.ingest(mailbox!, aviso); // mismo Message-ID: no se duplica
+    await service.ingest(mailbox!, mail({ from: 'otro@banco.test' }));
+    await service.ingest(mailbox!, mail({ text: 'Tu resumen ya está disponible' }));
+    await service.ingest(mailbox!, mail({ text: 'Compra $ 99,00 tarjeta 9999' }));
+
+    const txs = (await http().get('/api/transactions').set(auth).expect(200)).body;
+    expect(txs).toHaveLength(2);
+    const coto = txs.find((t: { amount: string }) => t.amount === '1234.5000');
+    expect(coto).toMatchObject({
+      status: 'pending_review',
+      source: 'email',
+      creditCardId: card.id,
+    });
+    // Tarjeta desconocida: va a la cuenta por defecto, sin tarjeta.
+    expect(txs.find((t: { amount: string }) => t.amount === '99.0000')).toMatchObject({
+      accountId: account.id,
+      creditCardId: null,
+    });
+
+    const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body;
+    expect(imports.map((i: { status: string }) => i.status).sort()).toEqual([
+      'ignored',
+      'ignored',
+      'imported',
+      'imported',
+    ]);
+    expect(imports.find((i: { detail: string | null }) => i.detail?.includes('9999'))).toBeTruthy();
+
+    // Con la preferencia en "confirmed", lo importado queda confirmado.
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ importMode: 'confirmed' })
+      .expect(200);
+    await service.ingest(mailbox!, mail({ text: 'Compra $ 10,00 tarjeta 4321' }));
+    const confirmed = (await http().get('/api/transactions').set(auth)).body.find(
+      (t: { amount: string }) => t.amount === '10.0000',
+    );
+    expect(confirmed.status).toBe('confirmed');
+
+    // Las casillas nunca exponen la contraseña.
+    const boxes = (await http().get('/api/mail/mailboxes').set(auth).expect(200)).body;
+    expect(JSON.stringify(boxes)).not.toContain('abcdabcd');
+    expect(boxes[0]).not.toHaveProperty('passwordSealed');
+  });
+});

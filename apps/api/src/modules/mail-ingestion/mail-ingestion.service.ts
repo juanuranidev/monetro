@@ -1,0 +1,286 @@
+import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
+import type {
+  ConnectMailboxInput,
+  ImportedEmail,
+  ImportStatus,
+  Mailbox,
+  UpdateMailboxInput,
+} from '@monetro/shared';
+import { connectMailboxSchema } from '@monetro/shared';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
+import { decrypt, encrypt } from '../../common/crypto.js';
+import { DomainError } from '../../common/domain-error.js';
+import { type Db, InjectDb } from '../../database/database.module.js';
+import { InjectJobs, type Jobs } from '../../jobs/jobs.module.js';
+import { AccountsApi } from '../accounts/index.js';
+import { TransactionsApi } from '../transactions/index.js';
+import { UsersApi } from '../users/index.js';
+import { fetchMails, verifyLogin } from './infrastructure/imap.js';
+import { importedEmails, mailboxes } from './infrastructure/mail.schema.js';
+import { BANK_PARSERS, type BankParser, type IncomingMail } from './parsers/bank-parser.js';
+
+const POLL_ALL = 'poll-mailboxes';
+const POLL_ONE = 'poll-mailbox';
+/** En la primera sincronización se miran los últimos 30 días. */
+const FIRST_SYNC_DAYS = 30;
+
+const notFound = () => new DomainError('NOT_FOUND', 'Casilla no encontrada');
+
+const toMailbox = (row: typeof mailboxes.$inferSelect): Mailbox => ({
+  id: row.id,
+  email: row.email,
+  defaultAccountId: row.defaultAccountId,
+  enabled: row.enabled,
+  lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
+  lastError: row.lastError,
+  createdAt: row.createdAt.toISOString(),
+});
+
+type MailboxRow = typeof mailboxes.$inferSelect;
+
+@Injectable()
+export class MailIngestionService implements OnApplicationBootstrap {
+  private readonly logger = new Logger('MailIngestion');
+
+  constructor(
+    @InjectDb() private readonly db: Db,
+    @InjectJobs() private readonly jobs: Jobs,
+    @Inject(BANK_PARSERS) private readonly parsers: BankParser[],
+    private readonly accounts: AccountsApi,
+    private readonly transactions: TransactionsApi,
+    private readonly users: UsersApi,
+  ) {}
+
+  /** Cada 5 minutos se encola una sincronización por casilla; nunca dos a la vez de la misma. */
+  async onApplicationBootstrap() {
+    if (!this.jobs.started) return;
+    const { boss } = this.jobs;
+    await boss.createQueue(POLL_ALL);
+    await boss.createQueue(POLL_ONE, { policy: 'stately', retryLimit: 2, retryBackoff: true });
+    await boss.schedule(POLL_ALL, '*/5 * * * *');
+    await boss.work(POLL_ALL, async () => {
+      const rows = await this.db
+        .select({ id: mailboxes.id })
+        .from(mailboxes)
+        .where(and(eq(mailboxes.enabled, true), isNull(mailboxes.deletedAt)));
+      for (const { id } of rows) await boss.send(POLL_ONE, { mailboxId: id }, { singletonKey: id });
+    });
+    await boss.work<{ mailboxId: string }>(POLL_ONE, async (jobs) => {
+      for (const job of jobs) await this.poll(job.data.mailboxId);
+    });
+  }
+
+  // --- Casillas
+
+  async list(userId: string) {
+    const rows = await this.db
+      .select()
+      .from(mailboxes)
+      .where(and(eq(mailboxes.userId, userId), isNull(mailboxes.deletedAt)))
+      .orderBy(mailboxes.createdAt);
+    return rows.map(toMailbox);
+  }
+
+  /** Prueba la conexión antes de guardar: así el usuario se entera ya si la contraseña está mal. */
+  async connect(userId: string, input: ConnectMailboxInput) {
+    const { email, appPassword, defaultAccountId } = connectMailboxSchema.parse(input);
+    await this.accounts.getPostableAccount(userId, {
+      accountId: defaultAccountId,
+      creditCardId: null,
+    });
+    const error = await verifyLogin(email, appPassword);
+    if (error) {
+      throw new DomainError(
+        'MAIL_CONNECTION_FAILED',
+        `Gmail rechazó el acceso. Revisá el email y la contraseña de aplicación. (${error})`,
+      );
+    }
+    const existing = await this.db
+      .select({ id: mailboxes.id })
+      .from(mailboxes)
+      .where(
+        and(eq(mailboxes.userId, userId), eq(mailboxes.email, email), isNull(mailboxes.deletedAt)),
+      );
+    if (existing.length) throw new DomainError('NAME_TAKEN', 'Esa casilla ya está conectada');
+    const [row] = await this.db
+      .insert(mailboxes)
+      .values({
+        id: uuidv7(),
+        userId,
+        email,
+        passwordSealed: encrypt(appPassword),
+        defaultAccountId,
+      })
+      .returning();
+    await this.requestSync(userId, row!.id);
+    return toMailbox(row!);
+  }
+
+  async update(userId: string, id: string, input: UpdateMailboxInput) {
+    if (input.defaultAccountId) {
+      await this.accounts.getPostableAccount(userId, {
+        accountId: input.defaultAccountId,
+        creditCardId: null,
+      });
+    }
+    const [row] = await this.db
+      .update(mailboxes)
+      .set({ ...input, updatedAt: new Date() })
+      .where(this.owned(userId, id))
+      .returning();
+    if (!row) throw notFound();
+    return toMailbox(row);
+  }
+
+  async remove(userId: string, id: string) {
+    const [row] = await this.db
+      .update(mailboxes)
+      .set({ deletedAt: new Date(), enabled: false })
+      .where(this.owned(userId, id))
+      .returning({ id: mailboxes.id });
+    if (!row) throw notFound();
+  }
+
+  /** Encola una sincronización ya (o la corre en el momento si la cola está apagada). */
+  async requestSync(userId: string, id: string) {
+    const [row] = await this.db
+      .select({ id: mailboxes.id })
+      .from(mailboxes)
+      .where(this.owned(userId, id));
+    if (!row) throw notFound();
+    if (this.jobs.started)
+      await this.jobs.boss.send(POLL_ONE, { mailboxId: id }, { singletonKey: id });
+    else await this.poll(id);
+  }
+
+  async listImports(userId: string, limit = 50): Promise<ImportedEmail[]> {
+    const rows = await this.db
+      .select()
+      .from(importedEmails)
+      .where(eq(importedEmails.userId, userId))
+      .orderBy(desc(importedEmails.createdAt))
+      .limit(limit);
+    return rows.map((r) => ({
+      id: r.id,
+      mailboxId: r.mailboxId,
+      from: r.from,
+      subject: r.subject,
+      receivedAt: r.receivedAt.toISOString(),
+      status: r.status,
+      detail: r.detail,
+      transactionId: r.transactionId,
+    }));
+  }
+
+  // --- Sincronización
+
+  /** Lee los avisos nuevos de una casilla y los importa. Deja el último error a la vista del usuario. */
+  async poll(mailboxId: string) {
+    const [mailbox] = await this.db
+      .select()
+      .from(mailboxes)
+      .where(and(eq(mailboxes.id, mailboxId), isNull(mailboxes.deletedAt)));
+    if (!mailbox?.enabled) return;
+    const startedAt = new Date();
+    const since = mailbox.lastSyncAt ?? new Date(Date.now() - FIRST_SYNC_DAYS * 86_400_000);
+    try {
+      const mails = fetchMails(
+        mailbox.email,
+        decrypt(mailbox.passwordSealed),
+        this.parsers.flatMap((p) => p.senders),
+        // IMAP filtra por día: se pide desde el día anterior y la deduplicación hace el resto.
+        new Date(since.getTime() - 86_400_000),
+        (messageId) => this.alreadyImported(mailbox.userId, messageId),
+      );
+      for await (const mail of mails) await this.ingest(mailbox, mail);
+      await this.db
+        .update(mailboxes)
+        .set({ lastSyncAt: startedAt, lastError: null })
+        .where(eq(mailboxes.id, mailbox.id));
+    } catch (e) {
+      const message = (e as { responseText?: string }).responseText ?? (e as Error).message;
+      this.logger.warn(`Casilla ${mailbox.id}: ${message}`);
+      await this.db
+        .update(mailboxes)
+        .set({ lastError: message })
+        .where(eq(mailboxes.id, mailbox.id));
+      throw e;
+    }
+  }
+
+  /**
+   * Procesa un mail: plantilla → cuenta o tarjeta → movimiento. Siempre deja un registro.
+   * Primero reserva el Message-ID (índice único): si ya estaba, no hace nada, así un mismo
+   * aviso nunca crea dos movimientos aunque se procese dos veces o en paralelo.
+   */
+  async ingest(mailbox: MailboxRow, mail: IncomingMail) {
+    const [claimed] = await this.db
+      .insert(importedEmails)
+      .values({
+        id: uuidv7(),
+        userId: mailbox.userId,
+        mailboxId: mailbox.id,
+        messageId: mail.messageId,
+        from: mail.from,
+        subject: mail.subject.slice(0, 300),
+        receivedAt: mail.date,
+        status: 'failed',
+        detail: 'Se cortó mientras se procesaba',
+      })
+      .onConflictDoNothing()
+      .returning({ id: importedEmails.id });
+    if (!claimed) return;
+
+    const record = (
+      status: ImportStatus,
+      detail: string | null,
+      transactionId: string | null = null,
+    ) =>
+      this.db
+        .update(importedEmails)
+        .set({ status, detail, transactionId })
+        .where(eq(importedEmails.id, claimed.id));
+
+    const parser = this.parsers.find((p) => p.canParse(mail));
+    if (!parser) return record('ignored', 'No hay una plantilla para este remitente');
+    try {
+      const parsed = parser.parse(mail);
+      if (!parsed) return record('ignored', 'No es un aviso de movimiento');
+      const card = parsed.cardLastFour
+        ? await this.accounts.findCardByLastFour(mailbox.userId, parsed.cardLastFour)
+        : null;
+      const { importMode } = await this.users.getSettings(mailbox.userId);
+      const tx = await this.transactions.createFromImport(
+        mailbox.userId,
+        {
+          ...parsed,
+          accountId: card?.accountId ?? mailbox.defaultAccountId,
+          creditCardId: card?.id ?? null,
+        },
+        importMode,
+      );
+      return record(
+        'imported',
+        parsed.cardLastFour && !card
+          ? `No hay una tarjeta terminada en ${parsed.cardLastFour}`
+          : null,
+        tx.id,
+      );
+    } catch (e) {
+      return record('failed', (e as Error).message);
+    }
+  }
+
+  private async alreadyImported(userId: string, messageId: string) {
+    const [row] = await this.db
+      .select({ id: importedEmails.id })
+      .from(importedEmails)
+      .where(and(eq(importedEmails.userId, userId), eq(importedEmails.messageId, messageId)));
+    return !!row;
+  }
+
+  private owned(userId: string, id: string) {
+    return and(eq(mailboxes.id, id), eq(mailboxes.userId, userId), isNull(mailboxes.deletedAt));
+  }
+}

@@ -20,7 +20,10 @@ describe('auth', () => {
 
   const http = () => request(app.getHttpServer());
   const refreshCookie = (res: request.Response) =>
-    ([] as string[]).concat(res.headers['set-cookie'] ?? []).find((c) => c.startsWith('refresh_token='))!.split(';')[0];
+    ([] as string[])
+      .concat(res.headers['set-cookie'] ?? [])
+      .find((c) => c.startsWith('refresh_token='))!
+      .split(';')[0];
 
   it('valida el body con el formato de error único', async () => {
     const res = await http().post('/api/auth/register').send({ email: 'x' }).expect(400);
@@ -29,7 +32,10 @@ describe('auth', () => {
   });
 
   it('registra, entra, rota el refresh token y cierra sesión', async () => {
-    const reg = await http().post('/api/auth/register').send({ name: 'Test', email, password }).expect(201);
+    const reg = await http()
+      .post('/api/auth/register')
+      .send({ name: 'Test', email, password })
+      .expect(201);
     expect(reg.body.user.email).toBe(email);
     expect(reg.headers['set-cookie']?.[0]).toMatch(/HttpOnly/);
 
@@ -37,9 +43,15 @@ describe('auth', () => {
     const bad = await http().post('/api/auth/login').send({ email, password: 'mala' }).expect(401);
     expect(bad.body.error.code).toBe('INVALID_CREDENTIALS');
 
-    const login = await http().post('/api/auth/login').send({ email: email.toUpperCase(), password }).expect(200);
+    const login = await http()
+      .post('/api/auth/login')
+      .send({ email: email.toUpperCase(), password })
+      .expect(200);
     await http().get('/api/users/me').expect(401);
-    const me = await http().get('/api/users/me').set('Authorization', `Bearer ${login.body.accessToken}`).expect(200);
+    const me = await http()
+      .get('/api/users/me')
+      .set('Authorization', `Bearer ${login.body.accessToken}`)
+      .expect(200);
     expect(me.body).toEqual(login.body.user);
 
     const first = refreshCookie(login);

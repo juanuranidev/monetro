@@ -1,3 +1,4 @@
+import { IMPORT_MODES } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
 import { pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
@@ -8,9 +9,14 @@ export const users = pgTable(
     name: text().notNull(),
     email: text().notNull(),
     passwordHash: text().notNull(),
+    importMode: text({ enum: IMPORT_MODES }).notNull().default('pending_review'),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),
   },
-  (t) => [uniqueIndex('users_email_key').on(t.email).where(sql`${t.deletedAt} is null`)],
+  (t) => [
+    uniqueIndex('users_email_key')
+      .on(t.email)
+      .where(sql`${t.deletedAt} is null`),
+  ],
 );

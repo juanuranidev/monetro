@@ -110,11 +110,21 @@ Desarrollo:
 
 ## Reglas
 
-- Cada regla tiene **condiciones** (campo, operador, valor; por ejemplo, la descripción contiene "UBER") y **acciones** (asignar categoría, excluir de estadísticas, …). Esto unifica la categorización y la exclusión.
-- La **prioridad** es configurable por el usuario: se evalúan en orden y la primera acción de cada tipo gana.
-- Se pueden **aplicar a las transacciones existentes**, a pedido del usuario.
-- Se aplican al crear y al editar transacciones, sean manuales o importadas.
+- Cada regla tiene **condiciones** (descripción, monto, tipo, cuenta o tarjeta; combinadas con "todas" o "alguna") y **acciones** (asignar categoría, excluir de estadísticas, cambiar la descripción). El motor es una función pura en `modules/rules/domain/engine.ts`; compara textos sin mayúsculas ni tildes.
+- La **prioridad** la define el usuario (`PUT /rules/order`): se evalúan en orden y, para cada tipo de acción, gana la primera regla que coincide.
+- **Importados**: reciben todas las acciones. **Altas manuales**: las reglas solo completan lo vacío (no pisan la categoría elegida). **Ediciones**: no se reaplican.
+- **Aplicar a existentes** (`POST /transactions/apply-rule/:ruleId`) vive en transactions para no crear un ciclo rules ↔ transactions. Ahí sí pisa categoría y descripción.
 - `excludeFromStats` lo respeta el dashboard.
+
+## Importación por mail
+
+- Módulo `mail-ingestion`: casillas Gmail (`imap.gmail.com:993`) con contraseña de aplicación cifrada (`common/crypto.ts`, AES-256-GCM con `ENCRYPTION_KEY`). Al conectar se prueba el login antes de guardar.
+- pg-boss (`jobs/jobs.module.ts`, esquema `pgboss`): cron `poll-mailboxes` cada 5 min encola `poll-mailbox` por casilla (política `stately`: nunca dos a la vez de la misma). Con `JOBS_ENABLED=false` (tests) no arranca y "Revisar ahora" sincroniza en el momento.
+- Primera sincronización: últimos 30 días. Se buscan solo los remitentes de las plantillas registradas.
+- Cada mail queda en `imported_emails` (`imported` / `ignored` / `failed` con el motivo). El Message-ID se **reserva antes** de crear el movimiento (índice único por usuario), así un aviso nunca crea dos movimientos.
+- Tarjeta por últimos 4 números (`AccountsApi.findCardByLastFour`); si no hay, va a la cuenta por defecto de la casilla.
+- El usuario elige si lo importado queda `pending_review` (por defecto) o `confirmed` (`/users/me/settings`). Guardar un pendiente desde el formulario lo confirma.
+- Plantillas en `mail-ingestion/parsers/` (`BankParser`), registradas en `parsers/index.ts`. Los tests de integración reemplazan `BANK_PARSERS` por una plantilla falsa.
 
 ## Dashboard
 
@@ -135,4 +145,4 @@ Desarrollo:
 
 ## Pendiente
 
-- Mails reales de Santander en `.eml`: 2 o 3 de cada tipo (consumo con tarjeta, transferencia enviada, transferencia recibida), con los datos personales tapados. Van como fixtures del parser.
+- Plantilla de Santander: faltan los `.eml` reales (2 o 3 de cada tipo: consumo con tarjeta, transferencia enviada, transferencia recibida), con los datos personales tapados. Van como fixtures en `mail-ingestion/parsers/santander/`.

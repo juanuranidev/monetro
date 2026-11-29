@@ -144,6 +144,21 @@ export class AccountsApi {
 
   // --- Para otros módulos
 
+  /** Tarjeta del usuario con esos últimos 4 números, para asignar avisos importados. */
+  async findCardByLastFour(userId: string, lastFour: string) {
+    const [row] = await this.db
+      .select({ id: creditCards.id, accountId: creditCards.accountId })
+      .from(creditCards)
+      .where(
+        and(
+          eq(creditCards.userId, userId),
+          eq(creditCards.lastFour, lastFour),
+          isNull(creditCards.deletedAt),
+        ),
+      );
+    return row ?? null;
+  }
+
   /** Valida que la cuenta (y la tarjeta, si viene) sean del usuario y acepten movimientos. */
   async getPostableAccount(
     userId: string,

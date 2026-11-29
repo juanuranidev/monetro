@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import { emailSchema } from './auth.js';
+
+export const connectMailboxSchema = z.object({
+  email: emailSchema,
+  // Google la muestra en 4 grupos de 4 letras; se aceptan con o sin espacios.
+  appPassword: z
+    .string()
+    .transform((s) => s.replace(/\s+/g, ''))
+    .pipe(z.string().regex(/^[a-z]{16}$/i, 'La contraseña de aplicación tiene 16 letras')),
+  defaultAccountId: z.uuid('Elegí una cuenta'),
+});
+export type ConnectMailboxInput = z.input<typeof connectMailboxSchema>;
+
+export const updateMailboxSchema = z
+  .object({ defaultAccountId: z.uuid('Elegí una cuenta'), enabled: z.boolean() })
+  .partial();
+export type UpdateMailboxInput = z.input<typeof updateMailboxSchema>;
+
+export interface Mailbox {
+  id: string;
+  email: string;
+  /** Cuenta donde van los movimientos que no traen una tarjeta reconocible. */
+  defaultAccountId: string;
+  enabled: boolean;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export const IMPORT_STATUSES = ['imported', 'ignored', 'failed'] as const;
+export type ImportStatus = (typeof IMPORT_STATUSES)[number];
+
+export interface ImportedEmail {
+  id: string;
+  mailboxId: string;
+  from: string;
+  subject: string;
+  receivedAt: string;
+  status: ImportStatus;
+  /** Por qué se ignoró o falló. */
+  detail: string | null;
+  transactionId: string | null;
+}

@@ -7,6 +7,7 @@ import { EmptyState, PageHeader } from '@/components/page-header';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { currentMonth, monthRange } from '@/lib/format';
@@ -21,6 +22,7 @@ export function TransactionsPage() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [type, setType] = useState<TransactionType | 'all'>('all');
   const [search, setSearch] = useState('');
+  const [onlyPending, setOnlyPending] = useState(false);
 
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
@@ -32,6 +34,7 @@ export function TransactionsPage() {
   const filtered = transactions.filter(
     (t) =>
       (type === 'all' || t.type === type) &&
+      (!onlyPending || t.status === 'pending_review') &&
       (!term ||
         t.description.toLowerCase().includes(term) ||
         categories
@@ -39,7 +42,8 @@ export function TransactionsPage() {
           ?.name.toLowerCase()
           .includes(term)),
   );
-  const filtering = type !== 'all' || !!term || !!accountId;
+  const filtering = type !== 'all' || !!term || !!accountId || onlyPending;
+  const pendingCount = transactions.filter((t) => t.status === 'pending_review').length;
 
   return (
     <>
@@ -66,6 +70,16 @@ export function TransactionsPage() {
               className="w-44 pl-8"
             />
           </div>
+          {pendingCount > 0 && (
+            <Toggle
+              variant="outline"
+              pressed={onlyPending}
+              onPressedChange={setOnlyPending}
+              className="data-[state=on]:border-warning/50 data-[state=on]:bg-warning/10 data-[state=on]:text-warning"
+            >
+              Pendientes ({pendingCount})
+            </Toggle>
+          )}
           <ToggleGroup
             type="single"
             variant="outline"

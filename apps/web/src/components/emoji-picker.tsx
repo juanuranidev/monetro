@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 
 // Lista curada para finanzas personales. Sin descargas externas: cada instalación funciona offline.
+// prettier-ignore
 const EMOJIS = [
   '🏦', '💳', '💵', '💶', '💰', '🪙', '👛', '💼', '📈', '📉', '🧾', '🏧',
   '🛒', '🍽️', '☕', '🍔', '🍕', '🥩', '🍷', '🍺', '🚌', '🚗', '⛽', '🚕',

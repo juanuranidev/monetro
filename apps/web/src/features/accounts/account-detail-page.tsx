@@ -59,24 +59,23 @@ export function AccountDetailPage() {
       </Button>
 
       <div className="mb-8 flex flex-wrap items-center gap-4">
-        <span
-          aria-hidden
-          className="grid size-16 place-items-center rounded-2xl bg-muted text-4xl"
-        >
+        <span aria-hidden className="grid size-16 place-items-center rounded-2xl bg-muted text-4xl">
           {account.emoji}
         </span>
         <div className="grid flex-1 gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">{account.name}</h1>
-          <span className="text-sm text-muted-foreground">
-            {LABELS.currency[account.currency]}
-          </span>
+          <span className="text-sm text-muted-foreground">{LABELS.currency[account.currency]}</span>
         </div>
         <div className="grid justify-items-end gap-1">
           <span className="text-sm text-muted-foreground">Saldo</span>
           {balance === undefined ? (
             <Skeleton className="h-9 w-40" />
           ) : (
-            <Money amount={balance} currency={account.currency} className="text-3xl font-semibold" />
+            <Money
+              amount={balance}
+              currency={account.currency}
+              className="text-3xl font-semibold"
+            />
           )}
         </div>
         <div className="flex gap-2">

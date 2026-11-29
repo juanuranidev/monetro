@@ -66,7 +66,11 @@ export class AuthService {
 
   private async issue(user: UserProfile): Promise<IssuedSession> {
     const refreshToken = randomBytes(32).toString('base64url');
-    await this.sessions.create(user.id, sha256(refreshToken), new Date(Date.now() + REFRESH_TTL_MS));
+    await this.sessions.create(
+      user.id,
+      sha256(refreshToken),
+      new Date(Date.now() + REFRESH_TTL_MS),
+    );
     const accessToken = await new SignJWT()
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(user.id)

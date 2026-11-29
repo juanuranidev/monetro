@@ -33,6 +33,12 @@ export class TransactionsController {
     return this.transactions.create(userId, body);
   }
 
+  @Post('apply-rule/:ruleId')
+  @HttpCode(200)
+  applyRule(@UserId() userId: string, @Param('ruleId', { schema: idSchema }) ruleId: string) {
+    return this.transactions.applyRule(userId, ruleId);
+  }
+
   @Patch(':id')
   update(
     @UserId() userId: string,

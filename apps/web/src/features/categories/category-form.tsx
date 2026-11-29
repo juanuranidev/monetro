@@ -37,7 +37,11 @@ export function CategoryForm({ category, onDone }: { category?: Category; onDone
           control={form.control}
           name="emoji"
           render={({ field }) => (
-            <EmojiPicker label="Emoji de la categoría" value={field.value ?? '🏷️'} onChange={field.onChange} />
+            <EmojiPicker
+              label="Emoji de la categoría"
+              value={field.value ?? '🏷️'}
+              onChange={field.onChange}
+            />
           )}
         />
         <div className="flex-1">
@@ -51,7 +55,10 @@ export function CategoryForm({ category, onDone }: { category?: Category; onDone
         </div>
       </div>
       <FormError error={save.error} />
-      <FormActions pending={save.isPending} submitLabel={category ? 'Guardar' : 'Crear categoría'} />
+      <FormActions
+        pending={save.isPending}
+        submitLabel={category ? 'Guardar' : 'Crear categoría'}
+      />
     </form>
   );
 }

@@ -3,8 +3,12 @@ import type {
   AccountBalance,
   Category,
   CreditCard,
+  ImportedEmail,
+  Mailbox,
   ListTransactionsQuery,
+  Rule,
   Transaction,
+  UserSettings,
 } from '@monetro/shared';
 import { type QueryKey, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -56,3 +60,26 @@ export function useApiMutation<V, R = unknown>(
     },
   });
 }
+
+export const settingsQuery = queryOptions({
+  queryKey: ['settings'],
+  queryFn: () => api<UserSettings>('/users/me/settings'),
+});
+
+export const mailboxesQuery = queryOptions({
+  queryKey: ['mailboxes'],
+  queryFn: () => api<Mailbox[]>('/mail/mailboxes'),
+  // Mientras se sincroniza, el estado cambia solo: se refresca seguido.
+  refetchInterval: 15_000,
+});
+
+export const importsQuery = queryOptions({
+  queryKey: ['imports'],
+  queryFn: () => api<ImportedEmail[]>('/mail/imports'),
+  refetchInterval: 15_000,
+});
+
+export const rulesQuery = queryOptions({
+  queryKey: ['rules'],
+  queryFn: () => api<Rule[]>('/rules'),
+});

@@ -41,7 +41,12 @@ export function CardRow({ card }: { card: CreditCard }) {
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-8" aria-label={`Acciones de ${card.name}`}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label={`Acciones de ${card.name}`}
+          >
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>

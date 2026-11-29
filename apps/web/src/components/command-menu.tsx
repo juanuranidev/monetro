@@ -8,10 +8,12 @@ import {
   LayoutDashboard,
   ListOrdered,
   Moon,
+  Settings,
   Sun,
   Tags,
   Wallet,
   WalletCards,
+  Workflow,
 } from 'lucide-react';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import {
@@ -63,6 +65,12 @@ const CREATE: { label: string; icon: ReactNode; request: DialogRequest; keywords
     request: { kind: 'category' },
     keywords: ['etiqueta'],
   },
+  {
+    label: 'Nueva regla',
+    icon: <Workflow />,
+    request: { kind: 'rule' },
+    keywords: ['automatizar', 'categorizar'],
+  },
 ];
 
 const PAGES = [
@@ -70,6 +78,8 @@ const PAGES = [
   { label: 'Movimientos', to: '/movimientos', icon: <ListOrdered /> },
   { label: 'Cuentas', to: '/cuentas', icon: <WalletCards /> },
   { label: 'Categorías', to: '/categorias', icon: <Tags /> },
+  { label: 'Reglas', to: '/reglas', icon: <Workflow /> },
+  { label: 'Configuración e importación por mail', to: '/configuracion', icon: <Settings /> },
 ] as const;
 
 /** Buscador global (Ctrl/⌘ + K): navegar, crear cosas y cambiar el tema. */

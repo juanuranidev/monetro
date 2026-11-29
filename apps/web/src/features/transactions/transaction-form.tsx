@@ -74,15 +74,22 @@ export function TransactionForm({
           excludeFromStats: false,
         },
   });
+  const pending = transaction?.status === 'pending_review';
   const save = useApiMutation(
     ({ date, ...v }: Output) => {
-      const body = { ...v, occurredAt: fromDateInput(date) };
+      // Guardar un pendiente lo confirma, salvo que se haya elegido otro estado a mano.
+      const status = pending && !form.getFieldState('status').isDirty ? 'confirmed' : v.status;
+      const body = { ...v, status, occurredAt: fromDateInput(date) };
       return transaction
         ? api(`/transactions/${transaction.id}`, { method: 'PATCH', body })
         : api('/transactions', { method: 'POST', body });
     },
     REFRESH,
-    transaction ? 'Movimiento actualizado' : 'Movimiento guardado',
+    pending
+      ? 'Movimiento confirmado'
+      : transaction
+        ? 'Movimiento actualizado'
+        : 'Movimiento guardado',
   );
   const remove = useApiMutation(
     () => api(`/transactions/${transaction!.id}`, { method: 'DELETE' }),
@@ -114,6 +121,12 @@ export function TransactionForm({
       noValidate
       onSubmit={form.handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}
     >
+      {pending && (
+        <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+          {transaction?.source === 'email' ? 'Llegó de un aviso del banco. ' : ''}Revisá los datos y
+          confirmalo para que cuente en tus totales.
+        </p>
+      )}
       <Controller
         control={form.control}
         name="type"
@@ -288,6 +301,7 @@ export function TransactionForm({
       <FormError error={save.error} />
       <FormActions
         pending={save.isPending}
+        submitLabel={pending ? 'Confirmar' : 'Guardar'}
         extra={
           transaction && (
             <Button

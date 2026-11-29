@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { RegisterInput, UserProfile } from '@monetro/shared';
+import type { RegisterInput, UserProfile, UserSettings } from '@monetro/shared';
+import { eq } from 'drizzle-orm';
+import { type Db, InjectDb } from '../../database/database.module.js';
+import { users } from './infrastructure/users.schema.js';
 import { hash, verify } from '@node-rs/argon2';
 import { DomainError } from '../../common/domain-error.js';
 import { User } from './domain/user.js';
@@ -12,7 +15,10 @@ const emailTaken = () => new DomainError('EMAIL_TAKEN', 'Ya existe una cuenta co
 
 @Injectable()
 export class UsersApi {
-  constructor(private readonly repo: UsersRepository) {}
+  constructor(
+    private readonly repo: UsersRepository,
+    @InjectDb() private readonly db: Db,
+  ) {}
 
   async register(input: RegisterInput): Promise<UserProfile> {
     if (await this.repo.findByEmail(input.email)) throw emailTaken();
@@ -32,6 +38,23 @@ export class UsersApi {
     const user = await this.repo.findByEmail(email);
     const ok = await verify(user?.passwordHash ?? DUMMY_HASH, password);
     return user && ok ? user.toProfile() : null;
+  }
+
+  async getSettings(id: string): Promise<UserSettings> {
+    const [row] = await this.db
+      .select({ importMode: users.importMode })
+      .from(users)
+      .where(eq(users.id, id));
+    if (!row) throw new DomainError('NOT_FOUND', 'Usuario no encontrado');
+    return row;
+  }
+
+  async updateSettings(id: string, settings: UserSettings): Promise<UserSettings> {
+    await this.db
+      .update(users)
+      .set({ ...settings, updatedAt: new Date() })
+      .where(eq(users.id, id));
+    return this.getSettings(id);
   }
 
   async getProfile(id: string): Promise<UserProfile> {

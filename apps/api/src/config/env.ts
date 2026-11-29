@@ -10,5 +10,9 @@ export const env = z
     JWT_SECRET: z.string().min(32),
     // Solo en false si se sirve por http plano (por ejemplo, una IP de la red local).
     COOKIE_SECURE: z.stringbool().default(true),
+    // Clave para cifrar las contraseñas de aplicación de mail (32 bytes en hex).
+    ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, 'ENCRYPTION_KEY: 64 caracteres hex'),
+    // En false no arranca la cola de trabajos (tests, o una instancia solo web).
+    JOBS_ENABLED: z.stringbool().default(true),
   })
   .parse(process.env);

@@ -26,7 +26,12 @@ export function Delta({
     return <span className="text-xs text-muted-foreground tabular-nums">igual {vs}</span>;
   }
   const good = invert ? pct < 0 : pct > 0;
-  const text = Math.abs(pct) > 999 ? (pct > 0 ? '10×+' : '−99%') : `${pct > 0 ? '▲' : '▼'} ${Math.abs(rounded)}%`;
+  const text =
+    Math.abs(pct) > 999
+      ? pct > 0
+        ? '10×+'
+        : '−99%'
+      : `${pct > 0 ? '▲' : '▼'} ${Math.abs(rounded)}%`;
   return (
     <span
       className="inline-flex items-center gap-1.5 text-xs tabular-nums"

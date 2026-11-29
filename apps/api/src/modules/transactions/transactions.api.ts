@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type {
   CreateTransactionInput,
+  Currency,
+  TransactionStatus,
+  TransactionType,
   ListTransactionsQuery,
   Transaction as TransactionDto,
   UpdateTransactionInput,
@@ -9,6 +12,7 @@ import { createTransactionSchema } from '@monetro/shared';
 import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi } from '../accounts/index.js';
 import { CategoriesApi } from '../categories/index.js';
+import { RulesApi } from '../rules/index.js';
 import { Transaction } from './domain/transaction.js';
 import { TransactionsRepository } from './infrastructure/transactions.repository.js';
 
@@ -30,24 +34,61 @@ export class TransactionsApi {
     private readonly repo: TransactionsRepository,
     private readonly accounts: AccountsApi,
     private readonly categories: CategoriesApi,
+    private readonly rules: RulesApi,
   ) {}
 
   async list(userId: string, query: ListTransactionsQuery) {
     return (await this.repo.list(userId, query)).map(toDto);
   }
 
-  /** Alta manual: queda confirmada. */
+  /** Alta manual: queda confirmada. Las reglas solo completan lo que el usuario dejó vacío. */
   async create(userId: string, input: CreateTransactionInput) {
     const data = createTransactionSchema.parse(input);
     const account = await this.accounts.getPostableAccount(userId, data);
     if (data.categoryId) await this.categories.assertOwned(userId, data.categoryId);
+    const effects = await this.rules.evaluate(userId, data);
     const tx = Transaction.create(
       {
         ...data,
+        categoryId: data.categoryId ?? (await this.ownedCategory(userId, effects.categoryId)),
+        excludeFromStats: data.excludeFromStats || !!effects.excludeFromStats,
         userId,
         occurredAt: new Date(data.occurredAt),
         status: 'confirmed',
         source: 'manual',
+      },
+      account,
+    );
+    await this.repo.insert(tx);
+    return toDto(tx);
+  }
+
+  /** Alta desde un aviso del banco: queda confirmada o pendiente según la preferencia del usuario. */
+  async createFromImport(
+    userId: string,
+    input: {
+      type: TransactionType;
+      amount: string;
+      currency: Currency;
+      description: string;
+      occurredAt: Date;
+      accountId: string;
+      creditCardId: string | null;
+    },
+    status: TransactionStatus,
+  ) {
+    const account = await this.accounts.getPostableAccount(userId, input);
+    // Los importados reciben todas las acciones de las reglas (categoría, exclusión y descripción).
+    const effects = await this.rules.evaluate(userId, input);
+    const tx = Transaction.create(
+      {
+        ...input,
+        description: effects.description ?? input.description,
+        categoryId: await this.ownedCategory(userId, effects.categoryId),
+        excludeFromStats: !!effects.excludeFromStats,
+        userId,
+        status,
+        source: 'email',
       },
       account,
     );
@@ -70,12 +111,42 @@ export class TransactionsApi {
     const account = await this.accounts.getPostableAccount(userId, { accountId, creditCardId });
     if (input.categoryId) await this.categories.assertOwned(userId, input.categoryId);
     const { occurredAt, accountId: _a, creditCardId: _c, ...changes } = input;
-    tx.update(
-      { ...changes, ...(occurredAt && { occurredAt: new Date(occurredAt) }) },
-      account,
-    );
+    tx.update({ ...changes, ...(occurredAt && { occurredAt: new Date(occurredAt) }) }, account);
     await this.repo.update(tx);
     return toDto(tx);
+  }
+
+  /**
+   * Aplica una regla a todos los movimientos que ya existen y coinciden. A pedido del usuario:
+   * acá sí pisa la categoría y la descripción que tuvieran. Devuelve cuántos cambió.
+   */
+  async applyRule(userId: string, ruleId: string) {
+    const rule = await this.rules.get(userId, ruleId);
+    const effects = rule.actions;
+    let updated = 0;
+    for (const tx of await this.repo.listAll(userId)) {
+      const s = tx.snapshot;
+      const subject = { ...s, amount: s.money.toString() };
+      if (!this.rules.matches(rule, subject)) continue;
+      const change: { categoryId?: string; excludeFromStats?: boolean; description?: string } = {};
+      for (const a of effects) {
+        if (a.type === 'set_category') change.categoryId = a.categoryId;
+        if (a.type === 'exclude_from_stats') change.excludeFromStats = true;
+        if (a.type === 'set_description') change.description = a.value;
+      }
+      await this.repo.patch(userId, s.id, change);
+      updated++;
+    }
+    return { updated };
+  }
+
+  /** La categoría de una regla puede haberse borrado después: en ese caso se ignora. */
+  private async ownedCategory(userId: string, categoryId: string | undefined) {
+    if (!categoryId) return null;
+    return this.categories.assertOwned(userId, categoryId).then(
+      () => categoryId,
+      () => null,
+    );
   }
 
   async remove(userId: string, id: string) {

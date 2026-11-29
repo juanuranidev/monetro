@@ -22,6 +22,20 @@
       "when": 1795976625178,
       "tag": "0002_emojis",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795981383987,
+      "tag": "0003_mail_ingestion",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795981619542,
+      "tag": "0004_rules",
+      "breakpoints": true
     }
   ]
 }

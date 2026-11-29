@@ -32,6 +32,11 @@ export interface UserProfile {
   email: string;
 }
 
+/** Qué hacer con los movimientos que llegan por mail. */
+export const IMPORT_MODES = ['pending_review', 'confirmed'] as const;
+export const userSettingsSchema = z.object({ importMode: z.enum(IMPORT_MODES) });
+export type UserSettings = z.infer<typeof userSettingsSchema>;
+
 export interface AuthResponse {
   accessToken: string;
   user: UserProfile;

@@ -8,9 +8,11 @@ import {
   Moon,
   Plus,
   Search,
+  Settings,
   Sun,
   Tags,
   WalletCards,
+  Workflow,
 } from 'lucide-react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
@@ -56,6 +58,8 @@ const NAV = [
     items: [
       { to: '/cuentas', label: 'Cuentas', icon: WalletCards, exact: false },
       { to: '/categorias', label: 'Categorías', icon: Tags, exact: false },
+      { to: '/reglas', label: 'Reglas', icon: Workflow, exact: false },
+      { to: '/configuracion', label: 'Configuración', icon: Settings, exact: false },
     ],
   },
 ] as const;
@@ -197,7 +201,10 @@ function AccountsGroup({ onNavigate }: { onNavigate: () => void }) {
           })}
           {accounts.length === 0 && (
             <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => openDialog({ kind: 'account' })} className="text-muted-foreground">
+              <SidebarMenuButton
+                onClick={() => openDialog({ kind: 'account' })}
+                className="text-muted-foreground"
+              >
                 <Plus />
                 <span>Crear la primera cuenta</span>
               </SidebarMenuButton>

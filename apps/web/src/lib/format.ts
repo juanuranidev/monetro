@@ -57,9 +57,11 @@ export function formatDay(day: string) {
   const yesterday = toDateInput(new Date(Date.now() - 86_400_000).toISOString());
   if (day === today) return 'Hoy';
   if (day === yesterday) return 'Ayer';
-  const label = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(
-    new Date(y, m - 1, d),
-  );
+  const label = new Intl.DateTimeFormat('es-AR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(y, m - 1, d));
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -68,3 +70,12 @@ export const formatShortDate = (iso: string) =>
   new Intl.DateTimeFormat('es-AR', { timeZone: TZ, day: 'numeric', month: 'short' })
     .format(new Date(iso))
     .replace('.', '');
+
+/** "hace 3 min", "hace 2 h", "hace 4 días". */
+export function formatAgo(iso: string) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  const rtf = new Intl.RelativeTimeFormat('es-AR', { numeric: 'auto' });
+  if (minutes < 60) return rtf.format(-minutes, 'minute');
+  if (minutes < 60 * 24) return rtf.format(-Math.round(minutes / 60), 'hour');
+  return rtf.format(-Math.round(minutes / 1440), 'day');
+}
