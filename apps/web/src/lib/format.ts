@@ -62,3 +62,9 @@ export function formatDay(day: string) {
   );
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
+
+/** "29 nov" */
+export const formatShortDate = (iso: string) =>
+  new Intl.DateTimeFormat('es-AR', { timeZone: TZ, day: 'numeric', month: 'short' })
+    .format(new Date(iso))
+    .replace('.', '');

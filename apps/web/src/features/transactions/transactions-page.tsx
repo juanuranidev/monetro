@@ -34,7 +34,10 @@ export function TransactionsPage() {
       (type === 'all' || t.type === type) &&
       (!term ||
         t.description.toLowerCase().includes(term) ||
-        categories.find((c) => c.id === t.categoryId)?.name.toLowerCase().includes(term)),
+        categories
+          .find((c) => c.id === t.categoryId)
+          ?.name.toLowerCase()
+          .includes(term)),
   );
   const filtering = type !== 'all' || !!term || !!accountId;
 
@@ -97,7 +100,9 @@ export function TransactionsPage() {
                 icon={<ListOrdered />}
                 title="Primero creá una cuenta"
                 description="Cada movimiento pertenece a una cuenta: tu caja de ahorro, una billetera virtual o el efectivo."
-                action={<Button onClick={() => openDialog({ kind: 'account' })}>Crear cuenta</Button>}
+                action={
+                  <Button onClick={() => openDialog({ kind: 'account' })}>Crear cuenta</Button>
+                }
               />
             ) : (
               <EmptyState

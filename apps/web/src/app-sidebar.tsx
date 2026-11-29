@@ -28,6 +28,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
@@ -39,6 +40,8 @@ import {
 } from '@/components/ui/sidebar';
 import { logout, sessionQuery } from '@/features/auth/session';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { formatMoney } from '@/lib/format';
+import { accountsQuery, balancesQuery } from '@/lib/queries';
 
 const NAV = [
   {
@@ -138,6 +141,7 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
+        <AccountsGroup onNavigate={closeMobile} />
       </SidebarContent>
 
       <SidebarFooter>
@@ -145,6 +149,63 @@ export function AppSidebar() {
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
+  );
+}
+
+/** Cuentas con su saldo, siempre a la vista. */
+function AccountsGroup({ onNavigate }: { onNavigate: () => void }) {
+  const openDialog = useOpenDialog();
+  const matchRoute = useMatchRoute();
+  const { data: accounts = [] } = useQuery(accountsQuery);
+  const { data: balances = [] } = useQuery(balancesQuery);
+
+  return (
+    <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+      <SidebarGroupLabel>Cuentas</SidebarGroupLabel>
+      <SidebarGroupAction title="Nueva cuenta" onClick={() => openDialog({ kind: 'account' })}>
+        <Plus />
+        <span className="sr-only">Nueva cuenta</span>
+      </SidebarGroupAction>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {accounts.map((account) => {
+            const balance = balances.find((b) => b.accountId === account.id)?.balance;
+            return (
+              <SidebarMenuItem key={account.id}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={
+                    !!matchRoute({ to: '/cuentas/$accountId', params: { accountId: account.id } })
+                  }
+                >
+                  <Link
+                    to="/cuentas/$accountId"
+                    params={{ accountId: account.id }}
+                    onClick={onNavigate}
+                  >
+                    <span aria-hidden className="text-sm">
+                      {account.emoji}
+                    </span>
+                    <span className="flex-1 truncate">{account.name}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {balance === undefined ? '—' : formatMoney(balance, account.currency)}
+                    </span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+          {accounts.length === 0 && (
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={() => openDialog({ kind: 'account' })} className="text-muted-foreground">
+                <Plus />
+                <span>Crear la primera cuenta</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }
 

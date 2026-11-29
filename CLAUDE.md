@@ -19,14 +19,17 @@ Desarrollo:
 ## Skills del proyecto
 
 - `.claude/skills/ponytail`: usarla en todo el trabajo de código. Pide el cambio más chico que resuelva la tarea completa.
-- `.claude/skills/frontend-design` (la oficial de Anthropic): usarla al construir o rediseñar `apps/web`. La dirección visual ya está fijada en la sección Diseño y manda sobre la skill.
+- `.claude/skills/dashboard-design`: usarla para el dashboard y cualquier pantalla con números (KPIs, gráficos, rankings, comparaciones, QA con capturas).
+- `.claude/skills/shadcn` (la oficial): para agregar, buscar y componer componentes. Usar `corepack pnpm dlx shadcn@latest`.
+- `.claude/skills/frontend-design` (la oficial de Anthropic): para pantallas nuevas que no son de datos (login, onboarding).
+- La dirección visual está fijada en la sección Diseño y manda sobre las tres skills.
 
 ## Diseño
 
-- Estilo de dashboard con shadcn/ui (base Radix, preset Nova): sidebar colapsable, buscador ⌘K, cards, skeletons al cargar, toasts (`sonner`) al guardar y estados vacíos con una acción.
-- Tokens en `apps/web/src/index.css`: **esmeralda** `hsl(160 94% 29%)` como `primary` sobre grises cálidos (stone) en claro y zinc en oscuro. Oscuro por defecto, con cambio a claro guardado en `localStorage`.
-- Semánticos: `positive` (ingresos, esmeralda), `negative` (gastos, rosa), `warning` (pendientes), `usd` y `ars`.
-- **Inter** (`@fontsource-variable/inter`, sin Google Fonts) con números tabulares. Los montos destacados usan `<Money>` (NumberFlow).
+- shadcn/ui (base Radix, preset Nova): sidebar colapsable con las cuentas y sus saldos siempre a la vista, buscador ⌘K, skeletons, toasts (`sonner`) y estados vacíos con una acción.
+- Tokens en `apps/web/src/index.css`: neutros (página `#f8f8f6` / `#0b0b0d`, cards blancas o `#141417`, líneas finas con alpha) y **un solo color con significado**: esmeralda (`primary`, `positive`) para la marca y el dinero que entra, rosa (`negative`) para lo que sale o empeora y ámbar (`warning`) para lo pendiente. Oscuro por defecto, con cambio a claro guardado en `localStorage`.
+- Dashboard: franja de KPIs donde el elegido maneja el gráfico, comparación contra el mes anterior hasta el mismo día (`Delta`, con `invert` en gastos), "—" cuando no hay datos y explicaciones en tooltips, no en oraciones.
+- **Geist** (`@fontsource-variable/geist`, sin Google Fonts), base de 14 px, números tabulares. Los montos destacados usan `<Money>` (NumberFlow).
 - Cuentas y categorías tienen emoji (`EmojiPicker` con una lista curada, sin descargas externas).
 - Altas y ediciones abren un diálogo global (`useOpenDialog`), que se usa desde las páginas, la sidebar y el buscador.
 - Íconos: lucide. Radio base 8 px.

@@ -198,7 +198,12 @@ export function TransactionForm({
       />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Fecha" type="date" error={errors.date?.message} {...form.register('date')} />
+        <FormField
+          label="Fecha"
+          type="date"
+          error={errors.date?.message}
+          {...form.register('date')}
+        />
         <Controller
           control={form.control}
           name="categoryId"

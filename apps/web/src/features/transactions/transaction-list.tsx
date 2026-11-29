@@ -7,6 +7,7 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatDay, formatMoney, toDateInput } from '@/lib/format';
 import { accountsQuery, cardsQuery, categoriesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { totalsByCurrency } from './summary';
 
 /** Movimientos agrupados por día. Cada fila abre el formulario de edición. */
 export function TransactionList({
@@ -36,11 +37,14 @@ export function TransactionList({
   }
 
   return (
-    <div className="grid gap-6">
+    <Card className="gap-0 overflow-hidden py-0">
       {[...days].map(([day, items]) => (
-        <section key={day} aria-label={formatDay(day)}>
-          <h3 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{formatDay(day)}</h3>
-          <Card className="gap-0 divide-y py-0">
+        <section key={day} aria-label={formatDay(day)} className="border-b last:border-b-0">
+          <h3 className="flex items-center justify-between bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
+            <span>{formatDay(day)}</span>
+            <span className="tabular-nums">{dayTotal(items)}</span>
+          </h3>
+          <div className="divide-y">
             {items.map((t) => {
               const category = categories.find((c) => c.id === t.categoryId);
               const account = accounts.find((a) => a.id === t.accountId);
@@ -51,7 +55,7 @@ export function TransactionList({
                   key={t.id}
                   type="button"
                   onClick={() => openDialog({ kind: 'transaction', transaction: t })}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                 >
                   <span
                     aria-hidden
@@ -87,11 +91,21 @@ export function TransactionList({
                 </button>
               );
             })}
-          </Card>
+          </div>
         </section>
       ))}
-    </div>
+    </Card>
   );
+}
+
+/** Neto del día por moneda ("−$ 12.000 · −US$ 10"), solo de lo confirmado. */
+function dayTotal(items: Transaction[]) {
+  return totalsByCurrency(items)
+    .map(
+      (t) =>
+        `${t.net > 0 ? '+' : t.net < 0 ? '−' : ''}${formatMoney(String(Math.abs(t.net)), t.currency)}`,
+    )
+    .join(' · ');
 }
 
 function ListSkeleton() {

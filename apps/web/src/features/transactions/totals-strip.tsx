@@ -11,10 +11,14 @@ export function TotalsStrip({ totals }: { totals: Totals[] }) {
         <Card key={t.currency} className="py-0">
           <CardContent className="grid grid-cols-3 divide-x px-0">
             <Stat label={`Ingresos ${t.currency}`}>
-              <Money amount={t.income} currency={t.currency} className="text-positive" />
+              {t.income ? (
+                <Money amount={t.income} currency={t.currency} className="text-positive" />
+              ) : (
+                '—'
+              )}
             </Stat>
             <Stat label={`Gastos ${t.currency}`}>
-              <Money amount={t.expense} currency={t.currency} />
+              {t.expense ? <Money amount={t.expense} currency={t.currency} /> : '—'}
             </Stat>
             <Stat label="Neto">
               <Money amount={t.net} currency={t.currency} signed />
