@@ -199,8 +199,22 @@ export class MailIngestionService implements OnApplicationBootstrap {
         .set({ lastSyncAt: startedAt, lastError: null })
         .where(eq(mailboxes.id, mailbox.id));
     } catch (e) {
-      const message = (e as { responseText?: string }).responseText ?? (e as Error).message;
+      const err = e as { responseText?: string; authenticationFailed?: boolean };
+      const message = err.responseText ?? (e as Error).message;
       this.logger.warn(`Casilla ${mailbox.id}: ${message}`);
+      // Contraseña rechazada: se desactiva en vez de reintentar cada 5 minutos (Google bloquea
+      // las cuentas con muchos intentos fallidos). El usuario la vuelve a conectar.
+      if (err.authenticationFailed) {
+        await this.db
+          .update(mailboxes)
+          .set({
+            enabled: false,
+            lastError:
+              'Gmail rechazó la contraseña de aplicación. Desconectá la casilla y conectala con una nueva.',
+          })
+          .where(eq(mailboxes.id, mailbox.id));
+        return;
+      }
       await this.db
         .update(mailboxes)
         .set({ lastError: message })

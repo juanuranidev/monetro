@@ -94,7 +94,9 @@ describe('importación por mail', () => {
       .values({
         id: uuidv7(),
         userId,
-        email: 'yo@gmail.com',
+        // Desactivada y con un dominio que no existe: el cron de una API corriendo nunca la va a sincronizar.
+        email: 'casilla-de-prueba@example.com',
+        enabled: false,
         passwordSealed: encrypt('abcdabcdabcdabcd'),
         defaultAccountId: account.id,
       })
