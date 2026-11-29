@@ -10,6 +10,12 @@ App open source (MIT) de finanzas personales: registro de gastos e ingresos. Cad
 
 Node ≥22. En esta máquina el `pnpm` del PATH corre con Node 20.9 y no instala los paquetes nativos (rolldown, oxlint), así que hay que usar `corepack pnpm …`.
 
+Desarrollo:
+- `docker compose up -d` levanta Postgres 17 (usuario, clave y base: `monetro`).
+- `apps/api/.env` sale de `.env.example` y se lee al arrancar. Las variables del entorno tienen prioridad.
+- `corepack pnpm dev` levanta todo. La API escucha en `:3000/api` y `GET /api/health` consulta la base.
+- Migraciones: `corepack pnpm --filter @monetro/api db:generate` y `db:migrate`. Los schemas viven en `src/modules/*/infrastructure/*.schema.ts`, uno por módulo.
+
 ## Skills del proyecto
 
 - `.claude/skills/ponytail`: usarla en todo el trabajo de código. Pide el cambio más chico que resuelva la tarea completa.
