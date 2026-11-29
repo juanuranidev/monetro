@@ -1,0 +1,13 @@
+# Nada de secretos ni artefactos locales dentro de la imagen.
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.log
+**/.env
+**/.env.*
+!**/.env.example
+**/*.tsbuildinfo
+.git
+.claude
+graphify-out

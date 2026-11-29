@@ -14,5 +14,7 @@ export const env = z
     ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, 'ENCRYPTION_KEY: 64 caracteres hex'),
     // En false no arranca la cola de trabajos (tests, o una instancia solo web).
     JOBS_ENABLED: z.stringbool().default(true),
+    // Carpeta con la web compilada (index.html). Si está, la API la sirve en el mismo origen.
+    WEB_DIR: z.string().optional(),
   })
   .parse(process.env);

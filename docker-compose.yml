@@ -14,5 +14,24 @@ services:
       interval: 5s
       retries: 10
 
+  # Monetro completo: API en :3000/api y la web en la misma origen. Las migraciones corren al arrancar.
+  # Secretos en un .env junto a este archivo (ver .env.example): JWT_SECRET y ENCRYPTION_KEY.
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://monetro:monetro@db:5432/monetro
+      JWT_SECRET: ${JWT_SECRET:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      # Dejalo en true salvo que sirvas Monetro por http plano desde otra IP que no sea localhost.
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      JOBS_ENABLED: 'true'
+    restart: unless-stopped
+
 volumes:
   db-data:
