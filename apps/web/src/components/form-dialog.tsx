@@ -25,7 +25,7 @@ export function FormDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-x-hidden overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-x-hidden overflow-y-auto sm:max-w-lg [&>*]:min-w-0 [&>form]:grid-cols-1">
         <DialogHeader>
           <DialogTitle className="text-lg">{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

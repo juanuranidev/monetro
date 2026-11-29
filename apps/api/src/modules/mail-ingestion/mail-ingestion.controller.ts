@@ -53,6 +53,14 @@ export class MailIngestionController {
     return this.mail.requestSync(userId, id);
   }
 
+  @Get('origin/:transactionId')
+  origin(
+    @UserId() userId: string,
+    @Param('transactionId', { schema: idSchema }) transactionId: string,
+  ) {
+    return this.mail.originOf(userId, transactionId);
+  }
+
   @Get('imports')
   imports(@UserId() userId: string) {
     return this.mail.listImports(userId);

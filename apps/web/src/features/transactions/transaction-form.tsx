@@ -25,6 +25,7 @@ import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { fromDateInput, normalizeAmount, toDateInput, todayInput } from '@/lib/format';
 import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import { TransactionOrigin } from './transaction-origin';
 import { cn } from '@/lib/utils';
 
 // El formulario usa una fecha "AAAA-MM-DD" en lugar del ISO completo de la API.
@@ -121,6 +122,7 @@ export function TransactionForm({
       noValidate
       onSubmit={form.handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}
     >
+      {transaction && <TransactionOrigin transaction={transaction} />}
       {pending && (
         <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
           {transaction?.source === 'email' ? 'Llegó de un aviso del banco. ' : ''}Revisá los datos y

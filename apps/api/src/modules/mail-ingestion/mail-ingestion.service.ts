@@ -4,6 +4,7 @@ import type {
   ImportedEmail,
   ImportStatus,
   Mailbox,
+  TransactionOrigin,
   UpdateMailboxInput,
 } from '@monetro/shared';
 import { connectMailboxSchema } from '@monetro/shared';
@@ -19,11 +20,19 @@ import { UsersApi } from '../users/index.js';
 import { fetchMails, verifyLogin } from './infrastructure/imap.js';
 import { importedEmails, mailboxes } from './infrastructure/mail.schema.js';
 import { BANK_PARSERS, type BankParser, type IncomingMail } from './parsers/bank-parser.js';
+import { htmlToText } from './parsers/html-text.js';
 
 const POLL_ALL = 'poll-mailboxes';
 const POLL_ONE = 'poll-mailbox';
 /** En la primera sincronización se miran los últimos 30 días. */
 const FIRST_SYNC_DAYS = 30;
+const EXCERPT_MAX = 4000;
+
+/** Busca ese mail exacto en la casilla correcta de Gmail. */
+const gmailUrl = (mailbox: string, messageId: string) =>
+  `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailbox)}#search/${encodeURIComponent(
+    `rfc822msgid:${messageId.replace(/^<|>$/g, '')}`,
+  )}`;
 
 const notFound = () => new DomainError('NOT_FOUND', 'Casilla no encontrada');
 
@@ -154,6 +163,26 @@ export class MailIngestionService implements OnApplicationBootstrap {
     else await this.poll(id);
   }
 
+  /** El mail de donde salió un movimiento. 404 si el movimiento no vino de un mail. */
+  async originOf(userId: string, transactionId: string): Promise<TransactionOrigin> {
+    const [row] = await this.db
+      .select({ email: importedEmails, mailbox: mailboxes.email })
+      .from(importedEmails)
+      .innerJoin(mailboxes, eq(mailboxes.id, importedEmails.mailboxId))
+      .where(
+        and(eq(importedEmails.userId, userId), eq(importedEmails.transactionId, transactionId)),
+      );
+    if (!row) throw new DomainError('NOT_FOUND', 'Este movimiento no vino de un mail');
+    return {
+      mailbox: row.mailbox,
+      from: row.email.from,
+      subject: row.email.subject,
+      receivedAt: row.email.receivedAt.toISOString(),
+      gmailUrl: gmailUrl(row.mailbox, row.email.messageId),
+      excerpt: row.email.excerpt,
+    };
+  }
+
   async listImports(userId: string, limit = 50): Promise<ImportedEmail[]> {
     const rows = await this.db
       .select()
@@ -239,6 +268,7 @@ export class MailIngestionService implements OnApplicationBootstrap {
         from: mail.from,
         subject: mail.subject.slice(0, 300),
         receivedAt: mail.date,
+        excerpt: (htmlToText(mail.html) || mail.text).slice(0, EXCERPT_MAX),
         status: 'failed',
         detail: 'Se cortó mientras se procesaba',
       })

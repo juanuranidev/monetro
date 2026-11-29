@@ -41,11 +41,14 @@ export const importedEmails = pgTable(
     receivedAt: timestamp({ withTimezone: true }).notNull(),
     status: text({ enum: IMPORT_STATUSES }).notNull(),
     detail: text(),
+    /** Texto del mail tal como lo leyó la plantilla, para comparar con el movimiento. */
+    excerpt: text(),
     transactionId: uuid(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('imported_emails_user_message_key').on(t.userId, t.messageId),
+    index('imported_emails_transaction_idx').on(t.transactionId),
     index('imported_emails_user_created_idx').on(t.userId, t.createdAt),
   ],
 );

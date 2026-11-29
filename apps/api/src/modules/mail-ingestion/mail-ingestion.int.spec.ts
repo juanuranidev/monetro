@@ -145,6 +145,29 @@ describe('importación por mail', () => {
     );
     expect(confirmed.status).toBe('confirmed');
 
+    // El movimiento sabe de qué mail salió, con el texto leído y el link a Gmail.
+    const origin = (await http().get(`/api/mail/origin/${coto.id}`).set(auth).expect(200)).body;
+    expect(origin).toMatchObject({
+      subject: 'Consumo en COTO',
+      excerpt: 'Compra $ 1.234,50 tarjeta 4321',
+    });
+    expect(origin.gmailUrl).toContain('rfc822msgid');
+    const manual = (
+      await http()
+        .post('/api/transactions')
+        .set(auth)
+        .send({
+          type: 'expense',
+          amount: '5',
+          currency: 'ARS',
+          description: 'a mano',
+          occurredAt: '2026-11-20T12:00:00-03:00',
+          accountId: account.id,
+        })
+        .expect(201)
+    ).body;
+    await http().get(`/api/mail/origin/${manual.id}`).set(auth).expect(404);
+
     // Las casillas nunca exponen la contraseña.
     const boxes = (await http().get('/api/mail/mailboxes').set(auth).expect(200)).body;
     expect(JSON.stringify(boxes)).not.toContain('abcdabcd');

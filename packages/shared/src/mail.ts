@@ -31,6 +31,18 @@ export interface Mailbox {
 export const IMPORT_STATUSES = ['imported', 'ignored', 'failed'] as const;
 export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
+/** El mail de donde salió un movimiento, para compararlo con lo que se cargó. */
+export interface TransactionOrigin {
+  mailbox: string;
+  from: string;
+  subject: string;
+  receivedAt: string;
+  /** Abre ese mail exacto en Gmail (búsqueda por Message-ID). */
+  gmailUrl: string;
+  /** Texto que leyó la plantilla; null en mails importados antes de guardarlo. */
+  excerpt: string | null;
+}
+
 export interface ImportedEmail {
   id: string;
   mailboxId: string;
