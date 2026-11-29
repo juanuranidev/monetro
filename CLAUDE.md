@@ -13,7 +13,18 @@ Node ≥22. En esta máquina el `pnpm` del PATH corre con Node 20.9 y no instala
 ## Skills del proyecto
 
 - `.claude/skills/ponytail`: usarla en todo el trabajo de código. Pide el cambio más chico que resuelva la tarea completa.
-- `.claude/skills/frontend-design`: usarla al construir o reestilizar `apps/web`. Elegir una sola estética (anchor) y respetarla en toda la app.
+- `.claude/skills/frontend-design`: usarla en `apps/web` solo por sus reglas de contenido (§2: nada de datos inventados, etiquetas de relleno ni textos temáticos). La parte visual sigue la sección Diseño, no sus anchors.
+
+## Diseño
+
+- Los tokens están en `apps/web/src/index.css` (variables de shadcn). Oscuro por defecto, con cambio a claro guardado en `localStorage`.
+- **Inter** (`@fontsource-variable/inter`, sin Google Fonts) con números tabulares en toda la app.
+- Acento violeta (`primary`) solo para la acción principal y el elemento seleccionado.
+- Semánticos: `positive` (ingresos), `negative` (gastos), `warning`, `usd` y `ars` (series por moneda).
+- Las transacciones pendientes de revisar se muestran con el mismo color al 40 % y rayado diagonal.
+- Radios: 8 chips, 12 botones e inputs, 16 cards, 24 sheets. Sin sombras en oscuro.
+- Íconos: lucide, de 20 o 24 px.
+- shadcn/ui con base Radix, preset Nova.
 
 ## Casos de uso del MVP
 
@@ -56,13 +67,13 @@ Node ≥22. En esta máquina el `pnpm` del PATH corre con Node 20.9 y no instala
 | Auth | Argon2id. Access token corto + refresh token en cookie httpOnly (la web y la API en el mismo origen). |
 | IDs | UUID v7 |
 | Testing | Vitest (unit e integración) + Playwright (E2E de los flujos clave) |
-| Lint | ESLint + Prettier |
+| Lint | oxlint (type-aware) + Prettier |
 | Deploy | Docker Compose: Postgres + un contenedor con la API, que también sirve la web |
 
 ## Arquitectura del backend: monolito modular + hexagonal
 
 - Cada módulo (`apps/api/src/modules/<x>`) tiene capas internas: domain, application e infrastructure.
-- **Solo exporta lo que está en su `index.ts`**: una clase `XxxApi` y sus eventos. Está prohibido importar el dominio, los repos o las tablas de otro módulo, y ESLint lo controla con `no-restricted-imports`.
+- **Solo exporta lo que está en su `index.ts`**: una clase `XxxApi` y sus eventos. Está prohibido importar el dominio, los repos o las tablas de otro módulo, y oxlint lo controla con `no-restricted-imports`.
 - Cada módulo es dueño de sus tablas.
 - Las dependencias van en un solo sentido: `mail-ingestion → transactions → accounts / categories / rules`. Los ciclos se rompen con eventos. Por ejemplo, `accounts` escucha `TransactionCreated` para marcar `hasMovements`.
 - `reporting` es un módulo de solo lectura: hace queries SQL directas de agregación sobre todas las tablas para el dashboard. No hay CQRS ni proyecciones.
