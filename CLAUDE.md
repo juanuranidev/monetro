@@ -6,9 +6,9 @@ App open source (MIT) de finanzas personales: registro de gastos e ingresos. Cad
 
 **Fuera del MVP:** inversiones, brokers, cripto y "Patrimonio AR".
 
-Repos de referencia:
-- `juanuranidev/monetro-backend`: NestJS actual, de donde salen los casos de uso.
-- `juanuranidev/monetro-old`: monorepo viejo con el dashboard de cards. También está local en `Escritorio\Proyectos\monetro`.
+## Entorno
+
+Node ≥22. En esta máquina el `pnpm` del PATH corre con Node 20.9 y no instala los paquetes nativos (rolldown, oxlint), así que hay que usar `corepack pnpm …`.
 
 ## Skills del proyecto
 
@@ -91,8 +91,9 @@ Repos de referencia:
 - El modo edición trabaja sobre un **borrador**, con Guardar y Cancelar. Agregar, quitar y restablecer modifican el borrador. Las cards tiemblan con Motion.
 - El diálogo "Agregar" muestra el catálogo agrupado por categoría, con vista previa de cada card.
 - En celular: una sola columna y reordenar con flechas.
-- Catálogo inicial, sin cards "Pro":
+- Catálogo inicial:
   - Ingresos, gastos y neto
+  - Ingresos Pro y Gastos Pro
   - Flujo de efectivo (con datos reales)
   - Transacciones recientes
   - Pendientes de revisar
