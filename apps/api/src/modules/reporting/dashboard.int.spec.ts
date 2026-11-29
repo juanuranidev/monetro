@@ -1,0 +1,164 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { DEFAULT_DASHBOARD_LAYOUT } from '@monetro/shared';
+import request from 'supertest';
+import { AppModule } from '../../app.module.js';
+import { setupApp } from '../../app.setup.js';
+import { CurrenciesApi } from '../currencies/index.js';
+import { periods, shiftMonths } from './dashboard.queries.js';
+
+describe('períodos', () => {
+  it('compara el mismo tramo del mes anterior', () => {
+    expect(periods('2026-11-01', '2026-11-30', '2026-11-15')).toEqual({
+      until: '2026-11-15',
+      prevFrom: '2026-10-01',
+      prevUntil: '2026-10-15',
+    });
+    expect(shiftMonths('2026-03-31', -1)).toBe('2026-02-28');
+  });
+  it('un período de tres meses se compara con los tres anteriores', () => {
+    expect(periods('2026-08-01', '2026-10-31', '2026-11-29')).toEqual({
+      until: '2026-10-31',
+      prevFrom: '2026-05-01',
+      prevUntil: '2026-07-31',
+    });
+  });
+});
+
+// Integración contra el Postgres de docker compose (DATABASE_URL de .env).
+describe('dashboard', () => {
+  let app: INestApplication;
+  let auth: { Authorization: string };
+  const http = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    setupApp(app);
+    await app.init();
+    app.get(CurrenciesApi).setDollarRate({
+      buy: '900',
+      sell: '1000',
+      publishedAt: '2026-11-27T21:55:00.000Z',
+    });
+    const res = await http()
+      .post('/api/auth/register')
+      .send({
+        name: 'Dash',
+        email: `dash-${Date.now()}@monetro.test`,
+        password: 'clave-segura-123',
+      })
+      .expect(201);
+    auth = { Authorization: `Bearer ${res.body.accessToken}` };
+  });
+  afterAll(() => app.close());
+
+  it('guarda la disposición por usuario y valida las cards', async () => {
+    const initial = await http().get('/api/users/me/dashboard').set(auth).expect(200);
+    expect(initial.body).toEqual(DEFAULT_DASHBOARD_LAYOUT);
+
+    const layout = [{ cardKey: 'summary', x: 0, y: 0, w: 12, h: 8 }];
+    await http().put('/api/users/me/dashboard').set(auth).send(layout).expect(200);
+    expect((await http().get('/api/users/me/dashboard').set(auth)).body).toEqual(layout);
+
+    await http()
+      .put('/api/users/me/dashboard')
+      .set(auth)
+      .send([{ cardKey: 'nope', x: 0, y: 0, w: 1, h: 1 }])
+      .expect(400);
+    await http().put('/api/users/me/dashboard').set(auth).send([layout[0], layout[0]]).expect(400);
+    await http().get('/api/users/me/dashboard').expect(401);
+  });
+
+  it('agrega y convierte a la moneda elegida', async () => {
+    const mk = async (body: object) =>
+      (await http().post('/api/accounts').set(auth).send(body).expect(201)).body;
+    const ars = await mk({ name: 'Pesos', currency: 'ARS', initialBalance: '10000' });
+    const usd = await mk({ name: 'Dólares', currency: 'USD', initialBalance: '5' });
+    const hidden = await mk({ name: 'Oculta', currency: 'ARS', excludeFromStats: true });
+    const card = (
+      await http()
+        .post('/api/credit-cards')
+        .set(auth)
+        .send({ accountId: ars.id, name: 'Visa', brand: 'visa', level: 'gold', limit: '100000' })
+        .expect(201)
+    ).body;
+    const cats = (await http().get('/api/categories').set(auth)).body as {
+      id: string;
+      name: string;
+    }[];
+    const super_ = cats.find((c) => c.name === 'Supermercado')!.id;
+
+    const tx = (accountId: string, o: object) =>
+      http()
+        .post('/api/transactions')
+        .set(auth)
+        .send({ currency: 'ARS', description: 'x', accountId, ...o })
+        .expect(201);
+    // Noviembre
+    await tx(ars.id, { type: 'income', amount: '50000', occurredAt: '2026-11-02T12:00:00-03:00' });
+    await tx(ars.id, {
+      type: 'expense',
+      amount: '12000',
+      categoryId: super_,
+      occurredAt: '2026-11-03T12:00:00-03:00',
+    });
+    await tx(usd.id, {
+      type: 'expense',
+      amount: '2',
+      currency: 'USD',
+      occurredAt: '2026-11-03T12:00:00-03:00',
+    });
+    await tx(ars.id, {
+      type: 'expense',
+      amount: '3000',
+      creditCardId: card.id,
+      occurredAt: '2026-11-04T12:00:00-03:00',
+    });
+    await tx(hidden.id, {
+      type: 'expense',
+      amount: '999',
+      occurredAt: '2026-11-04T12:00:00-03:00',
+    });
+    // Octubre (período anterior)
+    await tx(ars.id, { type: 'expense', amount: '4000', occurredAt: '2026-10-03T12:00:00-03:00' });
+
+    const get = (q: string) => http().get(`/api/reporting/dashboard?${q}`).set(auth).expect(200);
+    const nov = (await get('currency=ARS&from=2026-11-01&to=2026-11-30')).body;
+    // gastos: 12000 + 2 USD × 1000 + 3000 de tarjeta = 17000; la cuenta oculta no cuenta.
+    expect(nov.totals).toMatchObject({
+      income: '50000.00',
+      expense: '17000.00',
+      count: 4,
+      prevExpense: '4000.00',
+    });
+    expect(nov.converted).toBe(true);
+    expect(nov.days).toHaveLength(Number(nov.until.slice(8)) || 30);
+    expect(nov.categories).toEqual(
+      expect.arrayContaining([
+        { categoryId: super_, type: 'expense', amount: '12000.00', count: 1 },
+      ]),
+    );
+    // Saldo de cuentas (sin tarjeta, sin la oculta): 10000 + 5 USD × 1000 + 50000 − 12000 − 2000 − 4000 (octubre) = 47000.
+    expect(nov.balances.at(-1).balance).toBe('47000.00');
+    expect(nov.cards).toEqual([{ creditCardId: card.id, spent: '3000.00', limit: '100000.00' }]);
+
+    const inUsd = (await get('currency=USD&from=2026-11-01&to=2026-11-30')).body;
+    expect(inUsd.totals).toMatchObject({ income: '50.00', expense: '17.00' });
+    expect(inUsd.cards[0].limit).toBe('100.00');
+  });
+
+  it('sin cotización cuenta solo la moneda pedida', async () => {
+    app.get(CurrenciesApi).setDollarRate(null);
+    const res = await http()
+      .get('/api/reporting/dashboard?currency=ARS&from=2026-11-01&to=2026-11-30')
+      .set(auth)
+      .expect(200);
+    expect(res.body.converted).toBe(false);
+    expect(res.body.totals.expense).toBe('15000.00');
+    await http()
+      .get('/api/reporting/dashboard?currency=ARS&from=2026-12-01&to=2026-11-01')
+      .set(auth)
+      .expect(400);
+  });
+});

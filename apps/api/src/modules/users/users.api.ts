@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { RegisterInput, UserProfile, UserSettings } from '@monetro/shared';
+import {
+  type DashboardLayout,
+  DEFAULT_DASHBOARD_LAYOUT,
+  type RegisterInput,
+  type UserProfile,
+  type UserSettings,
+} from '@monetro/shared';
 import { eq } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { users } from './infrastructure/users.schema.js';
@@ -55,6 +61,22 @@ export class UsersApi {
       .set({ ...settings, updatedAt: new Date() })
       .where(eq(users.id, id));
     return this.getSettings(id);
+  }
+
+  async getDashboardLayout(id: string): Promise<DashboardLayout> {
+    const [row] = await this.db
+      .select({ layout: users.dashboardLayout })
+      .from(users)
+      .where(eq(users.id, id));
+    return row?.layout ?? DEFAULT_DASHBOARD_LAYOUT;
+  }
+
+  async updateDashboardLayout(id: string, layout: DashboardLayout): Promise<DashboardLayout> {
+    await this.db
+      .update(users)
+      .set({ dashboardLayout: layout, updatedAt: new Date() })
+      .where(eq(users.id, id));
+    return layout;
   }
 
   async getProfile(id: string): Promise<UserProfile> {

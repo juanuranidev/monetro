@@ -5,6 +5,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { AccountsModule } from './modules/accounts/index.js';
 import { AuthModule } from './modules/auth/index.js';
 import { CategoriesModule } from './modules/categories/index.js';
+import { CurrenciesModule } from './modules/currencies/index.js';
 import { MailIngestionModule } from './modules/mail-ingestion/index.js';
 import { ReportingModule } from './modules/reporting/index.js';
 import { RulesModule } from './modules/rules/index.js';
@@ -19,6 +20,7 @@ import { UsersModule } from './modules/users/index.js';
     AuthModule,
     AccountsModule,
     CategoriesModule,
+    CurrenciesModule,
     RulesModule,
     TransactionsModule,
     ReportingModule,

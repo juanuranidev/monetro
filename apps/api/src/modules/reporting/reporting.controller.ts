@@ -1,13 +1,18 @@
-import { Controller, Get } from '@nestjs/common';
-import type { AccountBalance } from '@monetro/shared';
+import { Controller, Get, Query } from '@nestjs/common';
+import { type AccountBalance, type DashboardQuery, dashboardQuerySchema } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
 import { UserId } from '../../common/user-id.decorator.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
+import { CurrenciesApi } from '../currencies/index.js';
+import { dashboardData } from './dashboard.queries.js';
 
 /** Solo lectura: consulta las tablas de los demás módulos con SQL directo. */
 @Controller('reporting')
 export class ReportingController {
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly currencies: CurrenciesApi,
+  ) {}
 
   /**
    * Saldo = saldo inicial + ingresos − gastos confirmados de la cuenta.
@@ -30,5 +35,14 @@ export class ReportingController {
       group by a.id
     `);
     return rows satisfies AccountBalance[];
+  }
+
+  /** Datos de todas las cards del dashboard, convertidos a la moneda pedida. */
+  @Get('dashboard')
+  dashboard(
+    @UserId() userId: string,
+    @Query({ schema: dashboardQuerySchema }) query: DashboardQuery,
+  ) {
+    return dashboardData(this.db, userId, query, this.currencies.dollarRate());
   }
 }

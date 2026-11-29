@@ -148,3 +148,21 @@
     @apply font-sans;
   }
 }
+
+/* Dashboard: la grilla se ve igual dentro y fuera del modo edición; solo cambia el tirador. */
+.react-grid-item.react-grid-placeholder {
+  background: var(--primary);
+  border-radius: 12px;
+  opacity: 0.12;
+}
+.dashboard-editing .react-grid-item > .react-resizable-handle {
+  opacity: 1;
+  z-index: 5;
+}
+.dashboard-editing .react-grid-item > .react-resizable-handle::after {
+  border-color: var(--muted-foreground);
+  right: 6px;
+  bottom: 6px;
+  width: 8px;
+  height: 8px;
+}

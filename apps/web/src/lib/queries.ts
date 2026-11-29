@@ -3,6 +3,9 @@ import type {
   AccountBalance,
   Category,
   CreditCard,
+  DashboardData,
+  DashboardLayout,
+  DashboardQuery,
   ImportedEmail,
   Mailbox,
   ListTransactionsQuery,
@@ -83,3 +86,16 @@ export const rulesQuery = queryOptions({
   queryKey: ['rules'],
   queryFn: () => api<Rule[]>('/rules'),
 });
+
+export const dashboardLayoutQuery = queryOptions({
+  queryKey: ['dashboard-layout'],
+  queryFn: () => api<DashboardLayout>('/users/me/dashboard'),
+});
+
+export const dashboardDataQuery = (query: DashboardQuery) =>
+  queryOptions({
+    queryKey: ['dashboard', query],
+    queryFn: () => api<DashboardData>(`/reporting/dashboard?${new URLSearchParams(query)}`),
+    // Muestra el período anterior mientras llega el nuevo, sin parpadear a esqueleto.
+    placeholderData: (previous) => previous,
+  });

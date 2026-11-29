@@ -1,6 +1,6 @@
-import { IMPORT_MODES } from '@monetro/shared';
+import { type DashboardLayout, IMPORT_MODES } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
-import { pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
   'users',
@@ -10,6 +10,8 @@ export const users = pgTable(
     email: text().notNull(),
     passwordHash: text().notNull(),
     importMode: text({ enum: IMPORT_MODES }).notNull().default('pending_review'),
+    // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
+    dashboardLayout: jsonb().$type<DashboardLayout>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),

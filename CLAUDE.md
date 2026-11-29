@@ -146,3 +146,8 @@ Desarrollo:
 ## Pendiente
 
 - Plantilla de Santander: ya lee consumos con tarjeta de crédito y anulaciones. Faltan las transferencias enviadas y recibidas (y débito, si llegan avisos): sumar sus `.eml` a `mail-ingestion/parsers/santander/fixtures/`, siempre sin datos personales (email, nombre, DNI, CBU, ids de seguimiento; los últimos 4 de la tarjeta se reemplazan por 4242).
+
+## Grafo del código (graphify)
+
+- Si existe `graphify-out/graph.json`, antes del primer grep o lectura para entender el código, correr `graphify query "<pregunta>"`; `graphify path "A" "B"` para relaciones y `graphify explain "X"` para un concepto. Leer archivos solo en las líneas que el grafo ya ubicó. Los subagentes siguen la misma regla.
+- Después de cambiar código: `graphify update .` (solo AST, sin costo de API). `graphify-out/` no se commitea.

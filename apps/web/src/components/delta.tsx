@@ -34,7 +34,7 @@ export function Delta({
       : `${pct > 0 ? '▲' : '▼'} ${Math.abs(rounded)}%`;
   return (
     <span
-      className="inline-flex items-center gap-1.5 text-xs tabular-nums"
+      className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap tabular-nums"
       title={`${vs}: ${format(previous)}`}
     >
       <span className={cn('font-medium', good ? 'text-positive' : 'text-negative')}>{text}</span>
