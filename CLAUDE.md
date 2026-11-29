@@ -1,0 +1,106 @@
+# Monetro
+
+App open source (MIT) de finanzas personales: registro de gastos e ingresos. Cada persona la instala en su máquina o en su servidor con Docker Compose. Es multiusuario (por ejemplo, una familia en la misma instalación).
+
+**Función principal del MVP:** leer el mail del usuario por IMAP, detectar los avisos de **Banco Santander** (consumos con tarjeta y transferencias) y crear la transacción automáticamente. El parseo es solo con plantillas, sin IA.
+
+**Fuera del MVP:** inversiones, brokers, cripto y "Patrimonio AR".
+
+Repos de referencia:
+- `juanuranidev/monetro-backend`: NestJS actual, de donde salen los casos de uso.
+- `juanuranidev/monetro-old`: monorepo viejo con el dashboard de cards. También está local en `Escritorio\Proyectos\monetro`.
+
+## Skills del proyecto
+
+- `.claude/skills/ponytail`: usarla en todo el trabajo de código. Pide el cambio más chico que resuelva la tarea completa.
+- `.claude/skills/frontend-design`: usarla al construir o reestilizar `apps/web`. Elegir una sola estética (anchor) y respetarla en toda la app.
+
+## Casos de uso del MVP
+
+| Módulo | Alcance |
+|---|---|
+| Auth | Registro y login con email y contraseña. |
+| Usuario | Ver perfil. Configuración: crear la transacción importada directo o dejarla pendiente. |
+| Cuentas | CRUD completo, con borrado. |
+| Tarjetas de crédito | CRUD completo, marcas y niveles. |
+| Categorías | CRUD completo. |
+| Monedas | Catálogo. El dashboard convierte todo a una moneda (por ejemplo, USD) con el dólar de Ámbito (`https://mercados.ambito.com/dolarnacion//variacion`). |
+| Reglas | Condiciones + acciones, con prioridad configurable y aplicables a las transacciones que ya existen (ver Reglas). |
+| Tipos de transacción | `income` / `expense`. |
+| Transacciones | CRUD completo, con borrado. Origen: `manual` o `email`. Estado: `confirmed` o `pending_review`. |
+| Importación por mail | IMAP + contraseña de aplicación de Gmail. Polling periódico, filtro por remitente de Santander, parser por plantilla y aplicación de reglas. Deduplicación por `Message-ID`. |
+| Dashboard | Cards reordenables y redimensionables. Filtros globales: moneda y rango de fechas. |
+| Administración | Solo un seed interno de catálogos al arrancar. Nunca como endpoint. |
+
+**Contraseña de aplicación de Gmail:**
+- Requiere tener activa la verificación en dos pasos.
+- Se genera en `myaccount.google.com/apppasswords`.
+- Se usa con `imap.gmail.com:993` (SSL).
+- No sirve para cuentas de Google Workspace.
+- Monetro la guarda cifrada con AES-256-GCM, con la clave definida en `.env`.
+
+## Stack
+
+| Capa | Elección |
+|---|---|
+| Monorepo | pnpm workspaces + Turborepo: `apps/api`, `apps/web`, `packages/shared` |
+| Backend | NestJS + Drizzle + Postgres, Swagger |
+| Jobs | pg-boss (cola sobre el mismo Postgres): `poll-mailbox`, `parse-bank-email`, `fetch-dollar-rate`, outbox |
+| Mail | imapflow + mailparser |
+| Frontend | React + Vite SPA, TanStack Router, Query y Table |
+| UI | shadcn/ui + Tailwind 4, Recharts (shadcn charts), Motion, lucide-react |
+| Dashboard grid | react-grid-layout v2 |
+| Validación | Zod en `packages/shared` (nestjs-zod en la API), React Hook Form en la web |
+| Fechas | date-fns + @date-fns/tz (`America/Argentina/Buenos_Aires`) |
+| Dinero | `numeric(20,4)` + decimal.js. Nunca floats. **El tipo manda y el monto siempre es positivo.** |
+| Auth | Argon2id. Access token corto + refresh token en cookie httpOnly (la web y la API en el mismo origen). |
+| IDs | UUID v7 |
+| Testing | Vitest (unit e integración) + Playwright (E2E de los flujos clave) |
+| Lint | ESLint + Prettier |
+| Deploy | Docker Compose: Postgres + un contenedor con la API, que también sirve la web |
+
+## Arquitectura del backend: monolito modular + hexagonal
+
+- Cada módulo (`apps/api/src/modules/<x>`) tiene capas internas: domain, application e infrastructure.
+- **Solo exporta lo que está en su `index.ts`**: una clase `XxxApi` y sus eventos. Está prohibido importar el dominio, los repos o las tablas de otro módulo, y ESLint lo controla con `no-restricted-imports`.
+- Cada módulo es dueño de sus tablas.
+- Las dependencias van en un solo sentido: `mail-ingestion → transactions → accounts / categories / rules`. Los ciclos se rompen con eventos. Por ejemplo, `accounts` escucha `TransactionCreated` para marcar `hasMovements`.
+- `reporting` es un módulo de solo lectura: hace queries SQL directas de agregación sobre todas las tablas para el dashboard. No hay CQRS ni proyecciones.
+- **Entidades ricas + value objects** (Money, Currency, Email, …). Las entidades validan sus propias invariantes. Por ejemplo, `Account.assertCanPost()`.
+- **Eventos de dominio + outbox**: los eventos se guardan en la misma transacción de base de datos y se procesan con pg-boss.
+- **Excepciones de dominio tipadas**, que un filtro global traduce a HTTP con un formato de error único.
+- **Parsers de bancos como adaptadores**: `canParse(mail)` y `parse(mail) → ParsedTransaction`. Va una carpeta por banco, con fixtures `.eml` y tests.
+- La cotización del dólar se guarda solo en memoria: se pide al arrancar y una vez por día, y la conversión usa la cotización actual.
+- Soft delete en todas las entidades.
+
+**Frontend:** organizado por features (`features/accounts`, `features/transactions`, …). El dominio vive solo en la API.
+
+**`packages/shared`:** solo contratos. Incluye schemas Zod, tipos de respuesta, keys de catálogos, códigos de error y utilidades puras.
+
+## Reglas
+
+- Cada regla tiene **condiciones** (campo, operador, valor; por ejemplo, la descripción contiene "UBER") y **acciones** (asignar categoría, excluir de estadísticas, …). Esto unifica la categorización y la exclusión.
+- La **prioridad** es configurable por el usuario: se evalúan en orden y la primera acción de cada tipo gana.
+- Se pueden **aplicar a las transacciones existentes**, a pedido del usuario.
+- Se aplican al crear y al editar transacciones, sean manuales o importadas.
+- `excludeFromStats` lo respeta el dashboard.
+
+## Dashboard
+
+- Cada card guarda `{cardKey, x, y, w, h}` con react-grid-layout v2. La disposición se guarda **en el backend, por usuario**.
+- El modo edición trabaja sobre un **borrador**, con Guardar y Cancelar. Agregar, quitar y restablecer modifican el borrador. Las cards tiemblan con Motion.
+- El diálogo "Agregar" muestra el catálogo agrupado por categoría, con vista previa de cada card.
+- En celular: una sola columna y reordenar con flechas.
+- Catálogo inicial, sin cards "Pro":
+  - Ingresos, gastos y neto
+  - Flujo de efectivo (con datos reales)
+  - Transacciones recientes
+  - Pendientes de revisar
+  - Balance histórico
+  - Gastos e ingresos por categoría
+  - Actividad (heatmap)
+  - Consumo por tarjeta vs. límite
+
+## Pendiente
+
+- Mails reales de Santander en `.eml`: 2 o 3 de cada tipo (consumo con tarjeta, transferencia enviada, transferencia recibida), con los datos personales tapados. Van como fixtures del parser.
