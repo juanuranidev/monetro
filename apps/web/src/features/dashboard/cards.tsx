@@ -405,7 +405,10 @@ function CashFlow({ data, currency }: CardContext) {
           <BarChart data={points} stackOffset="sign" margin={{ left: 4, right: 4, top: 4 }}>
             <CartesianGrid vertical={false} />
             <XAxis {...xAxisProps} />
-            <YAxis {...yAxisProps} tickFormatter={(v: number) => compact.format(Math.abs(v))} />
+            <YAxis
+              {...yAxisProps}
+              tickFormatter={(v: number) => (v < 0 ? '−' : '') + compact.format(Math.abs(v))}
+            />
             <ChartTooltip
               cursor={false}
               content={
@@ -739,7 +742,7 @@ function CardsVsLimit({ data, currency }: CardContext) {
           {data.cards.map((c) => {
             const card = cards.find((x) => x.id === c.creditCardId);
             const spent = Number(c.spent);
-            const limit = c.limit ? Number(c.limit) : null;
+            const limit = c.limit && Number(c.limit) > 0 ? Number(c.limit) : null;
             const pct = limit ? (100 * spent) / limit : null;
             return (
               <div key={c.creditCardId} className="grid gap-1.5">
