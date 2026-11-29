@@ -1,4 +1,4 @@
 import type { BankParser } from './bank-parser.js';
+import { santanderParser } from './santander/santander.parser.js';
 
-// shortcut: sin plantillas todavía; la de Santander se agrega con sus fixtures .eml reales.
-export const bankParsers: BankParser[] = [];
+export const bankParsers: BankParser[] = [santanderParser];

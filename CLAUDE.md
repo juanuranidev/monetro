@@ -145,4 +145,4 @@ Desarrollo:
 
 ## Pendiente
 
-- Plantilla de Santander: faltan los `.eml` reales (2 o 3 de cada tipo: consumo con tarjeta, transferencia enviada, transferencia recibida), con los datos personales tapados. Van como fixtures en `mail-ingestion/parsers/santander/`.
+- Plantilla de Santander: ya lee consumos con tarjeta de crédito y anulaciones. Faltan las transferencias enviadas y recibidas (y débito, si llegan avisos): sumar sus `.eml` a `mail-ingestion/parsers/santander/fixtures/`, siempre sin datos personales (email, nombre, DNI, CBU, ids de seguimiento; los últimos 4 de la tarjeta se reemplazan por 4242).
