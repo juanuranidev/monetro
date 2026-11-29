@@ -6,5 +6,51 @@
   },
   "env": {
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/modules/*/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../*/**",
+                  "!../*/index.js",
+                  "!../../**"
+                ],
+                "message": "Importá otros módulos solo por su index.js (monolito modular)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/modules/*/*/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../../*/**",
+                  "!../../*/index.js",
+                  "!../../../**"
+                ],
+                "message": "Importá otros módulos solo por su index.js (monolito modular)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

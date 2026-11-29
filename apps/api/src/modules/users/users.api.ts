@@ -1,0 +1,42 @@
+import { Injectable } from '@nestjs/common';
+import type { RegisterInput, UserProfile } from '@monetro/shared';
+import { hash, verify } from '@node-rs/argon2';
+import { DomainError } from '../../common/domain-error.js';
+import { User } from './domain/user.js';
+import { UsersRepository } from './infrastructure/users.repository.js';
+
+// Se compara contra este hash cuando el email no existe, para no revelar por el tiempo de respuesta qué emails están registrados.
+const DUMMY_HASH = await hash('monetro-dummy-password');
+
+const emailTaken = () => new DomainError('EMAIL_TAKEN', 'Ya existe una cuenta con ese email');
+
+@Injectable()
+export class UsersApi {
+  constructor(private readonly repo: UsersRepository) {}
+
+  async register(input: RegisterInput): Promise<UserProfile> {
+    if (await this.repo.findByEmail(input.email)) throw emailTaken();
+    const user = User.register({ ...input, passwordHash: await hash(input.password) });
+    try {
+      await this.repo.insert(user);
+    } catch (e) {
+      // Dos registros simultáneos con el mismo email: el índice único frena al segundo.
+      if ((e as { cause?: { code?: string } }).cause?.code === '23505') throw emailTaken();
+      throw e;
+    }
+    return user.toProfile();
+  }
+
+  /** Devuelve el perfil si el email y la contraseña coinciden; si no, `null`. */
+  async verifyCredentials(email: string, password: string): Promise<UserProfile | null> {
+    const user = await this.repo.findByEmail(email);
+    const ok = await verify(user?.passwordHash ?? DUMMY_HASH, password);
+    return user && ok ? user.toProfile() : null;
+  }
+
+  async getProfile(id: string): Promise<UserProfile> {
+    const user = await this.repo.findById(id);
+    if (!user) throw new DomainError('NOT_FOUND', 'Usuario no encontrado');
+    return user.toProfile();
+  }
+}

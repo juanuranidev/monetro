@@ -79,7 +79,10 @@ Desarrollo:
 ## Arquitectura del backend: monolito modular + hexagonal
 
 - Cada módulo (`apps/api/src/modules/<x>`) tiene capas internas: domain, application e infrastructure.
-- **Solo exporta lo que está en su `index.ts`**: una clase `XxxApi` y sus eventos. Está prohibido importar el dominio, los repos o las tablas de otro módulo, y oxlint lo controla con `no-restricted-imports`.
+- **Solo exporta lo que está en su `index.ts`**: una clase `XxxApi`, su módulo de Nest y sus eventos. Está prohibido importar el dominio, los repos o las tablas de otro módulo. oxlint lo controla con `no-restricted-imports` en `apps/api/.oxlintrc.json`; los patrones cubren archivos de hasta dos niveles dentro del módulo, así que si se agrega un nivel más hay que sumar otro override.
+- Lo transversal vive en `src/common`: `DomainError`, el filtro de errores y los decorators `@Public()` y `@UserId()`.
+- Validación: Zod nativo de Nest 12, con `@Body({ schema })` y los schemas de `@monetro/shared`. Errores: `{ error: { code, message, issues? } }` (`ApiError` en shared).
+- Auth: todas las rutas piden `Authorization: Bearer <access token>` (JWT de 15 min), salvo las marcadas con `@Public()`. El refresh token va en una cookie httpOnly en `/api/auth`, se rota en cada uso y se guarda hasheado en `sessions`; si se reusa uno viejo, se cierran todas las sesiones del usuario.
 - Cada módulo es dueño de sus tablas.
 - Las dependencias van en un solo sentido: `mail-ingestion → transactions → accounts / categories / rules`. Los ciclos se rompen con eventos. Por ejemplo, `accounts` escucha `TransactionCreated` para marcar `hasMovements`.
 - `reporting` es un módulo de solo lectura: hace queries SQL directas de agregación sobre todas las tablas para el dashboard. No hay CQRS ni proyecciones.
