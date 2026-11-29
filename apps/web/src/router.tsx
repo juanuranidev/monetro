@@ -7,8 +7,10 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { AppLayout } from './app-layout';
+import { AccountDetailPage } from './features/accounts/account-detail-page';
 import { AccountsPage } from './features/accounts/accounts-page';
 import { CategoriesPage } from './features/categories/categories-page';
+import { DashboardPage } from './features/dashboard/dashboard-page';
 import { TransactionsPage } from './features/transactions/transactions-page';
 import { LoginPage } from './features/auth/login-page';
 import { RegisterPage } from './features/auth/register-page';
@@ -48,7 +50,13 @@ const appRoute = createRoute({
 const dashboardRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/',
-  component: () => <h1 className="text-2xl font-semibold">Dashboard</h1>,
+  component: DashboardPage,
+});
+
+const accountDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/cuentas/$accountId',
+  component: AccountDetailPage,
 });
 
 const transactionsRoute = createRoute({
@@ -74,7 +82,13 @@ export function createAppRouter(queryClient: QueryClient) {
     routeTree: rootRoute.addChildren([
       loginRoute,
       registerRoute,
-      appRoute.addChildren([dashboardRoute, transactionsRoute, accountsRoute, categoriesRoute]),
+      appRoute.addChildren([
+        dashboardRoute,
+        transactionsRoute,
+        accountsRoute,
+        accountDetailRoute,
+        categoriesRoute,
+      ]),
     ]),
     context: { queryClient },
   });

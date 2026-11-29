@@ -1,102 +1,99 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { type Category, type CategoryInput, categoryInputSchema } from '@monetro/shared';
+import type { Category } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Pencil, Plus } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { ConfirmDelete } from '@/components/confirm-delete';
-import { FormDialog } from '@/components/form-dialog';
-import { FormField } from '@/components/form-field';
-import { PageHeader } from '@/components/page-header';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { EmptyState, PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { FormError } from '@/features/auth/auth-card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { categoriesQuery, useApiMutation } from '@/lib/queries';
 
-function CategoryForm({ category, onDone }: { category?: Category; onDone: () => void }) {
-  const form = useForm<CategoryInput>({
-    resolver: zodResolver(categoryInputSchema),
-    defaultValues: { name: category?.name ?? '' },
-  });
-  const save = useApiMutation(
-    (body: CategoryInput) =>
-      category
-        ? api(`/categories/${category.id}`, { method: 'PATCH', body })
-        : api('/categories', { method: 'POST', body }),
-    [['categories']],
-  );
-
-  return (
-    <form
-      className="grid gap-4"
-      noValidate
-      onSubmit={form.handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}
-    >
-      <FormField
-        label="Nombre"
-        autoFocus
-        error={form.formState.errors.name?.message}
-        {...form.register('name')}
-      />
-      <FormError error={save.error} />
-      <Button type="submit" disabled={save.isPending}>
-        {save.isPending ? 'Guardando…' : 'Guardar'}
-      </Button>
-    </form>
-  );
-}
-
 export function CategoriesPage() {
-  const { data: categories = [] } = useQuery(categoriesQuery);
-  const [editing, setEditing] = useState<{ category?: Category } | null>(null);
+  const openDialog = useOpenDialog();
+  const { data: categories = [], isPending } = useQuery(categoriesQuery);
+  const [deleting, setDeleting] = useState<Category | null>(null);
   const remove = useApiMutation(
     (id: string) => api(`/categories/${id}`, { method: 'DELETE' }),
     [['categories']],
+    'Categoría borrada',
   );
 
   return (
     <>
       <PageHeader
         title="Categorías"
+        description="Agrupan tus movimientos para ver en qué se va la plata."
         actions={
-          <Button onClick={() => setEditing({})}>
+          <Button onClick={() => openDialog({ kind: 'category' })}>
             <Plus /> Nueva categoría
           </Button>
         }
       />
-      <Card className="max-w-2xl gap-0 py-0">
-        <ul className="divide-y">
-          {categories.map((category) => (
-            <li key={category.id} className="flex items-center justify-between gap-2 px-4 py-2">
-              <span>{category.name}</span>
-              <span className="flex">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Renombrar ${category.name}`}
-                  onClick={() => setEditing({ category })}
-                >
-                  <Pencil />
-                </Button>
-                <ConfirmDelete
-                  label={`Borrar ${category.name}`}
-                  title={`¿Borrar ${category.name}?`}
-                  description="Los movimientos con esta categoría quedan sin categoría."
-                  onConfirm={() => remove.mutateAsync(category.id)}
-                />
-              </span>
-            </li>
+
+      {isPending ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-16 rounded-xl" />
           ))}
-        </ul>
-      </Card>
-      <FormDialog
-        title={editing?.category ? 'Renombrar categoría' : 'Nueva categoría'}
-        open={!!editing}
-        onOpenChange={(open) => !open && setEditing(null)}
-      >
-        {editing && <CategoryForm category={editing.category} onDone={() => setEditing(null)} />}
-      </FormDialog>
+        </div>
+      ) : categories.length === 0 ? (
+        <EmptyState
+          icon={<Tags />}
+          title="Sin categorías"
+          description="Creá categorías como Supermercado o Transporte para ordenar tus gastos."
+          action={
+            <Button onClick={() => openDialog({ kind: 'category' })}>
+              <Plus /> Nueva categoría
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((category) => (
+            <Card key={category.id} className="flex-row items-center gap-3 px-4 py-3">
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-xl"
+              >
+                {category.emoji}
+              </span>
+              <span className="flex-1 truncate font-medium">{category.name}</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={`Acciones de ${category.name}`}>
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => openDialog({ kind: 'category', category })}>
+                    <Pencil /> Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(category)}>
+                    <Trash2 /> Borrar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`¿Borrar ${deleting?.name}?`}
+        description="Los movimientos con esta categoría quedan sin categoría."
+        onConfirm={() => remove.mutateAsync(deleting!.id)}
+      />
     </>
   );
 }

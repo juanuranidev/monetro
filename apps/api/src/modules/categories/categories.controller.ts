@@ -1,5 +1,10 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
-import { type CategoryInput, categoryInputSchema } from '@monetro/shared';
+import {
+  type CategoryInput,
+  categoryInputSchema,
+  type UpdateCategoryInput,
+  updateCategorySchema,
+} from '@monetro/shared';
 import { z } from 'zod';
 import { UserId } from '../../common/user-id.decorator.js';
 import { CategoriesApi } from './categories.api.js';
@@ -24,7 +29,7 @@ export class CategoriesController {
   update(
     @UserId() userId: string,
     @Param('id', { schema: idSchema }) id: string,
-    @Body({ schema: categoryInputSchema }) body: CategoryInput,
+    @Body({ schema: updateCategorySchema }) body: UpdateCategoryInput,
   ) {
     return this.categories.update(userId, id, body);
   }

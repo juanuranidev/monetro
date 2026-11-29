@@ -39,6 +39,10 @@ describe('cuentas, categorías y movimientos', () => {
     expect(body.map((c: { name: string }) => c.name)).toContain('Supermercado');
     const dup = await as(auth).post('/api/categories', { name: 'supermercado' }).expect(409);
     expect(dup.body.error.code).toBe('NAME_TAKEN');
+    // Renombrar no le pisa el emoji.
+    const super_ = body.find((c: { name: string }) => c.name === 'Supermercado');
+    const renamed = (await as(auth).patch(`/api/categories/${super_.id}`, { name: 'Súper' }).expect(200)).body;
+    expect(renamed).toMatchObject({ name: 'Súper', emoji: '🛒' });
   });
 
   it('crea cuentas, tarjetas y movimientos, y calcula el saldo', async () => {

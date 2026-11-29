@@ -6,12 +6,8 @@ import type {
   ListTransactionsQuery,
   Transaction,
 } from '@monetro/shared';
-import {
-  type QueryKey,
-  queryOptions,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { type QueryKey, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { api } from './api';
 
 export const accountsQuery = queryOptions({
@@ -45,12 +41,18 @@ export const transactionsQuery = (filters: ListTransactionsQuery) =>
       ),
   });
 
-/** Mutación que, al terminar bien, refresca las queries indicadas. */
-export function useApiMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, refresh: QueryKey[]) {
+/** Mutación que al terminar bien refresca las queries indicadas y, si se pasa, muestra un toast. */
+export function useApiMutation<V, R = unknown>(
+  fn: (vars: V) => Promise<R>,
+  refresh: QueryKey[],
+  successMessage?: string,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () =>
-      Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    onSuccess: async () => {
+      await Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      if (successMessage) toast.success(successMessage);
+    },
   });
 }

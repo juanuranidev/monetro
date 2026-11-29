@@ -1,0 +1,62 @@
+import type { Account } from '@monetro/shared';
+import { useNavigate } from '@tanstack/react-router';
+import { CreditCard, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { api } from '@/lib/api';
+import { useApiMutation } from '@/lib/queries';
+
+/** Acciones de una cuenta: editar, agregar tarjeta y borrar. */
+export function AccountMenu({ account, afterDelete }: { account: Account; afterDelete?: string }) {
+  const openDialog = useOpenDialog();
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  const remove = useApiMutation(
+    () => api(`/accounts/${account.id}`, { method: 'DELETE' }),
+    [['accounts'], ['credit-cards'], ['balances']],
+    'Cuenta borrada',
+  );
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={`Acciones de ${account.name}`}>
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => openDialog({ kind: 'account', account })}>
+            <Pencil /> Editar cuenta
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => openDialog({ kind: 'card', accountId: account.id })}>
+            <CreditCard /> Agregar tarjeta
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
+            <Trash2 /> Borrar cuenta
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={`¿Borrar ${account.name}?`}
+        description="También se borran sus tarjetas. Los movimientos quedan guardados."
+        onConfirm={async () => {
+          await remove.mutateAsync(undefined);
+          if (afterDelete) await navigate({ to: afterDelete });
+        }}
+      />
+    </>
+  );
+}

@@ -25,7 +25,8 @@ export function LoginPage() {
 
   return (
     <AuthCard
-      title="Entrar"
+      title="Entrar a Monetro"
+      description="Usá el email y la contraseña con los que te registraste."
       footer={
         <>
           ¿No tenés cuenta?&nbsp;
@@ -52,7 +53,7 @@ export function LoginPage() {
           {...form.register('password')}
         />
         <FormError error={login.error} />
-        <Button type="submit" disabled={login.isPending}>
+        <Button type="submit" size="lg" disabled={login.isPending}>
           {login.isPending ? 'Entrando…' : 'Entrar'}
         </Button>
       </form>

@@ -1,163 +1,138 @@
-import { type Account, type CreditCard, LABELS } from '@monetro/shared';
+import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CreditCard as CardIcon, Pencil, Plus } from 'lucide-react';
-import { useState } from 'react';
-import { ConfirmDelete } from '@/components/confirm-delete';
-import { FormDialog } from '@/components/form-dialog';
-import { PageHeader } from '@/components/page-header';
+import { Link } from '@tanstack/react-router';
+import { CreditCard, Plus, WalletCards } from 'lucide-react';
+import { Money } from '@/components/money';
+import { EmptyState, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { api } from '@/lib/api';
-import { formatMoney } from '@/lib/format';
-import { accountsQuery, balancesQuery, cardsQuery, useApiMutation } from '@/lib/queries';
-import { AccountForm } from './account-form';
-import { CardForm } from './card-form';
-
-type Editing =
-  | { kind: 'account'; account?: Account }
-  | { kind: 'card'; card?: CreditCard }
-  | null;
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
+import { AccountMenu } from './account-menu';
+import { CardRow } from './card-row';
 
 export function AccountsPage() {
+  const openDialog = useOpenDialog();
   const { data: accounts = [], isPending } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
-  const [editing, setEditing] = useState<Editing>(null);
-  const close = () => setEditing(null);
+  const balanceOf = (id: string) => balances.find((b) => b.accountId === id)?.balance;
 
-  const deleteAccount = useApiMutation(
-    (id: string) => api(`/accounts/${id}`, { method: 'DELETE' }),
-    [['accounts'], ['credit-cards'], ['balances']],
-  );
-  const deleteCard = useApiMutation(
-    (id: string) => api(`/credit-cards/${id}`, { method: 'DELETE' }),
-    [['credit-cards']],
-  );
+  const totals = CURRENCIES.map((currency) => ({
+    currency,
+    total: accounts
+      .filter((a) => a.currency === currency && !a.excludeFromStats)
+      .reduce((sum, a) => sum + Number(balanceOf(a.id) ?? 0), 0),
+    count: accounts.filter((a) => a.currency === currency).length,
+  })).filter((t) => t.count > 0);
 
   return (
     <>
       <PageHeader
         title="Cuentas"
+        description="Tus cuentas, billeteras y tarjetas, con el saldo de cada una."
         actions={
           <>
             {accounts.length > 0 && (
-              <Button variant="outline" onClick={() => setEditing({ kind: 'card' })}>
-                <CardIcon /> Nueva tarjeta
+              <Button variant="outline" onClick={() => openDialog({ kind: 'card' })}>
+                <CreditCard /> Nueva tarjeta
               </Button>
             )}
-            <Button onClick={() => setEditing({ kind: 'account' })}>
+            <Button onClick={() => openDialog({ kind: 'account' })}>
               <Plus /> Nueva cuenta
             </Button>
           </>
         }
       />
 
-      {!isPending && accounts.length === 0 && (
-        <div className="rounded-2xl border border-dashed p-10 text-center">
-          <p className="font-semibold">Creá tu primera cuenta</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Cada movimiento pertenece a una cuenta: tu caja de ahorro, una billetera virtual o el
-            efectivo.
-          </p>
+      {totals.length > 0 && (
+        <div className="mb-6 grid gap-3 sm:grid-cols-2">
+          {totals.map((t) => (
+            <Card key={t.currency} className="gap-1 py-4">
+              <CardContent className="grid gap-1">
+                <span className="text-sm text-muted-foreground">
+                  Total en {LABELS.currency[t.currency].toLowerCase()}
+                </span>
+                <Money amount={t.total} currency={t.currency} className="text-3xl font-semibold" />
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {accounts.map((account) => {
-          const balance = balances.find((b) => b.accountId === account.id)?.balance;
-          const accountCards = cards.filter((c) => c.accountId === account.id);
-          return (
-            <Card key={account.id}>
-              <CardHeader className="flex flex-row items-start justify-between gap-2">
-                <div>
-                  <CardTitle>{account.name}</CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    {LABELS.currency[account.currency]}
-                    {account.excludeFromStats && (
-                      <Badge variant="secondary" className="ml-2">
-                        Fuera de estadísticas
-                      </Badge>
-                    )}
-                  </p>
-                </div>
-                <div className="flex">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Editar cuenta ${account.name}`}
-                    onClick={() => setEditing({ kind: 'account', account })}
-                  >
-                    <Pencil />
-                  </Button>
-                  <ConfirmDelete
-                    label={`Borrar cuenta ${account.name}`}
-                    title={`¿Borrar ${account.name}?`}
-                    description="También se borran sus tarjetas. Los movimientos quedan guardados."
-                    onConfirm={() => deleteAccount.mutateAsync(account.id)}
-                  />
-                </div>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                <p className="text-2xl font-semibold">
-                  {balance === undefined ? '—' : formatMoney(balance, account.currency)}
-                </p>
-                {accountCards.length > 0 && (
-                  <ul className="grid gap-2 border-t pt-3">
-                    {accountCards.map((card) => (
-                      <li key={card.id} className="flex items-center justify-between gap-2 text-sm">
-                        <span>
-                          <span className="font-medium">{card.name}</span>
-                          <span className="text-muted-foreground">
-                            {' · '}
-                            {LABELS.cardBrand[card.brand]} {LABELS.cardLevel[card.level]}
-                            {card.lastFour && ` · ${card.lastFour}`}
-                            {card.limit && ` · Límite ${formatMoney(card.limit, account.currency)}`}
-                          </span>
-                        </span>
-                        <span className="flex">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Editar tarjeta ${card.name}`}
-                            onClick={() => setEditing({ kind: 'card', card })}
-                          >
-                            <Pencil />
-                          </Button>
-                          <ConfirmDelete
-                            label={`Borrar tarjeta ${card.name}`}
-                            title={`¿Borrar ${card.name}?`}
-                            description="Sus consumos quedan guardados."
-                            onConfirm={() => deleteCard.mutateAsync(card.id)}
-                          />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      <FormDialog
-        title={editing?.kind === 'account' && editing.account ? 'Editar cuenta' : 'Nueva cuenta'}
-        open={editing?.kind === 'account'}
-        onOpenChange={(open) => !open && close()}
-      >
-        {editing?.kind === 'account' && <AccountForm account={editing.account} onDone={close} />}
-      </FormDialog>
-      <FormDialog
-        title={editing?.kind === 'card' && editing.card ? 'Editar tarjeta' : 'Nueva tarjeta'}
-        description="Los consumos con tarjeta no mueven el saldo de la cuenta hasta que se paga el resumen."
-        open={editing?.kind === 'card'}
-        onOpenChange={(open) => !open && close()}
-      >
-        {editing?.kind === 'card' && (
-          <CardForm card={editing.card} accounts={accounts} onDone={close} />
-        )}
-      </FormDialog>
+      {isPending ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-40 rounded-xl" />
+          ))}
+        </div>
+      ) : accounts.length === 0 ? (
+        <EmptyState
+          icon={<WalletCards />}
+          title="Creá tu primera cuenta"
+          description="Cada movimiento pertenece a una cuenta: tu caja de ahorro, una billetera virtual o el efectivo."
+          action={
+            <Button onClick={() => openDialog({ kind: 'account' })}>
+              <Plus /> Nueva cuenta
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {accounts.map((account) => {
+            const balance = balanceOf(account.id);
+            const accountCards = cards.filter((c) => c.accountId === account.id);
+            return (
+              <Card key={account.id} className="gap-4 transition-shadow hover:shadow-md">
+                <CardContent className="grid gap-4">
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden
+                      className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-2xl"
+                    >
+                      {account.emoji}
+                    </span>
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                      <Link
+                        to="/cuentas/$accountId"
+                        params={{ accountId: account.id }}
+                        className="truncate font-medium hover:underline focus-visible:underline focus-visible:outline-none"
+                      >
+                        {account.name}
+                      </Link>
+                      <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                        {LABELS.currency[account.currency]}
+                        {account.excludeFromStats && (
+                          <Badge variant="secondary">Fuera de estadísticas</Badge>
+                        )}
+                      </span>
+                    </div>
+                    <AccountMenu account={account} />
+                  </div>
+                  {balance === undefined ? (
+                    <Skeleton className="h-8 w-36" />
+                  ) : (
+                    <Money
+                      amount={balance}
+                      currency={account.currency}
+                      className="text-2xl font-semibold"
+                    />
+                  )}
+                  {accountCards.length > 0 && (
+                    <div className="grid gap-3 border-t pt-4">
+                      {accountCards.map((card) => (
+                        <CardRow key={card.id} card={card} />
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

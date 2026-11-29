@@ -1,4 +1,3 @@
-import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
   AlertDialog,
@@ -8,23 +7,25 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 
-export function ConfirmDelete({
-  label,
+/** Confirmación de borrado controlada desde afuera (por ejemplo, desde un menú). */
+export function ConfirmDialog({
+  open,
+  onOpenChange,
   title,
   description,
+  confirmLabel = 'Borrar',
   onConfirm,
 }: {
-  /** Nombre accesible del botón, por ejemplo "Borrar cuenta Santander". */
-  label: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
+  confirmLabel?: string;
   onConfirm: () => Promise<unknown>;
 }) {
-  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +34,7 @@ export function ConfirmDelete({
     setError(null);
     try {
       await onConfirm();
-      setOpen(false);
+      onOpenChange(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -42,12 +43,7 @@ export function ConfirmDelete({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={label}>
-          <Trash2 />
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -61,7 +57,7 @@ export function ConfirmDelete({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <Button variant="destructive" onClick={confirm} disabled={pending}>
-            {pending ? 'Borrando…' : 'Borrar'}
+            {pending ? 'Borrando…' : confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

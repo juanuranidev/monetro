@@ -19,18 +19,17 @@ Desarrollo:
 ## Skills del proyecto
 
 - `.claude/skills/ponytail`: usarla en todo el trabajo de código. Pide el cambio más chico que resuelva la tarea completa.
-- `.claude/skills/frontend-design`: usarla en `apps/web` solo por sus reglas de contenido (§2: nada de datos inventados, etiquetas de relleno ni textos temáticos). La parte visual sigue la sección Diseño, no sus anchors.
+- `.claude/skills/frontend-design` (la oficial de Anthropic): usarla al construir o rediseñar `apps/web`. La dirección visual ya está fijada en la sección Diseño y manda sobre la skill.
 
 ## Diseño
 
-- Los tokens están en `apps/web/src/index.css` (variables de shadcn). Oscuro por defecto, con cambio a claro guardado en `localStorage`.
-- **Inter** (`@fontsource-variable/inter`, sin Google Fonts) con números tabulares en toda la app.
-- Acento violeta (`primary`) solo para la acción principal y el elemento seleccionado.
-- Semánticos: `positive` (ingresos), `negative` (gastos), `warning`, `usd` y `ars` (series por moneda).
-- Las transacciones pendientes de revisar se muestran con el mismo color al 40 % y rayado diagonal.
-- Radios: 8 chips, 12 botones e inputs, 16 cards, 24 sheets. Sin sombras en oscuro.
-- Íconos: lucide, de 20 o 24 px.
-- shadcn/ui con base Radix, preset Nova.
+- Estilo de dashboard con shadcn/ui (base Radix, preset Nova): sidebar colapsable, buscador ⌘K, cards, skeletons al cargar, toasts (`sonner`) al guardar y estados vacíos con una acción.
+- Tokens en `apps/web/src/index.css`: **esmeralda** `hsl(160 94% 29%)` como `primary` sobre grises cálidos (stone) en claro y zinc en oscuro. Oscuro por defecto, con cambio a claro guardado en `localStorage`.
+- Semánticos: `positive` (ingresos, esmeralda), `negative` (gastos, rosa), `warning` (pendientes), `usd` y `ars`.
+- **Inter** (`@fontsource-variable/inter`, sin Google Fonts) con números tabulares. Los montos destacados usan `<Money>` (NumberFlow).
+- Cuentas y categorías tienen emoji (`EmojiPicker` con una lista curada, sin descargas externas).
+- Altas y ediciones abren un diálogo global (`useOpenDialog`), que se usa desde las páginas, la sidebar y el buscador.
+- Íconos: lucide. Radio base 8 px.
 
 ## Casos de uso del MVP
 

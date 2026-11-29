@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { cardBrandSchema, cardLevelSchema, currencySchema, type Currency } from './catalogs.js';
+import {
+  cardBrandSchema,
+  cardLevelSchema,
+  currencySchema,
+  type Currency,
+  emojiSchema,
+} from './catalogs.js';
 import { amountSchema } from './money.js';
 
 const nameSchema = z
@@ -11,6 +17,7 @@ const nameSchema = z
 // Los schemas de edición salen de estos campos sin defaults: con `.partial()` Zod igual aplicaría los defaults y un PATCH pisaría valores.
 const accountFields = {
   name: nameSchema,
+  emoji: emojiSchema,
   initialBalance: amountSchema,
   excludeFromStats: z.boolean(),
 };
@@ -18,6 +25,7 @@ const accountFields = {
 export const createAccountSchema = z.object({
   ...accountFields,
   currency: currencySchema,
+  emoji: emojiSchema.default('🏦'),
   initialBalance: amountSchema.default('0'),
   excludeFromStats: z.boolean().default(false),
 });
@@ -30,6 +38,7 @@ export type UpdateAccountInput = z.input<typeof updateAccountSchema>;
 export interface Account {
   id: string;
   name: string;
+  emoji: string;
   currency: Currency;
   initialBalance: string;
   excludeFromStats: boolean;

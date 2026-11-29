@@ -28,6 +28,7 @@ const cardNotFound = () => new DomainError('NOT_FOUND', 'Tarjeta no encontrada')
 const toAccount = (row: typeof accounts.$inferSelect): Account => ({
   id: row.id,
   name: row.name,
+  emoji: row.emoji,
   currency: row.currency,
   initialBalance: row.initialBalance,
   excludeFromStats: row.excludeFromStats,

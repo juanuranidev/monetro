@@ -44,18 +44,21 @@ export const LABELS = {
 
 /** Categorías que recibe cada usuario al registrarse. */
 export const DEFAULT_CATEGORIES = [
-  'Supermercado',
-  'Restaurantes',
-  'Transporte',
-  'Servicios',
-  'Salud',
-  'Entretenimiento',
-  'Educación',
-  'Ropa',
-  'Viajes',
-  'Tecnología',
-  'Mascotas',
-  'Regalos',
-  'Sueldo',
-  'Otros ingresos',
+  { name: 'Supermercado', emoji: '🛒' },
+  { name: 'Restaurantes', emoji: '🍽️' },
+  { name: 'Transporte', emoji: '🚌' },
+  { name: 'Servicios', emoji: '💡' },
+  { name: 'Salud', emoji: '🩺' },
+  { name: 'Entretenimiento', emoji: '🍿' },
+  { name: 'Educación', emoji: '📚' },
+  { name: 'Ropa', emoji: '👕' },
+  { name: 'Viajes', emoji: '✈️' },
+  { name: 'Tecnología', emoji: '💻' },
+  { name: 'Mascotas', emoji: '🐕' },
+  { name: 'Regalos', emoji: '🎁' },
+  { name: 'Sueldo', emoji: '💼' },
+  { name: 'Otros ingresos', emoji: '💰' },
 ] as const;
+
+/** Un emoji (puede tener modificadores, por eso el margen de largo). */
+export const emojiSchema = z.string().trim().min(1, 'Elegí un emoji').max(16);

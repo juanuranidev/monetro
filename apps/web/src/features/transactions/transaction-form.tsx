@@ -1,29 +1,31 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  type Account,
-  type Category,
-  type CreditCard,
   CURRENCIES,
   createTransactionSchema,
   LABELS,
   type Transaction,
   TRANSACTION_STATUSES,
-  TRANSACTION_TYPES,
+  type TransactionType,
   transactionStatusSchema,
 } from '@monetro/shared';
-import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { ConfirmDelete } from '@/components/confirm-delete';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
+import { FormActions } from '@/components/form-dialog';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { fromDateInput, normalizeAmount, toDateInput, todayInput } from '@/lib/format';
-import { useApiMutation } from '@/lib/queries';
+import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 
 // El formulario usa una fecha "AAAA-MM-DD" en lugar del ISO completo de la API.
 const formSchema = createTransactionSchema.omit({ occurredAt: true }).extend({
@@ -38,17 +40,22 @@ const REFRESH = [['transactions'], ['balances']];
 
 export function TransactionForm({
   transaction,
-  accounts,
-  cards,
-  categories,
+  defaultType = 'expense',
+  defaultAccountId,
   onDone,
 }: {
   transaction?: Transaction;
-  accounts: Account[];
-  cards: CreditCard[];
-  categories: Category[];
+  defaultType?: TransactionType;
+  defaultAccountId?: string;
   onDone: () => void;
 }) {
+  const { data: accounts = [] } = useQuery(accountsQuery);
+  const { data: cards = [] } = useQuery(cardsQuery);
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const amountId = useId();
+  const firstAccount = accounts.find((a) => a.id === defaultAccountId) ?? accounts[0];
+
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(formSchema),
     defaultValues: transaction
@@ -58,29 +65,34 @@ export function TransactionForm({
           date: toDateInput(transaction.occurredAt),
         }
       : {
-          type: 'expense',
-          currency: accounts[0]?.currency ?? 'ARS',
-          accountId: accounts[0]?.id,
+          type: defaultType,
+          currency: firstAccount?.currency ?? 'ARS',
+          accountId: firstAccount?.id,
           creditCardId: null,
           categoryId: null,
           date: todayInput(),
           excludeFromStats: false,
         },
   });
-  const save = useApiMutation(({ date, ...v }: Output) => {
-    const body = { ...v, occurredAt: fromDateInput(date) };
-    return transaction
-      ? api(`/transactions/${transaction.id}`, { method: 'PATCH', body })
-      : api('/transactions', { method: 'POST', body });
-  }, REFRESH);
+  const save = useApiMutation(
+    ({ date, ...v }: Output) => {
+      const body = { ...v, occurredAt: fromDateInput(date) };
+      return transaction
+        ? api(`/transactions/${transaction.id}`, { method: 'PATCH', body })
+        : api('/transactions', { method: 'POST', body });
+    },
+    REFRESH,
+    transaction ? 'Movimiento actualizado' : 'Movimiento guardado',
+  );
   const remove = useApiMutation(
     () => api(`/transactions/${transaction!.id}`, { method: 'DELETE' }),
     REFRESH,
+    'Movimiento borrado',
   );
 
-  const [accountId, creditCardId] = useWatch({
+  const [type, accountId, creditCardId] = useWatch({
     control: form.control,
-    name: ['accountId', 'creditCardId'],
+    name: ['type', 'accountId', 'creditCardId'],
   });
   const accountCards = cards.filter((c) => c.accountId === accountId);
 
@@ -94,62 +106,112 @@ export function TransactionForm({
   }, [accountId, creditCardId, accounts, cards, form]);
 
   const { errors } = form.formState;
+  const income = type === 'income';
 
   return (
     <form
-      className="grid gap-4"
+      className="grid gap-5"
       noValidate
       onSubmit={form.handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}
     >
-      <div className="grid grid-cols-2 gap-4">
-        <Controller
-          control={form.control}
-          name="type"
-          render={({ field }) => (
-            <SelectField
-              label="Tipo"
-              value={field.value}
-              onChange={field.onChange}
-              options={TRANSACTION_TYPES.map((t) => ({
-                value: t,
-                label: LABELS.transactionType[t],
-              }))}
-              error={errors.type?.message}
-            />
+      <Controller
+        control={form.control}
+        name="type"
+        render={({ field }) => (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            className="w-full"
+            value={field.value}
+            onValueChange={(v) => v && field.onChange(v)}
+            aria-label="Tipo de movimiento"
+          >
+            <ToggleGroupItem
+              value="expense"
+              className="flex-1 data-[state=on]:border-negative data-[state=on]:bg-negative/10 data-[state=on]:text-negative"
+            >
+              Gasto
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="income"
+              className="flex-1 data-[state=on]:border-positive data-[state=on]:bg-positive/10 data-[state=on]:text-positive"
+            >
+              Ingreso
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
+      />
+
+      <div className="grid gap-2">
+        <Label htmlFor={amountId}>Monto</Label>
+        <div
+          className={cn(
+            'flex items-center gap-2 rounded-lg border bg-muted/40 px-3 focus-within:ring-2 focus-within:ring-ring/50',
+            errors.amount && 'border-destructive',
           )}
-        />
-        <FormField label="Fecha" type="date" error={errors.date?.message} {...form.register('date')} />
+        >
+          <Controller
+            control={form.control}
+            name="currency"
+            render={({ field }) => (
+              <select
+                aria-label="Moneda"
+                value={field.value}
+                onChange={field.onChange}
+                disabled={!creditCardId}
+                className="bg-transparent py-2 text-sm font-medium text-muted-foreground outline-none disabled:opacity-100"
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+          />
+          <input
+            id={amountId}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0,00"
+            aria-invalid={!!errors.amount}
+            aria-describedby={errors.amount ? `${amountId}-error` : undefined}
+            className={cn(
+              'min-w-0 flex-1 bg-transparent py-3 text-3xl font-semibold tabular-nums outline-none placeholder:text-muted-foreground/50',
+              income ? 'text-positive' : 'text-negative',
+            )}
+            {...form.register('amount', { setValueAs: normalizeAmount })}
+          />
+        </div>
+        {errors.amount && (
+          <p id={`${amountId}-error`} className="text-sm text-destructive">
+            {errors.amount.message}
+          </p>
+        )}
       </div>
+
       <FormField
         label="Descripción"
-        placeholder="Supermercado Coto"
+        placeholder={income ? 'Sueldo de noviembre' : 'Supermercado Coto'}
         error={errors.description?.message}
         {...form.register('description')}
       />
-      <div className="grid grid-cols-[1fr_auto] gap-4">
-        <FormField
-          label="Monto"
-          inputMode="decimal"
-          placeholder="0,00"
-          error={errors.amount?.message}
-          {...form.register('amount', { setValueAs: normalizeAmount })}
-        />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Fecha" type="date" error={errors.date?.message} {...form.register('date')} />
         <Controller
           control={form.control}
-          name="currency"
+          name="categoryId"
           render={({ field }) => (
             <SelectField
-              label="Moneda"
+              label="Categoría"
               value={field.value}
               onChange={field.onChange}
-              options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-              disabled={!creditCardId}
-              error={errors.currency?.message}
+              emptyLabel="Sin categoría"
+              options={categories.map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}` }))}
             />
           )}
         />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
         <Controller
           control={form.control}
           name="accountId"
@@ -159,7 +221,7 @@ export function TransactionForm({
               value={field.value}
               onChange={field.onChange}
               placeholder="Elegí una cuenta"
-              options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+              options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))}
               error={errors.accountId?.message}
             />
           )}
@@ -172,24 +234,9 @@ export function TransactionForm({
               label="Tarjeta"
               value={field.value}
               onChange={field.onChange}
-              emptyLabel="Sin tarjeta"
+              emptyLabel={accountCards.length ? 'Sin tarjeta' : 'La cuenta no tiene tarjetas'}
               options={accountCards.map((c) => ({ value: c.id, label: c.name }))}
               disabled={accountCards.length === 0}
-            />
-          )}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <Controller
-          control={form.control}
-          name="categoryId"
-          render={({ field }) => (
-            <SelectField
-              label="Categoría"
-              value={field.value}
-              onChange={field.onChange}
-              emptyLabel="Sin categoría"
-              options={categories.map((c) => ({ value: c.id, label: c.name }))}
             />
           )}
         />
@@ -211,34 +258,53 @@ export function TransactionForm({
           />
         )}
       </div>
+
       <Controller
         control={form.control}
         name="excludeFromStats"
         render={({ field }) => (
-          <div className="flex items-center gap-2">
+          <div className="flex items-start gap-2">
             <Checkbox
               id="exclude-transaction"
               checked={field.value}
               onCheckedChange={(v) => field.onChange(v === true)}
+              className="mt-0.5"
             />
-            <Label htmlFor="exclude-transaction">Excluir de las estadísticas</Label>
+            <div className="grid gap-0.5">
+              <Label htmlFor="exclude-transaction">Excluir de las estadísticas</Label>
+              <p className="text-xs text-muted-foreground">
+                Para movimientos entre tus cuentas o que no son gasto real.
+              </p>
+            </div>
           </div>
         )}
       />
+
       <FormError error={save.error} />
-      <div className="flex items-center gap-2">
-        {transaction && (
-          <ConfirmDelete
-            label="Borrar movimiento"
-            title="¿Borrar este movimiento?"
-            description={transaction.description}
-            onConfirm={() => remove.mutateAsync(undefined).then(onDone)}
-          />
-        )}
-        <Button type="submit" className="flex-1" disabled={save.isPending}>
-          {save.isPending ? 'Guardando…' : 'Guardar'}
-        </Button>
-      </div>
+      <FormActions
+        pending={save.isPending}
+        extra={
+          transaction && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 /> Borrar
+            </Button>
+          )
+        }
+      />
+      {transaction && (
+        <ConfirmDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title="¿Borrar este movimiento?"
+          description={transaction.description}
+          onConfirm={() => remove.mutateAsync(undefined).then(onDone)}
+        />
+      )}
     </form>
   );
 }

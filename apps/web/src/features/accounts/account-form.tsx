@@ -1,95 +1,126 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  type Account,
-  CURRENCIES,
-  createAccountSchema,
-  LABELS,
-} from '@monetro/shared';
+import { type Account, CURRENCIES, createAccountSchema, LABELS } from '@monetro/shared';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { FormError } from '@/features/auth/auth-card';
+import { EmojiPicker } from '@/components/emoji-picker';
+import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
-import { SelectField } from '@/components/select-field';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { normalizeAmount } from '@/lib/format';
 import { useApiMutation } from '@/lib/queries';
 
 type Values = z.input<typeof createAccountSchema>;
+type Output = z.output<typeof createAccountSchema>;
 
 export function AccountForm({ account, onDone }: { account?: Account; onDone: () => void }) {
-  const form = useForm<Values, unknown, z.output<typeof createAccountSchema>>({
+  const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(createAccountSchema),
     defaultValues: account
-      ? {
-          name: account.name,
-          currency: account.currency,
-          initialBalance: String(Number(account.initialBalance)),
-          excludeFromStats: account.excludeFromStats,
-        }
-      : { currency: 'ARS', initialBalance: '0', excludeFromStats: false },
+      ? { ...account, initialBalance: String(Number(account.initialBalance)) }
+      : { emoji: '🏦', currency: 'ARS', initialBalance: '0', excludeFromStats: false },
   });
   const save = useApiMutation(
-    ({ currency, ...rest }: z.output<typeof createAccountSchema>) =>
+    ({ currency, ...rest }: Output) =>
       account
         ? api(`/accounts/${account.id}`, { method: 'PATCH', body: rest })
         : api('/accounts', { method: 'POST', body: { currency, ...rest } }),
     [['accounts'], ['balances']],
+    account ? 'Cuenta actualizada' : 'Cuenta creada',
   );
   const { errors } = form.formState;
 
   return (
     <form
-      className="grid gap-4"
+      className="grid gap-5"
       noValidate
       onSubmit={form.handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}
     >
-      <FormField
-        label="Nombre"
-        placeholder="Santander pesos"
-        error={errors.name?.message}
-        {...form.register('name')}
-      />
-      <Controller
-        control={form.control}
-        name="currency"
-        render={({ field }) => (
-          <SelectField
-            label="Moneda"
-            value={field.value}
-            onChange={field.onChange}
-            options={CURRENCIES.map((c) => ({ value: c, label: `${LABELS.currency[c]} (${c})` }))}
-            disabled={!!account}
-            error={errors.currency?.message}
+      <div className="flex items-end gap-3">
+        <Controller
+          control={form.control}
+          name="emoji"
+          render={({ field }) => (
+            <EmojiPicker label="Ícono de la cuenta" value={field.value ?? '🏦'} onChange={field.onChange} />
+          )}
+        />
+        <div className="flex-1">
+          <FormField
+            label="Nombre"
+            placeholder="Santander pesos"
+            error={errors.name?.message}
+            {...form.register('name')}
           />
+        </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label id="currency-label">Moneda</Label>
+        <Controller
+          control={form.control}
+          name="currency"
+          render={({ field }) => (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              className="w-full"
+              aria-labelledby="currency-label"
+              value={field.value}
+              onValueChange={(v) => v && field.onChange(v)}
+              disabled={!!account}
+            >
+              {CURRENCIES.map((c) => (
+                <ToggleGroupItem
+                  key={c}
+                  value={c}
+                  className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
+                >
+                  {LABELS.currency[c]} ({c})
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
+        />
+        {account && (
+          <p className="text-xs text-muted-foreground">
+            La moneda no se puede cambiar porque los movimientos ya están en esa moneda.
+          </p>
         )}
-      />
+      </div>
+
       <FormField
         label="Saldo inicial"
         inputMode="decimal"
         error={errors.initialBalance?.message}
         {...form.register('initialBalance', { setValueAs: normalizeAmount })}
       />
+
       <Controller
         control={form.control}
         name="excludeFromStats"
         render={({ field }) => (
-          <div className="flex items-center gap-2">
+          <div className="flex items-start gap-2">
             <Checkbox
               id="exclude-account"
               checked={field.value}
               onCheckedChange={(v) => field.onChange(v === true)}
+              className="mt-0.5"
             />
-            <Label htmlFor="exclude-account">Excluir de las estadísticas</Label>
+            <div className="grid gap-0.5">
+              <Label htmlFor="exclude-account">Excluir de las estadísticas</Label>
+              <p className="text-xs text-muted-foreground">
+                Sus movimientos no cuentan en los totales del dashboard.
+              </p>
+            </div>
           </div>
         )}
       />
+
       <FormError error={save.error} />
-      <Button type="submit" disabled={save.isPending}>
-        {save.isPending ? 'Guardando…' : 'Guardar'}
-      </Button>
+      <FormActions pending={save.isPending} submitLabel={account ? 'Guardar' : 'Crear cuenta'} />
     </form>
   );
 }

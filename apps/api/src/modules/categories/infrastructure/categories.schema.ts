@@ -7,6 +7,7 @@ export const categories = pgTable(
     id: uuid().primaryKey(),
     userId: uuid().notNull(),
     name: text().notNull(),
+    emoji: text().notNull().default('🏷️'),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),

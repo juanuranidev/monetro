@@ -15,6 +15,13 @@
       "when": 1795975647132,
       "tag": "0001_accounts_categories_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795976625178,
+      "tag": "0002_emojis",
+      "breakpoints": true
     }
   ]
 }

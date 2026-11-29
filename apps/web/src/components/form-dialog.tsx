@@ -1,39 +1,64 @@
 import type { ReactNode } from 'react';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
-/** Diálogo con un formulario. El contenido recibe `close` para cerrarlo al guardar. */
 export function FormDialog({
   title,
   description,
-  trigger,
   open,
   onOpenChange,
   children,
 }: {
   title: string;
   description?: string;
-  trigger?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90svh] overflow-x-hidden overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className="text-lg">{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         {children}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Pie común de los formularios: acción secundaria a la izquierda, Cancelar y Guardar a la derecha. */
+export function FormActions({
+  pending,
+  submitLabel = 'Guardar',
+  extra,
+}: {
+  pending: boolean;
+  submitLabel?: string;
+  extra?: ReactNode;
+}) {
+  return (
+    <DialogFooter className="mt-2 items-center sm:justify-between">
+      <div>{extra}</div>
+      <div className="flex gap-2">
+        <DialogClose asChild>
+          <Button type="button" variant="outline">
+            Cancelar
+          </Button>
+        </DialogClose>
+        <Button type="submit" disabled={pending}>
+          {pending ? 'Guardando…' : submitLabel}
+        </Button>
+      </div>
+    </DialogFooter>
   );
 }

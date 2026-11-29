@@ -26,3 +26,39 @@ export const todayInput = () => toDateInput(new Date().toISOString());
 /** Acepta coma decimal ("1234,56"). */
 export const normalizeAmount = (value: unknown) =>
   typeof value === 'string' ? value.trim().replace(',', '.') : value;
+
+/** "AAAA-MM" → rango del mes completo en hora de Argentina. */
+export function monthRange(month: string) {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const lastDay = new Date(y, m, 0).getDate();
+  return { from: `${month}-01T00:00:00-03:00`, to: `${month}-${lastDay}T23:59:59.999-03:00` };
+}
+
+export const currentMonth = () => todayInput().slice(0, 7);
+
+export function shiftMonth(month: string, delta: number) {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function formatMonth(month: string) {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const label = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(
+    new Date(y, m - 1, 1),
+  );
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** Encabezado de día para listas: "Hoy", "Ayer" o "lunes 24 de noviembre". */
+export function formatDay(day: string) {
+  const today = todayInput();
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const yesterday = toDateInput(new Date(Date.now() - 86_400_000).toISOString());
+  if (day === today) return 'Hoy';
+  if (day === yesterday) return 'Ayer';
+  const label = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(
+    new Date(y, m - 1, d),
+  );
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}

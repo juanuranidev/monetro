@@ -25,7 +25,8 @@ export function RegisterPage() {
 
   return (
     <AuthCard
-      title="Crear cuenta"
+      title="Crear tu cuenta"
+      description="Cada persona de la instalación tiene su usuario y ve solo sus datos."
       footer={
         <>
           ¿Ya tenés cuenta?&nbsp;
@@ -58,11 +59,12 @@ export function RegisterPage() {
           label="Contraseña"
           type="password"
           autoComplete="new-password"
+          placeholder="Al menos 8 caracteres"
           error={errors.password?.message}
           {...form.register('password')}
         />
         <FormError error={register.error} />
-        <Button type="submit" disabled={register.isPending}>
+        <Button type="submit" size="lg" disabled={register.isPending}>
           {register.isPending ? 'Creando cuenta…' : 'Crear cuenta'}
         </Button>
       </form>
