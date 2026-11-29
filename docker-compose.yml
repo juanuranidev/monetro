@@ -14,9 +14,11 @@ services:
       interval: 5s
       retries: 10
 
-  # Monetro completo: API en :3000/api y la web en la misma origen. Las migraciones corren al arrancar.
+  # Monetro completo (perfil app): API en :3000/api y la web en la misma origen. Migra al arrancar.
   # Secretos en un .env junto a este archivo (ver .env.example): JWT_SECRET y ENCRYPTION_KEY.
+  # Uso: docker compose --profile app up -d --build
   app:
+    profiles: ['app']
     build: .
     depends_on:
       db:
