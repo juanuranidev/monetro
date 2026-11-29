@@ -4,6 +4,7 @@ import type { AuthResponse, LoginInput, RegisterInput, UserProfile } from '@mone
 import { jwtVerify, SignJWT } from 'jose';
 import { DomainError } from '../../common/domain-error.js';
 import { env } from '../../config/env.js';
+import { CategoriesApi } from '../categories/index.js';
 import { UsersApi } from '../users/index.js';
 import { SessionsRepository } from './infrastructure/sessions.repository.js';
 
@@ -21,11 +22,14 @@ export interface IssuedSession extends AuthResponse {
 export class AuthService {
   constructor(
     private readonly users: UsersApi,
+    private readonly categories: CategoriesApi,
     private readonly sessions: SessionsRepository,
   ) {}
 
   async register(input: RegisterInput) {
-    return this.issue(await this.users.register(input));
+    const user = await this.users.register(input);
+    await this.categories.createDefaults(user.id);
+    return this.issue(user);
   }
 
   async login({ email, password }: LoginInput) {

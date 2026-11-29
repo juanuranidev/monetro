@@ -27,6 +27,7 @@
     "@nestjs/throttler": "^6.8.0",
     "@node-rs/argon2": "^2.2.2",
     "cookie-parser": "^1.4.7",
+    "decimal.js": "^10.6.0",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.18",
     "pg": "^8.23.1",

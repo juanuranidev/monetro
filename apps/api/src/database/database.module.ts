@@ -22,9 +22,19 @@ const db = drizzle(pool, { casing: 'snake_case' });
   exports: [DB],
 })
 export class DatabaseModule implements OnModuleInit, OnApplicationShutdown {
-  /** Cada instalación se actualiza sola: las migraciones corren al arrancar. */
+  /**
+   * Cada instalación se actualiza sola: las migraciones corren al arrancar. El advisory lock
+   * evita que dos procesos (dos instancias, o tests en paralelo) migren a la vez.
+   */
   async onModuleInit() {
-    await migrate(db, { migrationsFolder: 'drizzle' });
+    const client = await pool.connect();
+    try {
+      await client.query('select pg_advisory_lock(7_270_001)');
+      await migrate(db, { migrationsFolder: 'drizzle' });
+    } finally {
+      await client.query('select pg_advisory_unlock(7_270_001)');
+      client.release();
+    }
   }
 
   async onApplicationShutdown() {

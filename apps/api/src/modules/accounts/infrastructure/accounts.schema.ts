@@ -1,0 +1,40 @@
+import { CARD_BRANDS, CARD_LEVELS, CURRENCIES } from '@monetro/shared';
+import { boolean, index, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+const timestamps = {
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp({ withTimezone: true }),
+};
+
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: uuid().primaryKey(),
+    userId: uuid().notNull(),
+    name: text().notNull(),
+    currency: text({ enum: CURRENCIES }).notNull(),
+    initialBalance: numeric({ precision: 20, scale: 4 }).notNull().default('0'),
+    excludeFromStats: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index('accounts_user_id_idx').on(t.userId)],
+);
+
+export const creditCards = pgTable(
+  'credit_cards',
+  {
+    id: uuid().primaryKey(),
+    userId: uuid().notNull(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id),
+    name: text().notNull(),
+    brand: text({ enum: CARD_BRANDS }).notNull(),
+    level: text({ enum: CARD_LEVELS }).notNull(),
+    lastFour: text(),
+    limit: numeric({ precision: 20, scale: 4 }),
+    ...timestamps,
+  },
+  (t) => [index('credit_cards_user_id_idx').on(t.userId)],
+);

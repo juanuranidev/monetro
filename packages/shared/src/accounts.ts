@@ -1,0 +1,76 @@
+import { z } from 'zod';
+import { cardBrandSchema, cardLevelSchema, currencySchema, type Currency } from './catalogs.js';
+import { amountSchema } from './money.js';
+
+const nameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Ingresá un nombre')
+  .max(80, 'El nombre puede tener hasta 80 caracteres');
+
+// Los schemas de edición salen de estos campos sin defaults: con `.partial()` Zod igual aplicaría los defaults y un PATCH pisaría valores.
+const accountFields = {
+  name: nameSchema,
+  initialBalance: amountSchema,
+  excludeFromStats: z.boolean(),
+};
+
+export const createAccountSchema = z.object({
+  ...accountFields,
+  currency: currencySchema,
+  initialBalance: amountSchema.default('0'),
+  excludeFromStats: z.boolean().default(false),
+});
+export type CreateAccountInput = z.input<typeof createAccountSchema>;
+
+/** La moneda no se puede cambiar: los movimientos ya están en esa moneda. */
+export const updateAccountSchema = z.object(accountFields).partial();
+export type UpdateAccountInput = z.input<typeof updateAccountSchema>;
+
+export interface Account {
+  id: string;
+  name: string;
+  currency: Currency;
+  initialBalance: string;
+  excludeFromStats: boolean;
+  createdAt: string;
+}
+
+const cardFields = {
+  accountId: z.uuid('Elegí una cuenta'),
+  name: nameSchema,
+  brand: cardBrandSchema,
+  level: cardLevelSchema,
+  lastFour: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, 'Ingresá los últimos 4 números')
+    .nullable(),
+  limit: amountSchema.nullable(),
+};
+
+export const createCreditCardSchema = z.object({
+  ...cardFields,
+  lastFour: cardFields.lastFour.default(null),
+  limit: cardFields.limit.default(null),
+});
+export type CreateCreditCardInput = z.input<typeof createCreditCardSchema>;
+
+export const updateCreditCardSchema = z.object(cardFields).partial();
+export type UpdateCreditCardInput = z.input<typeof updateCreditCardSchema>;
+
+export interface CreditCard {
+  id: string;
+  accountId: string;
+  name: string;
+  brand: z.infer<typeof cardBrandSchema>;
+  level: z.infer<typeof cardLevelSchema>;
+  lastFour: string | null;
+  limit: string | null;
+  createdAt: string;
+}
+
+export interface AccountBalance {
+  accountId: string;
+  balance: string;
+}

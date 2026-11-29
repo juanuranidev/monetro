@@ -1,0 +1,50 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  type CreateTransactionInput,
+  createTransactionSchema,
+  type ListTransactionsQuery,
+  listTransactionsQuerySchema,
+  type UpdateTransactionInput,
+  updateTransactionSchema,
+} from '@monetro/shared';
+import { z } from 'zod';
+import { UserId } from '../../common/user-id.decorator.js';
+import { TransactionsApi } from './transactions.api.js';
+
+const idSchema = z.uuid();
+
+@Controller('transactions')
+export class TransactionsController {
+  constructor(private readonly transactions: TransactionsApi) {}
+
+  @Get()
+  list(
+    @UserId() userId: string,
+    @Query({ schema: listTransactionsQuerySchema }) query: ListTransactionsQuery,
+  ) {
+    return this.transactions.list(userId, query);
+  }
+
+  @Post()
+  create(
+    @UserId() userId: string,
+    @Body({ schema: createTransactionSchema }) body: CreateTransactionInput,
+  ) {
+    return this.transactions.create(userId, body);
+  }
+
+  @Patch(':id')
+  update(
+    @UserId() userId: string,
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: updateTransactionSchema }) body: UpdateTransactionInput,
+  ) {
+    return this.transactions.update(userId, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@UserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+    return this.transactions.remove(userId, id);
+  }
+}

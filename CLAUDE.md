@@ -97,6 +97,15 @@ Desarrollo:
 
 **`packages/shared`:** solo contratos. Incluye schemas Zod, tipos de respuesta, keys de catálogos, códigos de error y utilidades puras.
 
+## Modelo
+
+- Los catálogos fijos (monedas ARS/USD, marcas y niveles de tarjeta, tipos, estados y textos visibles en `LABELS`) viven en `@monetro/shared`, no en la base. Cada usuario recibe sus categorías por defecto (`DEFAULT_CATEGORIES`) al registrarse.
+- Cuenta: tiene moneda fija (no se edita) y saldo inicial. Su saldo lo calcula `reporting`: saldo inicial + ingresos − gastos confirmados **sin tarjeta**.
+- Tarjeta: pertenece a una cuenta. Sus consumos pueden ser en ARS o USD y no mueven el saldo de la cuenta hasta que se paga el resumen.
+- Movimiento sin tarjeta: tiene que estar en la moneda de la cuenta (`CURRENCY_MISMATCH`). Las altas manuales quedan `confirmed`/`manual`.
+- Schemas de edición: se arman con los campos sin `.default()`, porque `.partial()` de Zod 4 igual aplica los defaults y un PATCH pisaría valores.
+- Las migraciones corren dentro de un advisory lock de Postgres, así dos procesos no migran a la vez.
+
 ## Reglas
 
 - Cada regla tiene **condiciones** (campo, operador, valor; por ejemplo, la descripción contiene "UBER") y **acciones** (asignar categoría, excluir de estadísticas, …). Esto unifica la categorización y la exclusión.
