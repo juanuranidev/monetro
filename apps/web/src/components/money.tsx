@@ -25,6 +25,8 @@ export function Money({
   return (
     <NumberFlow
       value={shown}
+      // Se anima aunque el sistema tenga "reducir animaciones": es un conteo corto y es parte de la identidad de la app.
+      respectMotionPreference={false}
       locales="es-AR"
       format={{
         style: 'currency',
