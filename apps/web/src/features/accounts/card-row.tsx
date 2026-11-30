@@ -29,7 +29,7 @@ export function CardChip({ card }: { card: CreditCard }) {
   return (
     <span
       aria-hidden
-      className="grid h-7 w-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-zinc-700 to-zinc-900 text-[9px] font-bold tracking-wide text-white uppercase"
+      className="grid h-7 w-10 shrink-0 place-items-center rounded-md border bg-muted text-[10px] font-semibold text-muted-foreground"
     >
       {card.brand === 'mastercard' ? 'MC' : card.brand.slice(0, 4)}
     </span>
