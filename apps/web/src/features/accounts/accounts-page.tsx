@@ -54,16 +54,14 @@ export function AccountsPage() {
       />
 
       {totals.length > 0 && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <div className="mb-6 flex flex-wrap gap-x-8 gap-y-2 rounded-lg px-4 py-3 ring-1 ring-foreground/[0.06]">
           {totals.map((t) => (
-            <Card key={t.currency} className="gap-1 py-4">
-              <CardContent className="grid gap-1">
-                <span className="text-sm text-muted-foreground">
-                  Total en {LABELS.currency[t.currency].toLowerCase()}
-                </span>
-                <Money amount={t.total} currency={t.currency} className="text-3xl font-semibold" />
-              </CardContent>
-            </Card>
+            <div key={t.currency} className="flex items-baseline gap-3">
+              <span className="text-sm text-muted-foreground">
+                Total en {LABELS.currency[t.currency].toLowerCase()}
+              </span>
+              <Money amount={t.total} currency={t.currency} className="text-xl font-semibold" />
+            </div>
           ))}
         </div>
       )}
