@@ -80,8 +80,6 @@ export function AppSidebar() {
       <SidebarHeader className="pb-0">
         <SidebarMenu className="gap-2">
           <SidebarMenuItem className="flex items-center gap-1">
-            {/* Colapsar o mostrar el menú. Colapsado, es lo único que queda en esta fila. */}
-            <SidebarTrigger className="shrink-0 text-muted-foreground" />
             <SidebarMenuButton size="lg" asChild className="group-data-[collapsible=icon]:hidden">
               <Link to="/" onClick={closeMobile}>
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-base font-bold text-primary-foreground">
@@ -90,6 +88,8 @@ export function AppSidebar() {
                 <span className="text-base font-semibold tracking-tight">Monetro</span>
               </Link>
             </SidebarMenuButton>
+            {/* Colapsar o mostrar el menú, a la derecha del logo. Colapsado, es lo único que queda en esta fila. */}
+            <SidebarTrigger className="shrink-0 text-muted-foreground" />
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
