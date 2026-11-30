@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   ListOrdered,
   Moon,
+  PiggyBank,
   Settings,
   Sun,
   Tags,
@@ -71,12 +72,19 @@ const CREATE: { label: string; icon: ReactNode; request: DialogRequest; keywords
     request: { kind: 'rule' },
     keywords: ['automatizar', 'categorizar'],
   },
+  {
+    label: 'Nuevo plazo fijo',
+    icon: <PiggyBank />,
+    request: { kind: 'fixed-deposit' },
+    keywords: ['deposito', 'interes', 'tna'],
+  },
 ];
 
 const PAGES = [
   { label: 'Dashboard', to: '/', icon: <LayoutDashboard /> },
   { label: 'Movimientos', to: '/movimientos', icon: <ListOrdered /> },
   { label: 'Cuentas', to: '/cuentas', icon: <WalletCards /> },
+  { label: 'Plazos fijos', to: '/plazos-fijos', icon: <PiggyBank /> },
   { label: 'Categorías', to: '/categorias', icon: <Tags /> },
   { label: 'Reglas', to: '/reglas', icon: <Workflow /> },
   { label: 'Configuración e importación por mail', to: '/configuracion', icon: <Settings /> },
