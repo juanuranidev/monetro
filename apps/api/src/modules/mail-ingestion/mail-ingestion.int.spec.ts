@@ -14,6 +14,8 @@ import { BANK_PARSERS, type BankParser, type IncomingMail } from './parsers/bank
 // Plantilla de prueba: "Compra $ 1234,50 tarjeta 4321" desde avisos@banco.test.
 const fakeParser: BankParser = {
   id: 'fake',
+  // Santander está en el catálogo con importación de mails: la plantilla se procesa.
+  bankSlug: 'santander',
   senders: ['avisos@banco.test'],
   canParse: (m) => m.from === 'avisos@banco.test',
   parse: (m) => {
@@ -28,6 +30,15 @@ const fakeParser: BankParser = {
       cardLastFour: match[2]!,
     };
   },
+};
+
+// Plantilla de un banco del catálogo que todavía no importa mails: nunca se procesa.
+const galiciaParser: BankParser = {
+  ...fakeParser,
+  id: 'fake-galicia',
+  bankSlug: 'galicia',
+  senders: ['avisos@galicia.test'],
+  canParse: (m) => m.from === 'avisos@galicia.test',
 };
 
 const mail = (over: Partial<IncomingMail>): IncomingMail => ({
@@ -47,7 +58,7 @@ describe('importación por mail', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(BANK_PARSERS)
-      .useValue([fakeParser])
+      .useValue([fakeParser, galiciaParser])
       .compile();
     app = moduleRef.createNestApplication();
     setupApp(app);
@@ -173,6 +184,27 @@ describe('importación por mail', () => {
     const boxes = (await http().get('/api/mail/mailboxes').set(auth).expect(200)).body;
     expect(JSON.stringify(boxes)).not.toContain('abcdabcd');
     expect(boxes[0]).not.toHaveProperty('passwordSealed');
+  });
+
+  it('no procesa avisos de un banco que no importa mails', async () => {
+    const service = app.get(MailIngestionService);
+    const db = app.get<Db>(DB);
+    const userId = (await http().get('/api/users/me').set(auth)).body.id as string;
+    const [box] = await db.select().from(mailboxes).where(eq(mailboxes.userId, userId));
+
+    await service.ingest(
+      box!,
+      mail({ from: 'avisos@galicia.test', messageId: '<galicia@example.com>' }),
+    );
+    const rows = (await http().get('/api/mail/imports').set(auth)).body as {
+      from: string;
+      status: string;
+      detail: string | null;
+    }[];
+    expect(rows.find((r) => r.from === 'avisos@galicia.test')).toMatchObject({
+      status: 'ignored',
+      detail: 'No hay una plantilla disponible para este remitente',
+    });
   });
 
   it('reprocesa un aviso ignorado: borra su registro y retrocede la última revisión', async () => {

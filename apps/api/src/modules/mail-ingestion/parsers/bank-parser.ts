@@ -29,6 +29,8 @@ export interface ParsedTransaction {
  */
 export interface BankParser {
   id: string;
+  /** Slug del banco en el catálogo (`banks`). Solo se procesan mails de bancos que importan mails. */
+  bankSlug: string;
   /** Remitentes de los avisos; se usan para filtrar la búsqueda IMAP. */
   senders: string[];
   canParse(mail: IncomingMail): boolean;

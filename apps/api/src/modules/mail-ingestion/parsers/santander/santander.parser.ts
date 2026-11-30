@@ -44,6 +44,7 @@ function parseTransferSent(mail: IncomingMail, text: string): ParsedTransaction 
 
 export const santanderParser: BankParser = {
   id: 'santander-ar',
+  bankSlug: 'santander',
   senders: [SENDER],
 
   canParse: (mail) => mail.from === SENDER,

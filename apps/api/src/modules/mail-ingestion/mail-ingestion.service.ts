@@ -15,6 +15,7 @@ import { DomainError } from '../../common/domain-error.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { InjectJobs, type Jobs } from '../../jobs/jobs.module.js';
 import { AccountsApi } from '../accounts/index.js';
+import { BanksApi } from '../banks/index.js';
 import { TransactionsApi } from '../transactions/index.js';
 import { UsersApi } from '../users/index.js';
 import { fetchMails, verifyLogin } from './infrastructure/imap.js';
@@ -59,7 +60,14 @@ export class MailIngestionService implements OnApplicationBootstrap {
     private readonly accounts: AccountsApi,
     private readonly transactions: TransactionsApi,
     private readonly users: UsersApi,
+    private readonly banks: BanksApi,
   ) {}
+
+  /** Plantillas de los bancos del catálogo que tienen importación de mails activa. */
+  private async activeParsers() {
+    const slugs = new Set(await this.banks.mailImportSlugs());
+    return this.parsers.filter((p) => slugs.has(p.bankSlug));
+  }
 
   /** Cada 5 minutos se encola una sincronización por casilla; nunca dos a la vez de la misma. */
   async onApplicationBootstrap() {
@@ -242,10 +250,11 @@ export class MailIngestionService implements OnApplicationBootstrap {
     const startedAt = new Date();
     const since = mailbox.lastSyncAt ?? new Date(Date.now() - FIRST_SYNC_DAYS * 86_400_000);
     try {
+      const parsers = await this.activeParsers();
       const mails = fetchMails(
         mailbox.email,
         decrypt(mailbox.passwordSealed),
-        this.parsers.flatMap((p) => p.senders),
+        parsers.flatMap((p) => p.senders),
         // IMAP filtra por día: se pide desde el día anterior y la deduplicación hace el resto.
         new Date(since.getTime() - 86_400_000),
         (messageId) => this.alreadyImported(mailbox.userId, messageId),
@@ -314,8 +323,8 @@ export class MailIngestionService implements OnApplicationBootstrap {
         .set({ status, detail, transactionId })
         .where(eq(importedEmails.id, claimed.id));
 
-    const parser = this.parsers.find((p) => p.canParse(mail));
-    if (!parser) return record('ignored', 'No hay una plantilla para este remitente');
+    const parser = (await this.activeParsers()).find((p) => p.canParse(mail));
+    if (!parser) return record('ignored', 'No hay una plantilla disponible para este remitente');
     try {
       const parsed = parser.parse(mail);
       if (!parsed) return record('ignored', 'No es un aviso de movimiento');

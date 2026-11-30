@@ -5,7 +5,7 @@ import {
   type CreateBankInput,
   createBankSchema,
 } from '@monetro/shared';
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { DomainError } from '../../common/domain-error.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
@@ -106,6 +106,15 @@ export class BanksApi implements OnApplicationBootstrap {
       );
     if (!row) throw notFound();
     return toBank(row);
+  }
+
+  /** Slugs del catálogo que importan mails. Sin esto no se busca ni se procesa ningún aviso de ese banco. */
+  async mailImportSlugs(): Promise<string[]> {
+    const rows = await this.db
+      .select({ slug: banks.slug })
+      .from(banks)
+      .where(and(eq(banks.mailImport, true), isNull(banks.deletedAt), isNotNull(banks.slug)));
+    return rows.map((r) => r.slug!);
   }
 
   /** Solo se importa plazos fijos de bancos con plantilla. Si no la tiene, no se procesa. */
