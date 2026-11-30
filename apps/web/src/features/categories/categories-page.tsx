@@ -57,12 +57,15 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Card className="gap-0 overflow-hidden py-0">
           {categories.map((category) => (
-            <Card key={category.id} className="flex-row items-center gap-3 px-4 py-3">
+            <div
+              key={category.id}
+              className="flex items-center gap-3 border-b px-5 py-3 last:border-b-0"
+            >
               <span
                 aria-hidden
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-xl"
+                className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-base"
               >
                 {category.emoji}
               </span>
@@ -82,9 +85,9 @@ export function CategoriesPage() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </Card>
+            </div>
           ))}
-        </div>
+        </Card>
       )}
 
       <ConfirmDialog
