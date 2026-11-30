@@ -2,7 +2,7 @@ import {
   IMPORT_MODES,
   type ImportedEmail,
   type ImportStatus,
-  MAIL_TEMPLATES,
+  MAIL_BANKS,
   type Mailbox,
   type UserSettings,
 } from '@monetro/shared';
@@ -151,29 +151,44 @@ export function MailImportTab({
 
       <Card>
         <CardHeader>
-          <CardTitle>Mails que lee Monetro</CardTitle>
+          <CardTitle>Bancos y avisos</CardTitle>
           <CardDescription>
-            Por ahora solo Santander. Los pendientes todavía no se importan.
+            Qué mails lee Monetro. Lo que dice próximamente todavía no se importa.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid divide-y">
-          {MAIL_TEMPLATES.map((t) => (
-            <div key={t.kind} className="flex items-center gap-3 py-2.5 text-sm">
-              <span className="grid min-w-0 flex-1">
-                <span>{t.kind}</span>
-                <span className="text-xs text-muted-foreground">{t.bank}</span>
-              </span>
-              <Badge
-                variant="outline"
-                className={cn(
-                  'justify-center',
-                  t.supported
-                    ? 'border-positive/40 text-positive'
-                    : 'border-warning/40 text-warning',
-                )}
-              >
-                {t.supported ? 'Soportado' : 'Pendiente'}
-              </Badge>
+        <CardContent className="grid gap-5">
+          {MAIL_BANKS.map((bank) => (
+            <div key={bank.name} className="grid gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-medium">{bank.name}</span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    bank.supported
+                      ? 'border-positive/40 text-positive'
+                      : 'border-warning/40 text-warning',
+                  )}
+                >
+                  {bank.supported ? 'Incluido' : 'Próximamente'}
+                </Badge>
+              </div>
+              {bank.notices.length > 0 && (
+                <div className="grid divide-y rounded-lg border">
+                  {bank.notices.map((n) => (
+                    <div key={n.kind} className="flex items-center gap-3 px-3 py-2 text-sm">
+                      <span className="flex-1">{n.kind}</span>
+                      <span
+                        className={cn(
+                          'text-xs',
+                          n.supported ? 'text-positive' : 'text-muted-foreground',
+                        )}
+                      >
+                        {n.supported ? 'Soportado' : 'Próximamente'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </CardContent>
