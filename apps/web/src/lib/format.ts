@@ -23,6 +23,9 @@ export const fromDateInput = (date: string) => `${date}T12:00:00-03:00`;
 
 export const todayInput = () => toDateInput(new Date().toISOString());
 
+/** Para el input de monto: sin ceros de más y con máximo 2 decimales ("154254000.0000" → "154254000", "12.345" → "12.35"). */
+export const amountInput = (value: string | number) => String(Math.round(Number(value) * 100) / 100);
+
 /** Acepta coma decimal ("1234,56"). */
 export const normalizeAmount = (value: unknown) =>
   typeof value === 'string' ? value.trim().replace(',', '.') : value;

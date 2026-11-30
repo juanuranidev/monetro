@@ -14,7 +14,7 @@ import { FormField } from '@/components/form-field';
 import { SelectField } from '@/components/select-field';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { normalizeAmount } from '@/lib/format';
+import { amountInput, normalizeAmount } from '@/lib/format';
 import { accountsQuery, useApiMutation } from '@/lib/queries';
 
 type Values = z.input<typeof createCreditCardSchema>;
@@ -34,7 +34,7 @@ export function CardForm({
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(createCreditCardSchema),
     defaultValues: card
-      ? { ...card, limit: card.limit === null ? null : String(Number(card.limit)) }
+      ? { ...card, limit: card.limit === null ? null : amountInput(card.limit) }
       : { accountId: defaultAccountId ?? accounts[0]?.id, brand: 'visa', level: 'classic' },
   });
   const save = useApiMutation(

@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { fromDateInput, normalizeAmount, toDateInput, todayInput } from '@/lib/format';
+import { amountInput, fromDateInput, normalizeAmount, toDateInput, todayInput } from '@/lib/format';
 import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
 import { TransactionOrigin } from './transaction-origin';
 import { cn } from '@/lib/utils';
@@ -62,7 +62,7 @@ export function TransactionForm({
     defaultValues: transaction
       ? {
           ...transaction,
-          amount: String(Number(transaction.amount)),
+          amount: amountInput(transaction.amount),
           date: toDateInput(transaction.occurredAt),
         }
       : {

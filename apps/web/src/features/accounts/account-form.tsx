@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { normalizeAmount } from '@/lib/format';
+import { amountInput, normalizeAmount } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
 
 const NEW_BANK = '__nuevo__';
@@ -25,7 +25,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(createAccountSchema),
     defaultValues: account
-      ? { ...account, initialBalance: String(Number(account.initialBalance)) }
+      ? { ...account, initialBalance: amountInput(account.initialBalance) }
       : {
           emoji: '🏦',
           currency: 'ARS',
