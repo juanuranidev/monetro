@@ -12,6 +12,8 @@ import type {
   Rule,
   TransactionPage,
   UserSettings,
+  YearlyData,
+  YearlyQuery,
 } from '@monetro/shared';
 import {
   keepPreviousData,
@@ -107,5 +109,19 @@ export const dashboardDataQuery = (query: DashboardQuery) =>
     queryKey: ['dashboard', query],
     queryFn: () => api<DashboardData>(`/reporting/dashboard?${new URLSearchParams(query)}`),
     // Muestra el período anterior mientras llega el nuevo, sin parpadear a esqueleto.
+    placeholderData: (previous) => previous,
+  });
+
+export const yearlyDataQuery = (query: YearlyQuery) =>
+  queryOptions({
+    queryKey: ['yearly', query],
+    queryFn: () =>
+      api<YearlyData>(
+        `/reporting/yearly?${new URLSearchParams(
+          Object.entries(query)
+            .filter(([, v]) => v !== undefined)
+            .map(([k, v]) => [k, String(v)]),
+        )}`,
+      ),
     placeholderData: (previous) => previous,
   });

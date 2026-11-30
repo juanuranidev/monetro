@@ -185,7 +185,11 @@ describe('dashboard', () => {
       creditCardId: cardExcluded.id,
       occurredAt: '2026-09-04T12:00:00-03:00',
     });
-    await tx(borrada.id, { type: 'expense', amount: '700', occurredAt: '2026-09-05T12:00:00-03:00' });
+    await tx(borrada.id, {
+      type: 'expense',
+      amount: '700',
+      occurredAt: '2026-09-05T12:00:00-03:00',
+    });
 
     const sep = () =>
       http()
@@ -197,7 +201,9 @@ describe('dashboard', () => {
     const antes = await sep();
     expect(antes.totals).toMatchObject({ expense: '700.00' });
     expect(antes.cards).toEqual(
-      expect.arrayContaining([{ creditCardId: cardNormal.id, spent: '3000.00', limit: '100000.00' }]),
+      expect.arrayContaining([
+        { creditCardId: cardNormal.id, spent: '3000.00', limit: '100000.00' },
+      ]),
     );
     expect(antes.cards.map((c: { creditCardId: string }) => c.creditCardId)).not.toContain(
       cardExcluded.id,
@@ -220,5 +226,91 @@ describe('dashboard', () => {
       .get('/api/reporting/dashboard?currency=ARS&from=2026-12-01&to=2026-11-01')
       .set(auth)
       .expect(400);
+  });
+
+  it('año calendario: meses, saldo al cierre y categoría', async () => {
+    const mk = async (body: object) =>
+      (await http().post('/api/accounts').set(auth).send(body).expect(201)).body;
+    const ano = await mk({ name: 'Año 2024', currency: 'ARS', initialBalance: '1000' });
+    const oculta = await mk({ name: 'Año oculta', currency: 'ARS', excludeFromStats: true });
+    const card = (
+      await http()
+        .post('/api/credit-cards')
+        .set(auth)
+        .send({
+          accountId: ano.id,
+          name: 'Visa 2024',
+          brand: 'visa',
+          level: 'gold',
+          limit: '100000',
+        })
+        .expect(201)
+    ).body;
+    const super_ = (
+      (await http().get('/api/categories').set(auth)).body as { id: string; name: string }[]
+    ).find((c) => c.name === 'Supermercado')!.id;
+    const tx = (accountId: string, o: object) =>
+      http()
+        .post('/api/transactions')
+        .set(auth)
+        .send({ currency: 'ARS', description: 'x', accountId, ...o })
+        .expect(201);
+
+    await tx(ano.id, { type: 'income', amount: '500', occurredAt: '2024-03-10T12:00:00-03:00' });
+    await tx(ano.id, {
+      type: 'expense',
+      amount: '200',
+      categoryId: super_,
+      occurredAt: '2024-03-12T12:00:00-03:00',
+    });
+    await tx(ano.id, {
+      type: 'expense',
+      amount: '100',
+      categoryId: super_,
+      occurredAt: '2024-05-01T12:00:00-03:00',
+    });
+    // Con tarjeta y cuenta excluida: no entran en ningún mes ni en el saldo.
+    await tx(ano.id, {
+      type: 'expense',
+      amount: '3000',
+      creditCardId: card.id,
+      occurredAt: '2024-05-02T12:00:00-03:00',
+    });
+    await tx(oculta.id, {
+      type: 'income',
+      amount: '9999',
+      occurredAt: '2024-03-10T12:00:00-03:00',
+    });
+
+    const get = (q: string) => http().get(`/api/reporting/yearly?${q}`).set(auth).expect(200);
+    const res = (await get(`currency=ARS&year=2024&categoryId=${super_}`)).body;
+    expect(res.months).toHaveLength(12);
+    expect(res.firstYear).toBe(2024);
+    expect(res.categoryId).toBe(super_);
+    const mes = (m: string) => res.months.find((x: { month: string }) => x.month === m);
+    expect(mes('2024-01')).toMatchObject({ income: '0.00', expense: '0.00' });
+    expect(mes('2024-03')).toMatchObject({
+      income: '500.00',
+      expense: '200.00',
+      categoryExpense: '200.00',
+    });
+    expect(mes('2024-05')).toMatchObject({
+      income: '0.00',
+      expense: '100.00',
+      categoryExpense: '100.00',
+    });
+    // El saldo de todas las cuentas del usuario no es cero en enero: comparo diferencias entre meses.
+    const bal = (m: string) => Number(mes(m).balance);
+    expect(bal('2024-03') - bal('2024-01')).toBe(300);
+    expect(bal('2024-05') - bal('2024-03')).toBe(-100);
+    expect(mes('2024-12').balance).toBe(mes('2024-05').balance);
+
+    // Sin categoría pedida: usa la primera creada del usuario.
+    const def = (await get('currency=ARS&year=2024')).body;
+    expect(typeof def.categoryId).toBe('string');
+
+    // Año futuro: sin meses. Año fuera de rango: 400.
+    expect((await get('currency=ARS&year=2100')).body.months).toEqual([]);
+    await http().get('/api/reporting/yearly?currency=ARS&year=1800').set(auth).expect(400);
   });
 });

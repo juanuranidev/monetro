@@ -1,10 +1,16 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { type AccountBalance, type DashboardQuery, dashboardQuerySchema } from '@monetro/shared';
+import {
+  type AccountBalance,
+  type DashboardQuery,
+  dashboardQuerySchema,
+  type YearlyQuery,
+  yearlyQuerySchema,
+} from '@monetro/shared';
 import { sql } from 'drizzle-orm';
 import { UserId } from '../../common/user-id.decorator.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { CurrenciesApi } from '../currencies/index.js';
-import { dashboardData } from './dashboard.queries.js';
+import { dashboardData, yearlyData } from './dashboard.queries.js';
 
 /** Solo lectura: consulta las tablas de los demás módulos con SQL directo. */
 @Controller('reporting')
@@ -44,5 +50,11 @@ export class ReportingController {
     @Query({ schema: dashboardQuerySchema }) query: DashboardQuery,
   ) {
     return dashboardData(this.db, userId, query, this.currencies.dollarRate());
+  }
+
+  /** Año calendario de una moneda: meses, saldo al cierre y la categoría pedida. */
+  @Get('yearly')
+  yearly(@UserId() userId: string, @Query({ schema: yearlyQuerySchema }) query: YearlyQuery) {
+    return yearlyData(this.db, userId, query, this.currencies.dollarRate());
   }
 }

@@ -13,7 +13,19 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, CheckCheck } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, XAxis, YAxis } from 'recharts';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Cell,
+  CartesianGrid,
+  Line,
+  Pie,
+  PieChart,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { Delta } from '@/components/delta';
 import { Money } from '@/components/money';
 import { Button } from '@/components/ui/button';
@@ -24,11 +36,27 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '@/components/ui/chart';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatMoney, formatShortDate } from '@/lib/format';
-import { cardsQuery, categoriesQuery, transactionsQuery } from '@/lib/queries';
+import { cardsQuery, categoriesQuery, transactionsQuery, yearlyDataQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 export interface CardContext {
@@ -794,6 +822,596 @@ function CardsVsLimit({ data, currency }: CardContext) {
   );
 }
 
+// --- Solo ingresos / solo gastos
+
+function OnlyType({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
+  const { data, currency, vs } = ctx;
+  const title = DASHBOARD_CARDS[type === 'income' ? 'income_only' : 'expense_only'].title;
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        <Loading />
+      </CardFrame>
+    );
+  const total = Number(type === 'income' ? data.totals.income : data.totals.expense);
+  const prev = Number(type === 'income' ? data.totals.prevIncome : data.totals.prevExpense);
+  const config = {
+    amount: {
+      label: type === 'income' ? 'Ingresos' : 'Gastos',
+      color: type === 'income' ? 'var(--chart-1)' : 'var(--chart-5)',
+    },
+  } satisfies ChartConfig;
+  const points = data.days.map((d) => ({ date: d.date, amount: Number(d[type]) }));
+  const fmt = (n: number) => formatMoney(String(n), currency);
+  return (
+    <CardFrame title={title}>
+      <div className="grid gap-1">
+        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+          <Money amount={total} currency={currency} />
+        </span>
+        <Delta current={total} previous={prev} vs={vs} invert={type === 'expense'} format={fmt} />
+      </div>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <AreaChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <defs>
+              <linearGradient id={`fill-only-${type}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--color-amount)" stopOpacity={0.18} />
+                <stop offset="100%" stopColor="var(--color-amount)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <XAxis {...xAxisProps} />
+            <ChartTooltip
+              cursor={{ strokeDasharray: '3 3' }}
+              content={moneyTooltip(config, currency)}
+            />
+            <Area
+              dataKey="amount"
+              type="monotone"
+              stroke="var(--color-amount)"
+              strokeWidth={2}
+              fill={`url(#fill-only-${type})`}
+              dot={false}
+            />
+          </AreaChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
+// --- Dona por categoría
+
+/** Las cinco categorías más grandes, cada una un poco más clara; el resto va en gris. */
+const SLICE_OPACITY = [1, 0.8, 0.62, 0.46, 0.32];
+
+function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
+  const { data, currency } = ctx;
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  const title = DASHBOARD_CARDS[type === 'income' ? 'income_donut' : 'expense_donut'].title;
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        <Loading />
+      </CardFrame>
+    );
+  const rows = data.categories.filter((c) => c.type === type);
+  const total = sum(rows);
+  const color = type === 'income' ? 'var(--positive)' : 'var(--negative)';
+  const slices = rows.slice(0, 5).map((r, i) => {
+    const cat = categories.find((c) => c.id === r.categoryId);
+    return {
+      name: cat?.name ?? 'Sin categoría',
+      emoji: cat?.emoji ?? '🏷️',
+      amount: Number(r.amount),
+      fill: color,
+      opacity: SLICE_OPACITY[i]!,
+    };
+  });
+  const rest = sum(rows.slice(5));
+  if (rest > 0)
+    slices.push({
+      name: 'Otras',
+      emoji: '…',
+      amount: rest,
+      fill: 'var(--muted-foreground)',
+      opacity: 0.35,
+    });
+  const config = {
+    amount: { label: type === 'income' ? 'Ingresos' : 'Gastos', color },
+  } satisfies ChartConfig;
+  return (
+    <CardFrame
+      title={title}
+      action={
+        rows.length > 0 ? (
+          <Money amount={total} currency={currency} className="text-sm font-medium" />
+        ) : undefined
+      }
+    >
+      {rows.length === 0 ? (
+        <Empty>Sin {type === 'income' ? 'ingresos' : 'gastos'}</Empty>
+      ) : (
+        <>
+          <ChartArea>
+            <ChartContainer config={config} className="aspect-auto h-full w-full">
+              <PieChart>
+                <ChartTooltip
+                  cursor={false}
+                  content={
+                    <ChartTooltipContent
+                      hideLabel
+                      nameKey="name"
+                      formatter={(value) => formatMoney(String(value), currency)}
+                    />
+                  }
+                />
+                <Pie
+                  data={slices}
+                  dataKey="amount"
+                  nameKey="name"
+                  innerRadius="62%"
+                  outerRadius="95%"
+                  stroke="none"
+                  isAnimationActive={false}
+                >
+                  {slices.map((s, i) => (
+                    <Cell key={i} fill={s.fill} fillOpacity={s.opacity} />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ChartContainer>
+          </ChartArea>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {slices.map((s, i) => (
+              <span key={i} className="truncate">
+                {s.emoji} {s.name}{' '}
+                <span className="tabular-nums">{Math.round((100 * s.amount) / (total || 1))}%</span>
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </CardFrame>
+  );
+}
+
+// --- Anual: el año se elige en la card y arranca en el año del período del filtro
+
+const MONTH_LABELS = [
+  'Ene',
+  'Feb',
+  'Mar',
+  'Abr',
+  'May',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dic',
+];
+const monthLabel = (month: string) => MONTH_LABELS[Number(month.slice(5, 7)) - 1] ?? month;
+const monthAxis = { dataKey: 'label', tickLine: false, axisLine: false, tickMargin: 8 } as const;
+
+/** Del año más nuevo (o el elegido) hasta el primero con movimientos. */
+function yearOptions(first: number | undefined, year: number) {
+  const now = new Date().getFullYear();
+  const top = Math.max(now, year);
+  const bottom = Math.min(first ?? year, year);
+  return Array.from({ length: top - bottom + 1 }, (_, i) => top - i);
+}
+
+function YearPicker({
+  value,
+  options,
+  onChange,
+}: {
+  value: number;
+  options: number[];
+  onChange: (year: number) => void;
+}) {
+  return (
+    <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
+      <SelectTrigger size="sm" aria-label="Año" className="w-24">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((y) => (
+          <SelectItem key={y} value={String(y)}>
+            {y}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function useYear(ctx: CardContext, categoryId?: string) {
+  const [year, setYear] = useState(() => Number(ctx.to.slice(0, 4)));
+  const query = useQuery(yearlyDataQuery({ currency: ctx.currency, year, categoryId }));
+  return { year, setYear, query, data: query.data };
+}
+
+/** Tooltip de las cards por mes: la etiqueta ya es el mes. */
+function monthTooltip(config: ChartConfig, currency: Currency) {
+  return (
+    <ChartTooltipContent
+      formatter={(value, name) => (
+        <span className="flex w-full justify-between gap-4">
+          <span className="text-muted-foreground">{config[name as string]?.label}</span>
+          <span className="font-medium tabular-nums">{formatMoney(String(value), currency)}</span>
+        </span>
+      )}
+    />
+  );
+}
+
+function NetByMonth({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const { year, setYear, data } = useYear(ctx);
+  const title = DASHBOARD_CARDS.net_by_month.title;
+  const picker = (
+    <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
+  );
+  if (!data)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Loading />
+      </CardFrame>
+    );
+  if (data.months.length === 0)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Empty>Año sin datos</Empty>
+      </CardFrame>
+    );
+  const points = data.months.map((m) => ({
+    label: monthLabel(m.month),
+    net: Number(m.income) - Number(m.expense),
+  }));
+  const total = points.reduce((s, p) => s + p.net, 0);
+  const config = { net: { label: 'Neto', color: 'var(--chart-1)' } } satisfies ChartConfig;
+  return (
+    <CardFrame title={title} action={picker}>
+      <span
+        className="text-[26px] leading-tight font-semibold tracking-[-.03em]"
+        title="Suma de los meses mostrados"
+      >
+        <Money amount={total} currency={currency} signed />
+      </span>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <BarChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis {...monthAxis} />
+            <YAxis {...yAxisProps} />
+            <ChartTooltip cursor={false} content={monthTooltip(config, currency)} />
+            <Bar dataKey="net" radius={[3, 3, 3, 3]} maxBarSize={18}>
+              {points.map((p) => (
+                <Cell key={p.label} fill={p.net < 0 ? 'var(--negative)' : 'var(--positive)'} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
+function IncomeVsExpenseByMonth({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const { year, setYear, data } = useYear(ctx);
+  const title = DASHBOARD_CARDS.income_vs_expense_by_month.title;
+  const picker = (
+    <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
+  );
+  if (!data)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Loading />
+      </CardFrame>
+    );
+  if (data.months.length === 0)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Empty>Año sin datos</Empty>
+      </CardFrame>
+    );
+  const points = data.months.map((m) => ({
+    label: monthLabel(m.month),
+    income: Number(m.income),
+    expense: Number(m.expense),
+  }));
+  const config = {
+    income: { label: 'Ingresos', color: 'var(--positive)' },
+    expense: { label: 'Gastos', color: 'var(--negative)' },
+  } satisfies ChartConfig;
+  return (
+    <CardFrame title={title} action={picker}>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <BarChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis {...monthAxis} />
+            <YAxis {...yAxisProps} />
+            <ChartTooltip cursor={false} content={monthTooltip(config, currency)} />
+            <Bar
+              dataKey="income"
+              fill="var(--color-income)"
+              radius={[3, 3, 0, 0]}
+              maxBarSize={12}
+            />
+            <Bar
+              dataKey="expense"
+              fill="var(--color-expense)"
+              radius={[3, 3, 0, 0]}
+              maxBarSize={12}
+            />
+          </BarChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
+function MonthlyTable({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const { year, setYear, data } = useYear(ctx);
+  const title = DASHBOARD_CARDS.monthly_table.title;
+  const picker = (
+    <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
+  );
+  if (!data)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Loading />
+      </CardFrame>
+    );
+  if (data.months.length === 0)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Empty>Año sin datos</Empty>
+      </CardFrame>
+    );
+  const rows = data.months.map((m) => {
+    const income = Number(m.income);
+    const expense = Number(m.expense);
+    return { month: m.month, income, expense, net: income - expense };
+  });
+  const totals = rows.reduce(
+    (t, r) => ({ income: t.income + r.income, expense: t.expense + r.expense, net: t.net + r.net }),
+    { income: 0, expense: 0, net: 0 },
+  );
+  const avg = {
+    income: totals.income / rows.length,
+    expense: totals.expense / rows.length,
+    net: totals.net / rows.length,
+  };
+  // Un mes sin movimientos se ve como guion, no como $0.
+  const amount = (n: number) => (n === 0 ? '—' : formatMoney(String(n), currency));
+  return (
+    <CardFrame title={title} action={picker}>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="px-2">Mes</TableHead>
+              <TableHead className="px-2 text-right">Ingresos</TableHead>
+              <TableHead className="px-2 text-right">Gastos</TableHead>
+              <TableHead className="px-2 text-right">Neto</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.month}>
+                <TableCell className="px-2">{monthLabel(r.month)}</TableCell>
+                <TableCell className="px-2 text-right tabular-nums">{amount(r.income)}</TableCell>
+                <TableCell className="px-2 text-right tabular-nums">{amount(r.expense)}</TableCell>
+                <TableCell className={cn('text-right tabular-nums', r.net < 0 && 'text-negative')}>
+                  {r.net === 0 ? '—' : formatMoney(String(r.net), currency)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell className="px-2 font-medium">Total</TableCell>
+              <TableCell className="px-2 text-right font-medium tabular-nums">
+                {amount(totals.income)}
+              </TableCell>
+              <TableCell className="px-2 text-right font-medium tabular-nums">
+                {amount(totals.expense)}
+              </TableCell>
+              <TableCell className="px-2 text-right font-medium tabular-nums">
+                {amount(totals.net)}
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="px-2 text-muted-foreground">Promedio</TableCell>
+              <TableCell className="px-2 text-right tabular-nums text-muted-foreground">
+                {amount(avg.income)}
+              </TableCell>
+              <TableCell className="px-2 text-right tabular-nums text-muted-foreground">
+                {amount(avg.expense)}
+              </TableCell>
+              <TableCell className="px-2 text-right tabular-nums text-muted-foreground">
+                {amount(avg.net)}
+              </TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </div>
+    </CardFrame>
+  );
+}
+
+function CapitalEvolution({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const { year, setYear, data } = useYear(ctx);
+  const title = DASHBOARD_CARDS.capital_evolution.title;
+  const picker = (
+    <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
+  );
+  if (!data)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Loading />
+      </CardFrame>
+    );
+  if (data.months.length === 0)
+    return (
+      <CardFrame title={title} action={picker}>
+        <Empty>Año sin datos</Empty>
+      </CardFrame>
+    );
+  const points = data.months.map((m) => ({
+    label: monthLabel(m.month),
+    balance: Number(m.balance),
+  }));
+  const first = points[0]!;
+  const last = points.at(-1)!;
+  const config = { balance: { label: 'Capital', color: 'var(--chart-1)' } } satisfies ChartConfig;
+  return (
+    <CardFrame title={title} action={picker}>
+      <div className="grid gap-1">
+        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+          <Money amount={last.balance} currency={currency} />
+        </span>
+        <Delta
+          current={last.balance}
+          previous={first.balance}
+          vs={`vs ${first.label}`}
+          format={(n) => formatMoney(String(n), currency)}
+        />
+      </div>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <AreaChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <defs>
+              <linearGradient id="fill-capital" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--color-balance)" stopOpacity={0.18} />
+                <stop offset="100%" stopColor="var(--color-balance)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} />
+            <XAxis {...monthAxis} />
+            <YAxis {...yAxisProps} />
+            <ChartTooltip
+              cursor={{ strokeDasharray: '3 3' }}
+              content={monthTooltip(config, currency)}
+            />
+            <Area
+              dataKey="balance"
+              type="monotone"
+              stroke="var(--color-balance)"
+              strokeWidth={2}
+              fill="url(#fill-capital)"
+              dot={false}
+            />
+          </AreaChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
+function CategoryEvolution({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const title = DASHBOARD_CARDS.category_evolution.title;
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  // Sin elegir, la API mide la primera categoría creada del usuario.
+  const [pick, setPick] = useState<string | undefined>(undefined);
+  const { year, setYear, data } = useYear(ctx, pick);
+  const selected = pick ?? data?.categoryId ?? undefined;
+  const cat = categories.find((c) => c.id === selected);
+  const action = (
+    <div className="flex flex-wrap gap-1.5">
+      {categories.length > 0 && (
+        <Select value={selected} onValueChange={setPick}>
+          <SelectTrigger size="sm" aria-label="Categoría" className="max-w-44">
+            <SelectValue placeholder="Categoría" />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.emoji} {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
+    </div>
+  );
+  if (categories.length === 0)
+    return (
+      <CardFrame title={title}>
+        <Empty>Creá una categoría para verla acá.</Empty>
+      </CardFrame>
+    );
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        {action}
+        <Loading />
+      </CardFrame>
+    );
+  if (data.months.length === 0)
+    return (
+      <CardFrame title={title}>
+        {action}
+        <Empty>Año sin datos</Empty>
+      </CardFrame>
+    );
+  const points = data.months.map((m) => ({
+    label: monthLabel(m.month),
+    income: Number(m.categoryIncome),
+    expense: Number(m.categoryExpense),
+  }));
+  const total = points.reduce((s, p) => s + p.income + p.expense, 0);
+  const config = {
+    income: { label: 'Ingresos', color: 'var(--positive)' },
+    expense: { label: 'Gastos', color: 'var(--negative)' },
+  } satisfies ChartConfig;
+  return (
+    <CardFrame title={title}>
+      {action}
+      <div className="grid gap-1">
+        <span className="text-xs text-muted-foreground">{cat?.name ?? 'Sin categoría'}</span>
+        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+          <Money amount={total} currency={currency} />
+        </span>
+      </div>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <BarChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis {...monthAxis} />
+            <YAxis {...yAxisProps} />
+            <ChartTooltip cursor={false} content={monthTooltip(config, currency)} />
+            <Bar
+              dataKey="income"
+              stackId="c"
+              fill="var(--color-income)"
+              maxBarSize={16}
+              radius={[3, 3, 0, 0]}
+            />
+            <Bar
+              dataKey="expense"
+              stackId="c"
+              fill="var(--color-expense)"
+              maxBarSize={16}
+              radius={[0, 0, 3, 3]}
+            />
+          </BarChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
 export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx: CardContext }) {
   switch (cardKey) {
     case 'summary':
@@ -823,5 +1441,23 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       return <Heatmap {...ctx} />;
     case 'cards_vs_limit':
       return <CardsVsLimit {...ctx} />;
+    case 'income_only':
+      return <OnlyType type="income" ctx={ctx} />;
+    case 'expense_only':
+      return <OnlyType type="expense" ctx={ctx} />;
+    case 'income_donut':
+      return <Donut type="income" ctx={ctx} />;
+    case 'expense_donut':
+      return <Donut type="expense" ctx={ctx} />;
+    case 'net_by_month':
+      return <NetByMonth ctx={ctx} />;
+    case 'income_vs_expense_by_month':
+      return <IncomeVsExpenseByMonth ctx={ctx} />;
+    case 'monthly_table':
+      return <MonthlyTable ctx={ctx} />;
+    case 'capital_evolution':
+      return <CapitalEvolution ctx={ctx} />;
+    case 'category_evolution':
+      return <CategoryEvolution ctx={ctx} />;
   }
 }

@@ -1,4 +1,12 @@
-import type { DashboardData, DashboardDay, DashboardQuery, DollarRate } from '@monetro/shared';
+import type {
+  DashboardData,
+  DashboardDay,
+  DashboardQuery,
+  DollarRate,
+  YearlyData,
+  YearlyMonth,
+  YearlyQuery,
+} from '@monetro/shared';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../../database/database.module.js';
 
@@ -23,6 +31,18 @@ export function periods(from: string, to: string, now = today()) {
   return { until, prevFrom: shiftMonths(from, -span), prevUntil: shiftMonths(until, -span) };
 }
 
+/** Conversión a `currency` con la venta del dólar. Sin cotización, lo otro no cuenta. */
+function money(currency: string, sell: string | null) {
+  const convertible = (cur: SQL) => sql`(${cur} = ${currency} or ${sell}::numeric is not null)`;
+  const conv = (amount: SQL, cur: SQL) => sql`(case
+    when ${cur} = ${currency} then ${amount}
+    when ${currency} = 'USD' then ${amount} / ${sell}::numeric
+    else ${amount} * ${sell}::numeric end)`;
+  return { convertible, conv };
+}
+
+const day = sql`(t.occurred_at at time zone ${TZ})::date`;
+
 /**
  * Agregaciones del dashboard, todo convertido a `currency` con la venta del dólar. Sin cotización,
  * lo que está en la otra moneda no cuenta (no hay con qué convertirlo).
@@ -34,13 +54,7 @@ export async function dashboardData(
   rate: DollarRate | null,
 ): Promise<DashboardData> {
   const { until, prevFrom, prevUntil } = periods(from, to);
-  const sell = rate?.sell ?? null;
-  const convertible = (cur: SQL) => sql`(${cur} = ${currency} or ${sell}::numeric is not null)`;
-  const conv = (amount: SQL, cur: SQL) => sql`(case
-    when ${cur} = ${currency} then ${amount}
-    when ${currency} = 'USD' then ${amount} / ${sell}::numeric
-    else ${amount} * ${sell}::numeric end)`;
-  const day = sql`(t.occurred_at at time zone ${TZ})::date`;
+  const { convertible, conv } = money(currency, rate?.sell ?? null);
 
   // Lo que cuenta para estadísticas: confirmado, sin excluir (ni el movimiento ni su cuenta) y sin
   // tarjeta: un consumo con tarjeta recién cuenta cuando se paga el resumen.
@@ -136,5 +150,88 @@ export async function dashboardData(
     categories: categories.rows,
     balances: balances.rows,
     cards: cards.rows,
+  };
+}
+
+/**
+ * Año calendario, en `currency`. Meses de enero al mes en curso (o diciembre si el año ya cerró);
+ * un año futuro no tiene meses. Un mes sin datos sale en cero; el saldo se arrastra de un mes al otro.
+ * `now` es "AAAA-MM-DD" (hoy en Buenos Aires).
+ */
+export async function yearlyData(
+  db: Db,
+  userId: string,
+  { currency, year, categoryId }: YearlyQuery,
+  rate: DollarRate | null,
+  now = today(),
+): Promise<YearlyData> {
+  const { convertible, conv } = money(currency, rate?.sell ?? null);
+  const cy = Number(now.slice(0, 4));
+  const shown = year < cy ? 12 : year === cy ? Number(now.slice(5, 7)) : 0;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const start = `${year}-01-01`;
+  const last = `${year}-${pad(shown)}-01`;
+
+  // Sin categoría elegida, la card mide la primera que creó el usuario.
+  const chosen =
+    categoryId ??
+    (
+      await db.execute<{ id: string }>(sql`select id from categories
+        where user_id = ${userId} and deleted_at is null order by created_at, id limit 1`)
+    ).rows[0]?.id ??
+    null;
+  const firstYear = (
+    await db.execute<{ y: number }>(sql`select least(
+        coalesce(min(extract(year from (t.occurred_at at time zone ${TZ})))::int, ${cy}), ${cy})::int as y
+      from transactions t where t.user_id = ${userId} and t.deleted_at is null`)
+  ).rows[0]!.y;
+  const base = { currency, converted: rate !== null, year, firstYear, categoryId: chosen };
+  if (shown === 0) return { ...base, months: [] };
+
+  const [flows, capital] = await Promise.all([
+    // Mismo criterio que `stat` del dashboard: confirmado, sin tarjeta, sin excluidos ni cuentas borradas.
+    db.execute<Omit<YearlyMonth, 'balance'>>(sql`with stat as (
+        select t.type, t.category_id, ${day} as d, ${conv(sql`t.amount`, sql`t.currency`)} as amt
+        from transactions t join accounts a on a.id = t.account_id
+        where t.user_id = ${userId} and t.deleted_at is null and t.status = 'confirmed'
+          and t.credit_card_id is null
+          and not t.exclude_from_stats and not a.exclude_from_stats and a.deleted_at is null
+          and ${convertible(sql`t.currency`)}
+          and ${day} >= ${start}::date and ${day} < (${last}::date + interval '1 month')
+      )
+      select to_char(m.d, 'YYYY-MM') as month,
+             round(coalesce(sum(s.amt) filter (where s.type = 'income'), 0), 2)::text as income,
+             round(coalesce(sum(s.amt) filter (where s.type = 'expense'), 0), 2)::text as expense,
+             round(coalesce(sum(s.amt) filter (where s.type = 'income' and s.category_id = ${chosen}), 0), 2)::text as "categoryIncome",
+             round(coalesce(sum(s.amt) filter (where s.type = 'expense' and s.category_id = ${chosen}), 0), 2)::text as "categoryExpense"
+      from generate_series(${start}::date, ${last}::date, interval '1 month') m(d)
+      left join stat s on date_trunc('month', s.d)::date = m.d::date
+      group by m.d order by m.d`),
+    // Saldo al cierre de cada mes, como `balances` del dashboard: cuentas no excluidas, sin tarjeta.
+    db.execute<{ month: string; balance: string }>(sql`with acc as (
+        select id, currency, initial_balance from accounts
+        where user_id = ${userId} and deleted_at is null and not exclude_from_stats
+          and ${convertible(sql`currency`)}
+      ), mv as (
+        select ${day} as d,
+               sum(case when t.type = 'income' then 1 else -1 end * ${conv(sql`t.amount`, sql`t.currency`)}) as net
+        from transactions t join acc on acc.id = t.account_id
+        where t.deleted_at is null and t.status = 'confirmed' and t.credit_card_id is null
+        group by 1
+      ), start as (
+        select coalesce((select sum(${conv(sql`initial_balance`, sql`currency`)}) from acc), 0)
+             + coalesce((select sum(net) from mv where d < ${start}::date), 0) as v
+      )
+      select to_char(m.d, 'YYYY-MM') as month,
+             round((select v from start) + coalesce((select sum(net) from mv
+               where d >= ${start}::date and d < (m.d + interval '1 month')::date), 0), 2)::text as balance
+      from generate_series(${start}::date, ${last}::date, interval '1 month') m(d)
+      order by m.d`),
+  ]);
+
+  const balance = new Map(capital.rows.map((r) => [r.month, r.balance]));
+  return {
+    ...base,
+    months: flows.rows.map((r) => ({ ...r, balance: balance.get(r.month) ?? '0.00' })),
   };
 }

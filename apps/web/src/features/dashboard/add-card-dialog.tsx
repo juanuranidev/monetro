@@ -15,7 +15,8 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
-type PreviewKind = 'kpis' | 'bars' | 'area' | 'list' | 'rank' | 'heat' | 'progress';
+type PreviewKind =
+  'kpis' | 'bars' | 'area' | 'list' | 'rank' | 'heat' | 'progress' | 'donut' | 'table';
 
 const KIND: Record<DashboardCardKey, PreviewKind> = {
   summary: 'kpis',
@@ -28,6 +29,15 @@ const KIND: Record<DashboardCardKey, PreviewKind> = {
   by_category: 'rank',
   activity_heatmap: 'heat',
   cards_vs_limit: 'progress',
+  income_only: 'area',
+  expense_only: 'area',
+  expense_donut: 'donut',
+  income_donut: 'donut',
+  category_evolution: 'bars',
+  net_by_month: 'bars',
+  income_vs_expense_by_month: 'bars',
+  monthly_table: 'table',
+  capital_evolution: 'area',
 };
 
 const HEIGHTS = [38, 62, 28, 74, 50, 86, 44, 66, 34, 58];
@@ -134,6 +144,27 @@ function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
         <div className="grid h-full grid-flow-col grid-rows-5 gap-[3px]">
           {Array.from({ length: 50 }, (_, i) => (
             <span key={i} className={cn('rounded-[2px]', HEAT[(i * 7 + (i >> 2)) % 4])} />
+          ))}
+        </div>
+      )}
+      {kind === 'donut' && (
+        <div className="grid h-full place-items-center">
+          <span
+            className={cn(
+              'size-16 rounded-full border-[12px]',
+              cardKey === 'income_donut' ? 'border-primary/60' : 'border-negative/60',
+            )}
+            style={{ borderRightColor: 'transparent', borderBottomColor: 'transparent' }}
+          />
+        </div>
+      )}
+      {kind === 'table' && (
+        <div className="grid h-full content-between">
+          {[0, 1, 2, 3].map((i) => (
+            <span
+              key={i}
+              className={cn('h-1.5 rounded-sm', i === 3 ? 'bg-border' : 'bg-border/70')}
+            />
           ))}
         </div>
       )}

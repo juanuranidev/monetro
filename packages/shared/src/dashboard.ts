@@ -9,11 +9,30 @@ export const DASHBOARD_GROUPS = {
   flow: 'Flujo',
   activity: 'Movimientos',
   analysis: 'Análisis',
+  annual: 'Anual',
 } as const;
 export type DashboardGroup = keyof typeof DASHBOARD_GROUPS;
 
 /** Catálogo de cards: textos visibles, grupo del diálogo "Agregar" y tamaño por defecto y mínimo. */
 export const DASHBOARD_CARDS = {
+  income_only: {
+    group: 'summary',
+    title: 'Solo ingresos',
+    description: 'El total de ingresos del período, contra el período anterior.',
+    w: 6,
+    h: 6,
+    minW: 3,
+    minH: 4,
+  },
+  expense_only: {
+    group: 'summary',
+    title: 'Solo gastos',
+    description: 'El total de gastos del período, contra el período anterior.',
+    w: 6,
+    h: 6,
+    minW: 3,
+    minH: 4,
+  },
   summary: {
     group: 'summary',
     title: 'Ingresos, gastos y neto',
@@ -104,6 +123,69 @@ export const DASHBOARD_CARDS = {
     minW: 3,
     minH: 4,
   },
+  expense_donut: {
+    group: 'analysis',
+    title: 'Gastos en dona',
+    description: 'En qué categorías se va el período, en proporción.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
+  income_donut: {
+    group: 'analysis',
+    title: 'Ingresos en dona',
+    description: 'De qué categorías viene el período, en proporción.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
+  category_evolution: {
+    group: 'analysis',
+    title: 'Evolución de una categoría',
+    description: 'Cuánto movió una categoría cada mes del año elegido.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
+  net_by_month: {
+    group: 'annual',
+    title: 'Neto mensual',
+    description: 'Ingresos menos gastos de cada mes del año elegido.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
+  income_vs_expense_by_month: {
+    group: 'annual',
+    title: 'Ingresos vs. gastos del año',
+    description: 'Ingresos y gastos de cada mes, uno al lado del otro.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
+  monthly_table: {
+    group: 'annual',
+    title: 'Tabla mensual',
+    description: 'Ingresos, gastos y neto de cada mes, con total y promedio.',
+    w: 12,
+    h: 10,
+    minW: 6,
+    minH: 6,
+  },
+  capital_evolution: {
+    group: 'annual',
+    title: 'Evolución del capital',
+    description: 'Saldo total de tus cuentas al cierre de cada mes del año.',
+    w: 12,
+    h: 7,
+    minW: 6,
+    minH: 5,
+  },
 } as const satisfies Record<
   string,
   {
@@ -152,6 +234,39 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = [
   { cardKey: 'cards_vs_limit', x: 6, y: 23, w: 6, h: 6 },
   { cardKey: 'activity_heatmap', x: 0, y: 29, w: 12, h: 6 },
 ];
+
+// --- Datos anuales (GET /reporting/yearly)
+
+export const yearlyQuerySchema = z.object({
+  currency: currencySchema,
+  year: z.coerce.number().int().min(1900).max(2100),
+  /** Sin categoría, la card usa la primera que creó el usuario. */
+  categoryId: z.uuid().optional(),
+});
+export type YearlyQuery = z.infer<typeof yearlyQuerySchema>;
+
+export interface YearlyMonth {
+  /** "AAAA-MM" */
+  month: string;
+  income: string;
+  expense: string;
+  categoryIncome: string;
+  categoryExpense: string;
+  /** Saldo total de las cuentas al cierre del mes. */
+  balance: string;
+}
+
+export interface YearlyData {
+  currency: Currency;
+  converted: boolean;
+  year: number;
+  /** Primer año con movimientos (para el selector). */
+  firstYear: number;
+  /** Categoría que se mide: la pedida o, por defecto, la primera creada. */
+  categoryId: string | null;
+  /** Enero hasta el mes en curso (o diciembre si el año ya cerró). Vacío si el año es futuro. */
+  months: YearlyMonth[];
+}
 
 // --- Datos del dashboard (GET /reporting/dashboard)
 
