@@ -183,7 +183,7 @@ export function DashboardPage() {
           }
         />
       ) : (
-        <div data-tutorial="dashboard-cards" className="grid gap-10">
+        <div data-tutorial="dashboard-cards" className="grid grid-cols-[minmax(0,1fr)] gap-10">
           {/* En edición se arma la disposición una sola vez; al guardar se ve en cada moneda. */}
           {(editing ? currencies.slice(0, 1) : currencies).map((currency) => (
             <CurrencySection
@@ -240,7 +240,7 @@ function CurrencySection({
 }) {
   const { data } = useQuery(dashboardDataQuery({ currency, convert: 'false', ...range }));
   return (
-    <section className="grid gap-3">
+    <section className="grid min-w-0 gap-3">
       {titled && (
         <h2 className="text-sm font-medium text-muted-foreground">
           {LABELS.currency[currency]} · {currency}
