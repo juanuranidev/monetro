@@ -18,6 +18,7 @@ const toCategory = (row: typeof categories.$inferSelect): Category => ({
   id: row.id,
   name: row.name,
   emoji: row.emoji,
+  createdAt: row.createdAt.toISOString(),
 });
 
 /** Si el nombre choca con el índice único (sin distinguir mayúsculas), devuelve NAME_TAKEN. */

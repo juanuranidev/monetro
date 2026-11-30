@@ -12,6 +12,7 @@ import { UserId } from '../../common/user-id.decorator.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { CurrenciesApi } from '../currencies/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
+import { categoriesUsage } from './categories-usage.js';
 import { dashboardData, yearlyData } from './dashboard.queries.js';
 import { fixedDepositsForDashboard } from './dashboard.fixed-deposits.js';
 
@@ -60,8 +61,19 @@ export class ReportingController {
     ]);
     return {
       ...data,
-      fixedDeposits: fixedDepositsForDashboard(deposits, query.currency, rate?.sell ?? null, todayInBuenosAires()),
+      fixedDeposits: fixedDepositsForDashboard(
+        deposits,
+        query.currency,
+        rate?.sell ?? null,
+        todayInBuenosAires(),
+      ),
     };
+  }
+
+  /** Uso de cada categoría: movimientos, último uso y reglas que la asignan. */
+  @Get('categories')
+  categories(@UserId() userId: string) {
+    return categoriesUsage(this.db, userId);
   }
 
   /** Año calendario de una moneda: meses, saldo al cierre y la categoría pedida. */

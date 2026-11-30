@@ -3,6 +3,7 @@ import type {
   AccountBalance,
   Bank,
   Category,
+  CategoryUsage,
   CreditCard,
   DashboardData,
   DashboardLayout,
@@ -41,6 +42,12 @@ export const cardsQuery = queryOptions({
 export const categoriesQuery = queryOptions({
   queryKey: ['categories'],
   queryFn: () => api<Category[]>('/categories'),
+});
+
+/** Movimientos, último uso y reglas de cada categoría. Se recalcula al cambiar movimientos o reglas. */
+export const categoriesUsageQuery = queryOptions({
+  queryKey: ['categories-usage'],
+  queryFn: () => api<CategoryUsage[]>('/reporting/categories'),
 });
 
 export const banksQuery = queryOptions({

@@ -23,4 +23,15 @@ export interface Category {
   id: string;
   name: string;
   emoji: string;
+  /** ISO. */
+  createdAt: string;
+}
+
+/** Uso de una categoría: cantidad de movimientos, último uso y reglas que la asignan. */
+export interface CategoryUsage {
+  categoryId: string;
+  movements: number;
+  /** ISO del último movimiento, o null si no tiene. */
+  lastUsedAt: string | null;
+  rules: { id: string; name: string }[];
 }

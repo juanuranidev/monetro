@@ -1,9 +1,10 @@
-import type { Category } from '@monetro/shared';
+import type { Category, CategoryUsage } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { MoreHorizontal, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState, PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -13,20 +14,31 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
-import { api } from '@/lib/api';
-import { categoriesQuery, useApiMutation } from '@/lib/queries';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
+import { api } from '@/lib/api';
+import { formatDate } from '@/lib/format';
+import { categoriesQuery, categoriesUsageQuery, useApiMutation } from '@/lib/queries';
 
 export function CategoriesPage() {
   const openDialog = useOpenDialog();
   const { data: categories = [], isPending } = useQuery(categoriesQuery);
+  const { data: usage = [] } = useQuery(categoriesUsageQuery);
   const [deleting, setDeleting] = useState<Category | null>(null);
   const remove = useApiMutation(
     (id: string) => api(`/categories/${id}`, { method: 'DELETE' }),
-    [['categories']],
+    [['categories'], ['categories-usage']],
     'Categoría borrada',
   );
+  const usageOf = (id: string): CategoryUsage | undefined => usage.find((u) => u.categoryId === id);
 
   return (
     <>
@@ -60,35 +72,84 @@ export function CategoriesPage() {
         />
       ) : (
         <Card data-tutorial="categories-list" className="gap-0 overflow-hidden py-0">
-          {categories.map((category) => (
-            <div
-              key={category.id}
-              className="flex items-center gap-3 border-b px-5 py-3 last:border-b-0"
-            >
-              <span
-                aria-hidden
-                className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-base"
-              >
-                {category.emoji}
-              </span>
-              <span className="flex-1 truncate font-medium">{category.name}</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label={`Acciones de ${category.name}`}>
-                    <MoreHorizontal />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => openDialog({ kind: 'category', category })}>
-                    <Pencil /> Editar
-                  </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(category)}>
-                    <Trash2 /> Borrar
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ))}
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-5">Categoría</TableHead>
+                <TableHead>Creada</TableHead>
+                <TableHead>Reglas que la usan</TableHead>
+                <TableHead className="text-right">Movimientos</TableHead>
+                <TableHead>Último uso</TableHead>
+                <TableHead className="w-12" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {categories.map((category) => {
+                const u = usageOf(category.id);
+                return (
+                  <TableRow key={category.id}>
+                    <TableCell className="pl-5">
+                      <span className="flex items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-base"
+                        >
+                          {category.emoji}
+                        </span>
+                        <span className="font-medium">{category.name}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground tabular-nums">
+                      {formatDate(category.createdAt)}
+                    </TableCell>
+                    <TableCell>
+                      {u && u.rules.length > 0 ? (
+                        <span className="flex flex-wrap gap-1">
+                          {u.rules.map((r) => (
+                            <Badge key={r.id} variant="secondary" className="font-normal">
+                              {r.name}
+                            </Badge>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Ninguna</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{u?.movements ?? 0}</TableCell>
+                    <TableCell className="text-muted-foreground tabular-nums">
+                      {u?.lastUsedAt ? formatDate(u.lastUsedAt) : '—'}
+                    </TableCell>
+                    <TableCell className="pr-3">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Acciones de ${category.name}`}
+                          >
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onSelect={() => openDialog({ kind: 'category', category })}
+                          >
+                            <Pencil /> Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() => setDeleting(category)}
+                          >
+                            <Trash2 /> Borrar
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </Card>
       )}
 
