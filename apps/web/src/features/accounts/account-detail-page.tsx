@@ -53,39 +53,52 @@ export function AccountDetailPage() {
         </Link>
       </Button>
 
-      <div className="mb-8 flex flex-wrap items-center gap-4">
-        <span aria-hidden className="grid size-16 place-items-center rounded-2xl bg-muted text-4xl">
-          {account.emoji}
-        </span>
-        <div className="grid flex-1 gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{account.name}</h1>
-          <span className="text-sm text-muted-foreground">{LABELS.currency[account.currency]}</span>
+      {/* Encabezado: identidad a la izquierda, saldo como dato principal, acciones agrupadas. */}
+      <header className="mb-8 flex flex-wrap items-end gap-x-6 gap-y-4">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <span
+            aria-hidden
+            className="grid size-14 shrink-0 place-items-center rounded-2xl bg-muted text-3xl"
+          >
+            {account.emoji}
+          </span>
+          <div className="grid min-w-0 gap-0.5">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{account.name}</h1>
+            <span className="text-sm text-muted-foreground">
+              {LABELS.currency[account.currency]}
+            </span>
+          </div>
         </div>
-        <div className="grid justify-items-end gap-1">
-          <span className="text-sm text-muted-foreground">Saldo</span>
+        <div className="grid gap-1 sm:text-right">
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Saldo actual
+          </span>
           {balance === undefined ? (
             <Skeleton className="h-9 w-40" />
           ) : (
             <Money
               amount={balance}
               currency={account.currency}
-              className="text-3xl font-semibold"
+              className="text-4xl font-semibold tracking-tight"
             />
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Button
+            className="flex-1 sm:flex-none"
+            onClick={() => openDialog({ kind: 'transaction', accountId })}
+          >
+            <Plus /> Movimiento
+          </Button>
           <Button variant="outline" onClick={() => openDialog({ kind: 'level-account', account })}>
             <Scale /> Nivelar
           </Button>
-          <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
-            <Plus /> Movimiento
-          </Button>
           <AccountMenu account={account} afterDelete="/cuentas" />
         </div>
-      </div>
+      </header>
 
       <Tabs defaultValue="movimientos">
-        <TabsList>
+        <TabsList className="h-9">
           <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
           <TabsTrigger value="tarjetas">Tarjetas ({accountCards.length})</TabsTrigger>
         </TabsList>
