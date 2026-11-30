@@ -87,7 +87,7 @@ function CardFrame({
   return (
     <Card className="size-full min-h-0 gap-3">
       <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <CardTitle className="text-[13px] font-medium text-muted-foreground">{title}</CardTitle>
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <div
