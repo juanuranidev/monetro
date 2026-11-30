@@ -105,7 +105,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup className="pt-2">
+        <SidebarGroup className="pt-4">
           <SidebarGroupContent>
             <SidebarMenu>
               <NavLink item={DASHBOARD} onNavigate={closeMobile} />
