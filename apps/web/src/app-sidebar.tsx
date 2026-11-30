@@ -112,7 +112,7 @@ export function AppSidebar() {
                 closeMobile();
                 openDialog({ kind: 'transaction' });
               }}
-              className="bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+              className="bg-primary/15 font-medium text-primary hover:bg-primary/25 hover:text-primary active:bg-primary/25 active:text-primary"
             >
               <Plus />
               <span>Nuevo movimiento</span>
