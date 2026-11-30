@@ -298,9 +298,19 @@ describe('cuentas, categorías y movimientos', () => {
     expect(same).toEqual({ difference: '0.0000', transaction: null });
     expect(await balance()).toBe(900);
 
-    // Otra moneda que la de la cuenta, o un saldo que no es positivo: no se nivela.
+    // Otra moneda que la de la cuenta: no se nivela.
     expect((await adjust('900', 'USD')).body.error.code).toBe('CURRENCY_MISMATCH');
-    await adjust('0').expect(400);
+
+    // Descubierto: el banco puede informar un saldo negativo, y la cuenta queda igual.
+    const overdraft = (await adjust('-100').expect(200)).body;
+    expect(overdraft).toMatchObject({
+      difference: '-1000.0000',
+      transaction: { type: 'expense', amount: '1000.0000', source: 'adjustment' },
+    });
+    expect(await balance()).toBe(-100);
+
+    // Un saldo que no es un número: rechazado.
+    await adjust('abc').expect(400);
 
     // Los ajustes no cuentan en las estadísticas.
     // Sin tarjeta: solo la compra de 200 (los ajustes de 50 y 150 quedan fuera de los totales).

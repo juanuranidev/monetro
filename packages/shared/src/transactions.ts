@@ -42,9 +42,12 @@ export const updateTransactionSchema = z
   .partial();
 export type UpdateTransactionInput = z.input<typeof updateTransactionSchema>;
 
-/** Nivelar: el saldo real que informa el banco. La diferencia la calcula la API, no el cliente. */
+/** Nivelar: el saldo real que informa el banco, puede ser negativo (descubierto). La diferencia la calcula la API, no el cliente. */
 export const adjustBalanceSchema = z.object({
-  bankBalance: positiveAmountSchema,
+  bankBalance: z
+    .string()
+    .trim()
+    .regex(/^-?\d{1,16}(\.\d{1,4})?$/, 'Ingresá un saldo válido, con hasta 4 decimales'),
   currency: currencySchema,
 });
 export type AdjustBalanceInput = z.input<typeof adjustBalanceSchema>;

@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { Account, AdjustBalanceResult } from '@monetro/shared';
-import { positiveAmountSchema } from '@monetro/shared';
+import { type Account, type AdjustBalanceResult, adjustBalanceSchema } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -12,7 +11,7 @@ import { api } from '@/lib/api';
 import { formatMoney, normalizeAmount } from '@/lib/format';
 import { balancesQuery, useApiMutation } from '@/lib/queries';
 
-const schema = z.object({ bankBalance: positiveAmountSchema });
+const schema = adjustBalanceSchema.pick({ bankBalance: true });
 type Values = z.input<typeof schema>;
 
 /** Nivelar: el usuario pone el saldo que ve en su banco; la API crea el ajuste por la diferencia. */
