@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { eq } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../app.setup.js';
@@ -172,5 +173,43 @@ describe('importación por mail', () => {
     const boxes = (await http().get('/api/mail/mailboxes').set(auth).expect(200)).body;
     expect(JSON.stringify(boxes)).not.toContain('abcdabcd');
     expect(boxes[0]).not.toHaveProperty('passwordSealed');
+  });
+
+  it('reprocesa un aviso ignorado: borra su registro y retrocede la última revisión', async () => {
+    const service = app.get(MailIngestionService);
+    const db = app.get<Db>(DB);
+    const userId = (await http().get('/api/users/me').set(auth)).body.id as string;
+    const [box] = await db.select().from(mailboxes).where(eq(mailboxes.userId, userId));
+    const received = new Date('2026-11-01T12:00:00Z');
+    await db
+      .update(mailboxes)
+      .set({ lastSyncAt: new Date('2026-11-20T00:00:00Z') })
+      .where(eq(mailboxes.id, box!.id));
+
+    const ignored = mail({
+      messageId: '<reintento@example.com>',
+      text: 'Tu resumen ya está disponible',
+      date: received,
+    });
+    await service.ingest(box!, ignored);
+    const before = (await http().get('/api/mail/imports').set(auth)).body as {
+      id: string;
+      status: string;
+      receivedAt: string;
+    }[];
+    const row = before.find((i) => i.status === 'ignored' && i.receivedAt === received.toISOString());
+    expect(row).toBeTruthy();
+
+    await http().post(`/api/mail/imports/${row!.id}/retry`).set(auth).expect(202);
+    const after = (await http().get('/api/mail/imports').set(auth)).body as { id: string }[];
+    expect(after.some((i) => i.id === row!.id)).toBe(false);
+    const [moved] = await db.select().from(mailboxes).where(eq(mailboxes.id, box!.id));
+    expect(moved!.lastSyncAt?.toISOString()).toBe(received.toISOString());
+
+    // Un aviso ya importado no se reprocesa.
+    const imported = before.find((i) => i.status === 'imported');
+    if (imported) {
+      await http().post(`/api/mail/imports/${imported.id}/retry`).set(auth).expect(400);
+    }
   });
 });

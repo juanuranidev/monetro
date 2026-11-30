@@ -7,7 +7,7 @@ import {
   type UserSettings,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Mail, MoreHorizontal, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Mail, MoreHorizontal, Plus, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -203,27 +203,7 @@ export function MailImportTab({
             {imports.map((i) => {
               const box = mailboxes.find((m) => m.id === i.mailboxId);
               return (
-                <div key={i.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <Badge
-                    variant="outline"
-                    className={cn('w-20 justify-center', STATUS[i.status].className)}
-                  >
-                    {STATUS[i.status].label}
-                  </Badge>
-                  <span className="grid min-w-0 flex-1">
-                    <span className="truncate">{i.subject || '(sin asunto)'}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground/80">
-                        {box?.email ?? 'Casilla desconectada'}
-                      </span>
-                      {' · '}
-                      {i.detail ?? i.from}
-                    </span>
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatShortDate(i.receivedAt)}
-                  </span>
-                </div>
+                <ImportRow key={i.id} item={i} label={box?.email} />
               );
             })}
           </CardContent>
@@ -233,6 +213,47 @@ export function MailImportTab({
       <FormDialog title="Conectar Gmail" open={connecting} onOpenChange={setConnecting}>
         {connecting && <ConnectMailboxForm onDone={() => setConnecting(false)} />}
       </FormDialog>
+    </div>
+  );
+}
+
+/** Un mail procesado. Los ignorados o fallidos se pueden volver a procesar. */
+function ImportRow({ item, label }: { item: ImportedEmail; label?: string }) {
+  const retry = useApiMutation(
+    () => api(`/mail/imports/${item.id}/retry`, { method: 'POST' }),
+    [['imports'], ['mailboxes'], ['transactions'], ['balances']],
+    'El aviso se vuelve a revisar en la próxima sincronización',
+  );
+  const retryable = (item.status === 'ignored' || item.status === 'failed') && !item.transactionId;
+  return (
+    <div className="flex items-center gap-3 py-2.5 text-sm">
+      <Badge
+        variant="outline"
+        className={cn('w-20 justify-center', STATUS[item.status].className)}
+      >
+        {STATUS[item.status].label}
+      </Badge>
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate">{item.subject || '(sin asunto)'}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          <span className="font-medium text-foreground/80">{label ?? 'Casilla desconectada'}</span>
+          {' · '}
+          {item.detail ?? item.from}
+        </span>
+      </span>
+      <span className="text-xs text-muted-foreground">{formatShortDate(item.receivedAt)}</span>
+      {retryable && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Reprocesar este aviso"
+          title="Reprocesar este aviso"
+          disabled={retry.isPending}
+          onClick={() => retry.mutate(undefined)}
+        >
+          <RotateCw className="size-4" />
+        </Button>
+      )}
     </div>
   );
 }

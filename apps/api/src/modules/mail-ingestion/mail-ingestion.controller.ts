@@ -65,4 +65,10 @@ export class MailIngestionController {
   imports(@UserId() userId: string) {
     return this.mail.listImports(userId);
   }
+
+  @Post('imports/:id/retry')
+  @HttpCode(202)
+  retryImport(@UserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+    return this.mail.retryImport(userId, id);
+  }
 }

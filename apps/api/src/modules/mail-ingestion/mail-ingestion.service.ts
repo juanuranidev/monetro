@@ -202,6 +202,34 @@ export class MailIngestionService implements OnApplicationBootstrap {
     }));
   }
 
+  /**
+   * Vuelve a procesar un aviso ignorado o fallido. Se borra su registro y se retrocede la última
+   * revisión hasta el día del mail: la búsqueda arranca desde ahí y lo vuelve a traer.
+   */
+  async retryImport(userId: string, id: string) {
+    const [row] = await this.db
+      .select()
+      .from(importedEmails)
+      .where(and(eq(importedEmails.id, id), eq(importedEmails.userId, userId)));
+    if (!row) throw new DomainError('NOT_FOUND', 'Aviso no encontrado');
+    if (row.status === 'imported' || row.transactionId) {
+      throw new DomainError('VALIDATION_ERROR', 'Solo se reprocesan avisos ignorados o fallidos');
+    }
+    const [mailbox] = await this.db
+      .select()
+      .from(mailboxes)
+      .where(and(eq(mailboxes.id, row.mailboxId), isNull(mailboxes.deletedAt)));
+    if (!mailbox) throw notFound();
+    await this.db.delete(importedEmails).where(eq(importedEmails.id, id));
+    if (!mailbox.lastSyncAt || mailbox.lastSyncAt > row.receivedAt) {
+      await this.db
+        .update(mailboxes)
+        .set({ lastSyncAt: row.receivedAt })
+        .where(eq(mailboxes.id, mailbox.id));
+    }
+    await this.requestSync(userId, mailbox.id);
+  }
+
   // --- Sincronización
 
   /** Lee los avisos nuevos de una casilla y los importa. Deja el último error a la vista del usuario. */
