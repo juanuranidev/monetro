@@ -105,7 +105,7 @@ export function AppSidebar() {
               </kbd>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
+          <SidebarMenuItem className="mt-2">
             <SidebarMenuButton
               tooltip="Nuevo movimiento"
               onClick={() => {
