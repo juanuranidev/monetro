@@ -1,15 +1,7 @@
 import type { Currency } from '@monetro/shared';
 import NumberFlow from '@number-flow/react';
-import { useEffect, useState } from 'react';
+import { useAnimateNumbers } from '@/lib/refresh-animation';
 import { cn } from '@/lib/utils';
-
-/**
- * - sin `animate`: monto estático (casi todos los lugares).
- * - `animate="change"`: muestra el valor real al cargar y anima solo cuando cambia en vivo
- *   (saldos que se actualizan al agregar, editar o borrar un movimiento).
- * - `animate="always"`: además anima desde 0 al montarse (solo las cards de totales).
- */
-type Animate = 'change' | 'always';
 
 const options = (currency: Currency, signed?: boolean) =>
   ({
@@ -22,23 +14,23 @@ const options = (currency: Currency, signed?: boolean) =>
 /**
  * Monto en pesos o dólares, formato es-AR. `signed` muestra + / − y colorea según el signo.
  * Convierte a number solo para mostrar; el cálculo real se hace con strings decimales en la API.
+ *
+ * Anima solo cuando el valor cambia durante un refresco pedido por una acción del usuario
+ * (agregar, editar, borrar o nivelar). En cargas, navegación y cambios de filtro muestra el valor directo.
  */
 export function Money({
   amount,
   currency,
   signed,
-  animate,
   className,
 }: {
   amount: string | number;
   currency: Currency;
   signed?: boolean;
-  animate?: Animate;
   className?: string;
 }) {
   const value = Number(amount);
-  const [shown, setShown] = useState(animate === 'always' ? 0 : value);
-  useEffect(() => setShown(value), [value]);
+  const animated = useAnimateNumbers();
 
   const classes = cn(
     'tabular-nums',
@@ -47,16 +39,10 @@ export function Money({
     className,
   );
 
-  if (!animate) {
-    return (
-      <span className={classes}>
-        {new Intl.NumberFormat('es-AR', options(currency, signed)).format(value)}
-      </span>
-    );
-  }
   return (
     <NumberFlow
-      value={shown}
+      value={value}
+      animated={animated}
       // Se anima aunque el sistema tenga "reducir animaciones": es un conteo corto y es parte de la identidad de la app.
       respectMotionPreference={false}
       locales="es-AR"

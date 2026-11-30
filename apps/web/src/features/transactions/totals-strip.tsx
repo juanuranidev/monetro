@@ -17,25 +17,20 @@ export function TotalsStrip({ totals }: { totals: Totals[] }) {
           <span className="w-8 text-xs font-medium text-muted-foreground">{t.currency}</span>
           <Stat label="Ingresos">
             {t.income ? (
-              <Money
-                amount={t.income}
-                currency={t.currency}
-                animate="always"
-                className="text-positive"
-              />
+              <Money amount={t.income} currency={t.currency} className="text-positive" />
             ) : (
               <span className="text-muted-foreground">—</span>
             )}
           </Stat>
           <Stat label="Gastos">
             {t.expense ? (
-              <Money amount={t.expense} currency={t.currency} animate="always" />
+              <Money amount={t.expense} currency={t.currency} />
             ) : (
               <span className="text-muted-foreground">—</span>
             )}
           </Stat>
           <Stat label="Neto">
-            <Money amount={t.net} currency={t.currency} signed animate="always" />
+            <Money amount={t.net} currency={t.currency} signed />
           </Stat>
         </div>
       ))}

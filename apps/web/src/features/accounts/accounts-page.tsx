@@ -60,12 +60,7 @@ export function AccountsPage() {
               <span className="text-sm text-muted-foreground">
                 Total en {LABELS.currency[t.currency].toLowerCase()}
               </span>
-              <Money
-                amount={t.total}
-                currency={t.currency}
-                animate="always"
-                className="text-xl font-semibold"
-              />
+              <Money amount={t.total} currency={t.currency} className="text-xl font-semibold" />
             </div>
           ))}
         </div>
@@ -127,7 +122,6 @@ export function AccountsPage() {
                     <Skeleton className="h-8 w-36" />
                   ) : (
                     <Money
-                      animate="change"
                       amount={balance}
                       currency={account.currency}
                       className="text-2xl font-semibold"

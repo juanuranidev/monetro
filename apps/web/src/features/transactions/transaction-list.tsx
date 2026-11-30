@@ -52,8 +52,7 @@ export function TransactionList({
                 {dayTotal(items)}
                 {balance != null && (
                   <span className="ml-2 text-foreground/80">
-                    · Saldo{' '}
-                    <Money amount={balance} currency={items[0]!.currency} animate="change" />
+                    · Saldo <Money amount={balance} currency={items[0]!.currency} />
                   </span>
                 )}
               </span>

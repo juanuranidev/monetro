@@ -217,7 +217,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
                       {balance === undefined ? (
                         '—'
                       ) : (
-                        <Money amount={balance} currency={account.currency} animate="change" />
+                        <Money amount={balance} currency={account.currency} />
                       )}
                     </span>
                   </span>

@@ -28,6 +28,7 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from './api';
+import { closeRefreshAnimation, openRefreshAnimation } from './refresh-animation';
 
 export const accountsQuery = queryOptions({
   queryKey: ['accounts'],
@@ -90,7 +91,13 @@ export function useApiMutation<V, R = unknown>(
   return useMutation({
     mutationFn: fn,
     onSuccess: async () => {
-      await Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      openRefreshAnimation();
+      try {
+        await Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      } finally {
+        // Se cierra una macrotarea después: React ya pintó los datos nuevos, y solo esos se animan.
+        setTimeout(closeRefreshAnimation, 0);
+      }
       if (successMessage) toast.success(successMessage);
     },
   });
