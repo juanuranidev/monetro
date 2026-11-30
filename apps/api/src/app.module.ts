@@ -3,6 +3,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health.controller.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { AccountsModule } from './modules/accounts/index.js';
+import { BanksModule } from './modules/banks/index.js';
 import { AuthModule } from './modules/auth/index.js';
 import { CategoriesModule } from './modules/categories/index.js';
 import { FixedDepositsModule } from './modules/fixed-deposits/index.js';
@@ -19,6 +20,7 @@ import { UsersModule } from './modules/users/index.js';
     JobsModule,
     UsersModule,
     AuthModule,
+    BanksModule,
     AccountsModule,
     CategoriesModule,
     CurrenciesModule,

@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountBalance,
+  Bank,
   Category,
   CreditCard,
   DashboardData,
@@ -39,6 +40,11 @@ export const cardsQuery = queryOptions({
 export const categoriesQuery = queryOptions({
   queryKey: ['categories'],
   queryFn: () => api<Category[]>('/categories'),
+});
+
+export const banksQuery = queryOptions({
+  queryKey: ['banks'],
+  queryFn: () => api<Bank[]>('/banks'),
 });
 
 export const fixedDepositsQuery = queryOptions({

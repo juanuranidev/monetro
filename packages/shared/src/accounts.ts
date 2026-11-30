@@ -27,6 +27,7 @@ const accountFields = {
   initialBalance: amountSchema,
   excludeFromStats: z.boolean(),
   cbu: cbuSchema.nullable(),
+  bankId: z.uuid().nullable(),
 };
 
 export const createAccountSchema = z.object({
@@ -36,6 +37,7 @@ export const createAccountSchema = z.object({
   initialBalance: amountSchema.default('0'),
   excludeFromStats: z.boolean().default(false),
   cbu: accountFields.cbu.default(null),
+  bankId: accountFields.bankId.default(null),
 });
 export type CreateAccountInput = z.input<typeof createAccountSchema>;
 
@@ -51,6 +53,8 @@ export interface Account {
   initialBalance: string;
   excludeFromStats: boolean;
   cbu: string | null;
+  /** Banco del catálogo o propio. Null para cuentas sin banco (efectivo, billeteras). */
+  bankId: string | null;
   createdAt: string;
 }
 

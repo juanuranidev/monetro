@@ -19,6 +19,8 @@ export const accounts = pgTable(
     initialBalance: numeric({ precision: 20, scale: 4 }).notNull().default('0'),
     excludeFromStats: boolean().notNull().default(false),
     cbu: text(),
+    /** Banco del catálogo o propio (sin FK: la tabla es de bancos). */
+    bankId: uuid(),
     ...timestamps,
   },
   (t) => [

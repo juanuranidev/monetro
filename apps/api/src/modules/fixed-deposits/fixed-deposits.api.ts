@@ -16,10 +16,11 @@ import { v7 as uuidv7 } from 'uuid';
 import { DomainError } from '../../common/domain-error.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { AccountsApi } from '../accounts/index.js';
+import { BanksApi } from '../banks/index.js';
 import { TransactionsApi } from '../transactions/index.js';
 import { interestAt, statusAt } from './domain/valuation.js';
 import { fixedDeposits } from './infrastructure/fixed-deposits.schema.js';
-import { parseSantanderTenencia } from './parsers/santander-tenencia.js';
+import { FIXED_DEPOSIT_PARSERS } from './parsers/index.js';
 import { todayInBuenosAires } from '@monetro/shared';
 
 type Row = typeof fixedDeposits.$inferSelect;
@@ -46,6 +47,7 @@ export class FixedDepositsApi {
     @InjectDb() private readonly db: Db,
     private readonly accounts: AccountsApi,
     private readonly transactions: TransactionsApi,
+    private readonly banks: BanksApi,
   ) {}
 
   async list(userId: string): Promise<FixedDeposit[]> {
@@ -164,10 +166,18 @@ export class FixedDepositsApi {
 
   /** Vista previa de un archivo de Santander: no crea nada. */
   async previewImport(userId: string, file: Buffer, fields: unknown): Promise<FixedDepositImportPreview> {
-    const { accountId } = fixedDepositImportFieldsSchema.parse(fields);
+    const { bankId, accountId } = fixedDepositImportFieldsSchema.parse(fields);
+    // Primero el banco: solo se procesa lo que tiene plantilla. Después, que la cuenta sea de ese banco.
+    const bank = await this.banks.assertFixedDepositImport(userId, bankId);
+    const parse = FIXED_DEPOSIT_PARSERS[bank.slug ?? ""];
+    if (!parse) throw new DomainError("VALIDATION_ERROR", `No hay plantilla de plazos fijos para ${bank.name}`);
+    const listed = (await this.accounts.listAccounts(userId)).find((a) => a.id === accountId);
+    if (!listed || listed.bankId !== bankId) {
+      throw new DomainError("VALIDATION_ERROR", "La cuenta de origen no es de ese banco");
+    }
     const account = await this.accounts.getPostableAccount(userId, { accountId, creditCardId: null });
     const rows = await readRows(file);
-    const parsed = parseSantanderTenencia(rows);
+    const parsed = parse(rows);
 
     const seen = new Set<string>();
     const existing = await this.loadedFingerprints(userId);
@@ -183,7 +193,7 @@ export class FixedDepositsApi {
   /** Confirma la importación: valida todo de nuevo y solo después crea. Si hay errores, no crea nada. */
   async importFile(userId: string, file: Buffer, fields: unknown) {
     const { accountId } = fixedDepositImportFieldsSchema.parse(fields);
-    const preview = await this.previewImport(userId, file, { accountId });
+    const preview = await this.previewImport(userId, file, fields);
     if (preview.errors.length > 0) {
       const lines = preview.errors.map((e) => (e.line ? `fila ${e.line}` : 'archivo')).join(', ');
       throw new DomainError(

@@ -1,8 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type Account, CURRENCIES, createAccountSchema, LABELS } from '@monetro/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { EmojiPicker } from '@/components/emoji-picker';
+import { SelectField } from '@/components/select-field';
 import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -11,7 +14,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { normalizeAmount } from '@/lib/format';
-import { useApiMutation } from '@/lib/queries';
+import { banksQuery, useApiMutation } from '@/lib/queries';
+
+const NEW_BANK = '__nuevo__';
 
 type Values = z.input<typeof createAccountSchema>;
 type Output = z.output<typeof createAccountSchema>;
@@ -21,7 +26,14 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
     resolver: zodResolver(createAccountSchema),
     defaultValues: account
       ? { ...account, initialBalance: String(Number(account.initialBalance)) }
-      : { emoji: '🏦', currency: 'ARS', initialBalance: '0', excludeFromStats: false, cbu: null },
+      : {
+          emoji: '🏦',
+          currency: 'ARS',
+          initialBalance: '0',
+          excludeFromStats: false,
+          cbu: null,
+          bankId: null,
+        },
   });
   const save = useApiMutation(
     ({ currency, ...rest }: Output) =>
@@ -32,13 +44,27 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
     account ? 'Cuenta actualizada' : 'Cuenta creada',
   );
   const { errors } = form.formState;
+  const { data: banks = [] } = useQuery(banksQuery);
+  const [creatingBank, setCreatingBank] = useState(false);
+  const [bankName, setBankName] = useState('');
+  const [bankError, setBankError] = useState<string | null>(null);
+  const createBank = useApiMutation(
+    (name: string) => api<{ id: string }>('/banks', { method: 'POST', body: { name } }),
+    [['banks']],
+  );
+
+  const submit = form.handleSubmit(async (v) => {
+    let bankId = v.bankId;
+    if (creatingBank) {
+      if (!bankName.trim()) return setBankError('Ingresá el nombre del banco');
+      bankId = (await createBank.mutateAsync(bankName.trim())).id;
+    }
+    if (!bankId) return form.setError('bankId', { message: 'Elegí un banco' });
+    save.mutate({ ...v, bankId }, { onSuccess: onDone });
+  });
 
   return (
-    <form
-      className="grid gap-5"
-      noValidate
-      onSubmit={form.handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}
-    >
+    <form className="grid gap-5" noValidate onSubmit={submit}>
       <div className="flex items-end gap-3">
         <Controller
           control={form.control}
@@ -94,6 +120,41 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
           </p>
         )}
       </div>
+
+      <Controller
+        control={form.control}
+        name="bankId"
+        render={({ field }) => (
+          <SelectField
+            label="Banco"
+            value={creatingBank ? NEW_BANK : field.value}
+            onChange={(v) => {
+              const isNew = v === NEW_BANK;
+              setCreatingBank(isNew);
+              setBankError(null);
+              field.onChange(isNew ? null : v);
+            }}
+            placeholder="Elegí un banco"
+            options={[
+              ...banks.map((b) => ({
+                value: b.id,
+                label: `${b.emoji} ${b.name}${b.status === 'proximamente' ? ' (próximamente)' : ''}`,
+              })),
+              { value: NEW_BANK, label: '+ Banco propio…' },
+            ]}
+            error={errors.bankId?.message}
+          />
+        )}
+      />
+      {creatingBank && (
+        <FormField
+          label="Nombre del banco"
+          placeholder="Mi banco"
+          error={bankError ?? undefined}
+          value={bankName}
+          onChange={(e) => setBankName(e.target.value)}
+        />
+      )}
 
       <FormField
         label="Saldo inicial"

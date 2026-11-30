@@ -7,6 +7,7 @@ import {
   ListOrdered,
   LogOut,
   Moon,
+  PiggyBank,
   Plus,
   Search,
   Settings,
@@ -16,7 +17,7 @@ import {
   WalletCards,
   Workflow,
 } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -33,11 +34,11 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -60,7 +61,6 @@ const NAV = [
   {
     label: 'Gestión',
     items: [
-      { to: '/cuentas', label: 'Cuentas', icon: WalletCards, exact: false },
       { to: '/categorias', label: 'Categorías', icon: Tags, exact: false },
       { to: '/reglas', label: 'Reglas', icon: Workflow, exact: false },
       { to: '/configuracion', label: 'Configuración', icon: Settings, exact: false },
@@ -131,6 +131,12 @@ export function AppSidebar() {
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
+                {group.label === 'Gestión' && (
+                  <>
+                    <AccountsMenu onNavigate={closeMobile} />
+                    <FixedDepositsMenu onNavigate={closeMobile} />
+                  </>
+                )}
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton
@@ -149,7 +155,6 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
-        <AccountsGroup onNavigate={closeMobile} />
       </SidebarContent>
 
       <SidebarFooter>
@@ -160,128 +165,155 @@ export function AppSidebar() {
   );
 }
 
-/**
- * Cuentas con su saldo, siempre a la vista. Debajo de cada banco aparecen sus plazos fijos
- * vigentes o vencidos sin cobrar; la flecha del encabezado los colapsa todos.
- */
-function AccountsGroup({ onNavigate }: { onNavigate: () => void }) {
+/** Cuentas dentro de Gestión: cada cuenta es un subitem con su saldo. La flecha las colapsa. */
+function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
   const openDialog = useOpenDialog();
   const matchRoute = useMatchRoute();
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
-  const { data: deposits = [] } = useQuery(fixedDepositsQuery);
-  const [plazosOpen, setPlazosOpen] = useState(true);
-  const active = deposits.filter((d) => d.status !== 'cobrado');
+  const [open, setOpen] = useState(true);
 
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel>Cuentas</SidebarGroupLabel>
-      {active.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setPlazosOpen((open) => !open)}
-          aria-expanded={plazosOpen}
-          title={plazosOpen ? 'Colapsar plazos fijos' : 'Mostrar plazos fijos'}
-          className="absolute top-2.5 right-8 grid size-5 place-items-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+    <>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          asChild
+          isActive={!!matchRoute({ to: '/cuentas', fuzzy: true })}
+          tooltip="Cuentas"
         >
-          <ChevronDown
-            className={cn('size-4 transition-transform', !plazosOpen && '-rotate-90')}
-            aria-hidden
-          />
-          <span className="sr-only">{plazosOpen ? 'Colapsar plazos fijos' : 'Mostrar plazos fijos'}</span>
-        </button>
-      )}
-      <SidebarGroupAction title="Nueva cuenta" onClick={() => openDialog({ kind: 'account' })}>
-        <Plus />
-        <span className="sr-only">Nueva cuenta</span>
-      </SidebarGroupAction>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {accounts.map((account) => {
-            const balance = balances.find((b) => b.accountId === account.id)?.balance;
-            const plazos = active.filter((d) => d.accountId === account.id);
-            return (
-              <Fragment key={account.id}>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={
-                      !!matchRoute({ to: '/cuentas/$accountId', params: { accountId: account.id } })
-                    }
-                  >
-                    <Link
-                      to="/cuentas/$accountId"
-                      params={{ accountId: account.id }}
-                      onClick={onNavigate}
-                    >
-                      <span aria-hidden className="text-sm">
-                        {account.emoji}
-                      </span>
-                      <span className="flex-1 truncate">{account.name}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {balance === undefined ? '—' : formatMoney(balance, account.currency)}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                {plazosOpen &&
-                  plazos.map((d) => (
-                    <SidebarMenuItem key={d.id}>
-                      <SidebarMenuButton
-                        className="pl-8 text-muted-foreground"
-                        onClick={() => {
-                          onNavigate();
-                          openDialog({ kind: 'fixed-deposit-detail', deposit: d });
-                        }}
-                      >
-                        <span className="flex-1 truncate text-xs">
-                          {Number(d.tna)}% · vence {formatDate(d.maturityDate)}
-                        </span>
-                        <span className="text-xs tabular-nums">
-                          {formatMoney(d.value, d.currency)}
-                        </span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-              </Fragment>
-            );
-          })}
-          {accounts.length === 0 && (
-            <SidebarMenuItem>
+          <Link to="/cuentas" onClick={onNavigate}>
+            <WalletCards />
+            <span className="flex-1">Cuentas</span>
+          </Link>
+        </SidebarMenuButton>
+        {accounts.length > 0 && (
+          <SidebarMenuAction
+            showOnHover={false}
+            aria-expanded={open}
+            title={open ? 'Colapsar cuentas' : 'Mostrar cuentas'}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <ChevronDown className={cn('transition-transform', !open && '-rotate-90')} />
+            <span className="sr-only">{open ? 'Colapsar cuentas' : 'Mostrar cuentas'}</span>
+          </SidebarMenuAction>
+        )}
+      </SidebarMenuItem>
+      {open &&
+        accounts.map((account) => {
+          const balance = balances.find((b) => b.accountId === account.id)?.balance;
+          return (
+            <SidebarMenuItem key={account.id}>
               <SidebarMenuButton
-                onClick={() => openDialog({ kind: 'account' })}
-                className="text-muted-foreground"
+                asChild
+                className="pl-8"
+                isActive={
+                  !!matchRoute({ to: '/cuentas/$accountId', params: { accountId: account.id } })
+                }
               >
-                <Plus />
-                <span>Crear la primera cuenta</span>
+                <Link to="/cuentas/$accountId" params={{ accountId: account.id }} onClick={onNavigate}>
+                  <span aria-hidden className="text-sm">
+                    {account.emoji}
+                  </span>
+                  <span className="flex-1 truncate">{account.name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {balance === undefined ? '—' : formatMoney(balance, account.currency)}
+                  </span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-          )}
-          {accounts.length > 0 && (
-            <>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={() => openDialog({ kind: 'fixed-deposit' })}
-                  className="text-muted-foreground"
-                >
-                  <Plus />
-                  <span>Nuevo plazo fijo</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={() => openDialog({ kind: 'fixed-deposit-import' })}
-                  className="text-muted-foreground"
-                >
-                  <Upload />
-                  <span>Importar plazos fijos</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </>
-          )}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
+          );
+        })}
+      {open && accounts.length === 0 && (
+        <SidebarMenuItem>
+          <SidebarMenuButton className="pl-8 text-muted-foreground" onClick={() => openDialog({ kind: 'account' })}>
+            <Plus />
+            <span>Crear la primera cuenta</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      )}
+      {open && accounts.length > 0 && (
+        <SidebarMenuItem>
+          <SidebarMenuButton className="pl-8 text-muted-foreground" onClick={() => openDialog({ kind: 'account' })}>
+            <Plus />
+            <span>Nueva cuenta</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      )}
+    </>
+  );
+}
+
+/**
+ * Plazos fijos: item propio en Gestión, con cada plazo como subitem. Los botones de nuevo o
+ * importar solo aparecen cuando no hay ninguno.
+ */
+function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
+  const openDialog = useOpenDialog();
+  const { data: accounts = [] } = useQuery(accountsQuery);
+  const { data: deposits = [] } = useQuery(fixedDepositsQuery);
+  const [open, setOpen] = useState(true);
+  const active = deposits.filter((d) => d.status !== 'cobrado');
+  const bankName = (accountId: string) => accounts.find((a) => a.id === accountId)?.name ?? '';
+
+  return (
+    <>
+      <SidebarMenuItem>
+        <SidebarMenuButton tooltip="Plazos fijos" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          <PiggyBank />
+          <span className="flex-1">Plazos fijos</span>
+        </SidebarMenuButton>
+        {active.length > 0 && (
+          <SidebarMenuAction
+            showOnHover={false}
+            aria-expanded={open}
+            title={open ? 'Colapsar plazos fijos' : 'Mostrar plazos fijos'}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <ChevronDown className={cn('transition-transform', !open && '-rotate-90')} />
+            <span className="sr-only">{open ? 'Colapsar plazos fijos' : 'Mostrar plazos fijos'}</span>
+          </SidebarMenuAction>
+        )}
+      </SidebarMenuItem>
+      {open &&
+        active.map((d) => (
+          <SidebarMenuItem key={d.id}>
+            <SidebarMenuButton
+              className="pl-8 text-muted-foreground"
+              onClick={() => {
+                onNavigate();
+                openDialog({ kind: 'fixed-deposit-detail', deposit: d });
+              }}
+            >
+              <span className="flex-1 truncate text-xs">
+                {bankName(d.accountId)} · {Number(d.tna)}% · vence {formatDate(d.maturityDate)}
+              </span>
+              <span className="text-xs tabular-nums">{formatMoney(d.value, d.currency)}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      {open && active.length === 0 && (
+        <>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              className="pl-8 text-muted-foreground"
+              onClick={() => openDialog({ kind: 'fixed-deposit' })}
+            >
+              <Plus />
+              <span>Nuevo plazo fijo</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              className="pl-8 text-muted-foreground"
+              onClick={() => openDialog({ kind: 'fixed-deposit-import' })}
+            >
+              <Upload />
+              <span>Importar plazos fijos</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </>
+      )}
+    </>
   );
 }
 

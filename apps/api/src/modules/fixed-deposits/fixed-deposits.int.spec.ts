@@ -17,6 +17,7 @@ describe('plazos fijos', () => {
   let app: INestApplication;
   let auth: { Authorization: string };
   let otherAuth: { Authorization: string };
+  let santanderId: string;
 
   const signUp = async (tag: string) => {
     const res = await request(app.getHttpServer())
@@ -43,13 +44,16 @@ describe('plazos fijos', () => {
     await app.init();
     auth = await signUp('pf-dueno');
     otherAuth = await signUp('pf-otro');
+    santanderId = (await as(auth).get('/api/banks').expect(200)).body.find(
+      (b: { slug: string }) => b.slug === 'santander',
+    ).id;
   });
   afterAll(() => app.close());
 
-  const newAccount = async (initialBalance = '1000000') =>
+  const newAccount = async (initialBalance = '1000000', bankId: string | null = null) =>
     (
       await as(auth)
-        .post('/api/accounts', { name: 'Banco Ejemplo', currency: 'ARS', initialBalance })
+        .post('/api/accounts', { name: 'Banco Ejemplo', currency: 'ARS', initialBalance, bankId })
         .expect(201)
     ).body as { id: string };
 
@@ -97,7 +101,7 @@ describe('plazos fijos', () => {
   });
 
   it('no cobra antes del vencimiento y sí cobra después, con la entrada fuera de estadísticas', async () => {
-    const account = await newAccount('0');
+    const account = await newAccount('0', santanderId);
     const today = todayInBuenosAires();
     const vigente = (
       await as(auth)
@@ -173,14 +177,14 @@ describe('plazos fijos', () => {
   });
 
   it('importa el archivo: vista previa sin crear nada, y confirmación que crea todo', async () => {
-    const account = await newAccount('0');
+    const account = await newAccount('0', santanderId);
     const list = async () => (await as(auth).get('/api/fixed-deposits').expect(200)).body as unknown[];
     const before = (await list()).length;
 
     const preview = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import/preview')
       .set(auth)
-      .field('accountId', account.id)
+      .field('bankId', santanderId).field('accountId', account.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(201);
     expect(preview.body.errors).toEqual([]);
@@ -191,7 +195,7 @@ describe('plazos fijos', () => {
     const imported = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import')
       .set(auth)
-      .field('accountId', account.id)
+      .field('bankId', santanderId).field('accountId', account.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(201);
     expect(imported.body).toEqual({ created: 2, skipped: 0 });
@@ -201,21 +205,21 @@ describe('plazos fijos', () => {
     const again = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import')
       .set(auth)
-      .field('accountId', account.id)
+      .field('bankId', santanderId).field('accountId', account.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(201);
     expect(again.body).toEqual({ created: 0, skipped: 2 });
   });
 
   it('si el archivo tiene una fila que no se lee, no crea nada', async () => {
-    const account = await newAccount('0');
+    const account = await newAccount('0', santanderId);
     const list = async () => (await as(auth).get('/api/fixed-deposits').expect(200)).body as unknown[];
     const before = (await list()).length;
 
     const preview = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import/preview')
       .set(auth)
-      .field('accountId', account.id)
+      .field('bankId', santanderId).field('accountId', account.id)
       .attach('file', fixture('tenencia-con-error.xlsx'))
       .expect(201);
     expect(preview.body.errors).toEqual([{ line: 5, message: 'No pude leer fecha de vencimiento' }]);
@@ -223,7 +227,7 @@ describe('plazos fijos', () => {
     const rejected = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import')
       .set(auth)
-      .field('accountId', account.id)
+      .field('bankId', santanderId).field('accountId', account.id)
       .attach('file', fixture('tenencia-con-error.xlsx'))
       .expect(400);
     expect(rejected.body.error.code).toBe('VALIDATION_ERROR');

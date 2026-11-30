@@ -101,7 +101,8 @@ Desarrollo:
 
 ## Modelo
 
-- Los catálogos fijos (monedas ARS/USD, marcas y niveles de tarjeta, tipos, estados y textos visibles en `LABELS`) viven en `@monetro/shared`, no en la base. Cada usuario recibe sus categorías por defecto (`DEFAULT_CATEGORIES`) al registrarse.
+- Los catálogos fijos (monedas ARS/USD, marcas y niveles de tarjeta, tipos, estados y textos visibles en `LABELS`) viven en `@monetro/shared`, no en la base.
+- Bancos: son la excepción. Viven en la tabla `banks`, cargada al arrancar desde `BANK_CATALOG` de `@monetro/shared`: Santander disponible (plantillas de mail y de plazos fijos), Galicia próximamente. Cada cuenta de banco sale de ese catálogo o de un banco propio que crea el usuario. Importar (plazos fijos y mails) solo parte de bancos con plantilla. Cada usuario recibe sus categorías por defecto (`DEFAULT_CATEGORIES`) al registrarse.
 - Cuenta: tiene moneda fija (no se edita) y saldo inicial. Su saldo lo calcula `reporting`: saldo inicial + ingresos − gastos confirmados **sin tarjeta**.
 - Tarjeta: pertenece a una cuenta. Sus consumos pueden ser en ARS o USD y no mueven el saldo de la cuenta hasta que se paga el resumen.
 - Movimiento sin tarjeta: tiene que estar en la moneda de la cuenta (`CURRENCY_MISMATCH`). Las altas manuales quedan `confirmed`/`manual`.

@@ -38,6 +38,8 @@ export type SettleFixedDepositInput = z.input<typeof settleFixedDepositSchema>;
 
 /** Campos del formulario de importación, junto con el archivo. */
 export const fixedDepositImportFieldsSchema = z.object({
+  /** Primero se elige el banco: solo los que tienen plantilla de plazos fijos. */
+  bankId: z.uuid('Elegí el banco'),
   accountId: z.uuid('Elegí la cuenta de origen'),
 });
 

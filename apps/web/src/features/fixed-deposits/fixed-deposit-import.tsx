@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { SelectField } from '@/components/select-field';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
-import { accountsQuery, useApiMutation } from '@/lib/queries';
+import { accountsQuery, banksQuery, useApiMutation } from '@/lib/queries';
 
 const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard']];
 
@@ -18,12 +18,17 @@ const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard
  */
 export function FixedDepositImport({ onDone }: { onDone: () => void }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
+  const { data: banks = [] } = useQuery(banksQuery);
+  // Primero el banco: solo los que tienen plantilla de plazos fijos.
+  const processable = banks.filter((b) => b.fixedDepositImport);
+  const [bankId, setBankId] = useState<string>('');
   const [accountId, setAccountId] = useState<string>('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<FixedDepositImportPreview | null>(null);
 
   const body = () => {
     const form = new FormData();
+    form.append('bankId', bankId);
     form.append('accountId', accountId);
     form.append('file', file!);
     return form;
@@ -43,6 +48,7 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
   const news = preview?.rows.filter((r) => !r.duplicate) ?? [];
   const canConfirm = !!preview && preview.errors.length === 0 && news.length > 0;
   const account = accounts.find((a) => a.id === accountId);
+  const bankAccounts = accounts.filter((a) => a.bankId === bankId);
 
   return (
     <div className="grid gap-5">
@@ -52,14 +58,32 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
       </p>
 
       <SelectField
+        label="Banco"
+        value={bankId}
+        onChange={(v) => {
+          setBankId(v ?? '');
+          setAccountId('');
+          reset();
+        }}
+        placeholder="Elegí un banco disponible"
+        options={processable.map((b) => ({ value: b.id, label: `${b.emoji} ${b.name}` }))}
+      />
+      {bankId && bankAccounts.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Todavía no tenés una cuenta de ese banco. Creala primero.
+        </p>
+      )}
+
+      <SelectField
         label="Cuenta de origen"
         value={accountId}
         onChange={(v) => {
           setAccountId(v ?? '');
           reset();
         }}
-        placeholder="Elegí una cuenta"
-        options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name} (${a.currency})` }))}
+        placeholder="Elegí una cuenta de ese banco"
+        options={bankAccounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name} (${a.currency})` }))}
+        disabled={!bankId}
       />
 
       <div className="grid gap-2">
@@ -78,7 +102,7 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
       <div className="flex justify-end">
         <Button
           variant="outline"
-          disabled={!accountId || !file || look.isPending}
+          disabled={!bankId || !accountId || !file || look.isPending}
           onClick={() => look.mutate(undefined, { onSuccess: setPreview })}
         >
           {look.isPending ? 'Leyendo…' : 'Ver qué se va a crear'}

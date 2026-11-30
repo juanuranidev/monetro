@@ -13,6 +13,7 @@ import {
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { DomainError } from '../../common/domain-error.js';
+import { BanksApi } from '../banks/index.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { accounts, creditCards } from './infrastructure/accounts.schema.js';
 
@@ -33,6 +34,7 @@ const toAccount = (row: typeof accounts.$inferSelect): Account => ({
   initialBalance: row.initialBalance,
   excludeFromStats: row.excludeFromStats,
   cbu: row.cbu,
+  bankId: row.bankId,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -49,7 +51,10 @@ const toCard = (row: typeof creditCards.$inferSelect): CreditCard => ({
 
 @Injectable()
 export class AccountsApi {
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly banks: BanksApi,
+  ) {}
 
   // --- Cuentas
 
@@ -65,6 +70,7 @@ export class AccountsApi {
   async createAccount(userId: string, input: CreateAccountInput) {
     const data = createAccountSchema.parse(input);
     await this.assertCbuFree(userId, data.cbu);
+    if (data.bankId) await this.banks.assertAccessible(userId, data.bankId);
     const [row] = await this.db
       .insert(accounts)
       .values({ id: uuidv7(), userId, ...data })
@@ -74,6 +80,7 @@ export class AccountsApi {
 
   async updateAccount(userId: string, id: string, input: UpdateAccountInput) {
     await this.assertCbuFree(userId, input.cbu, id);
+    if (input.bankId) await this.banks.assertAccessible(userId, input.bankId);
     const [row] = await this.db
       .update(accounts)
       .set({ ...input, updatedAt: new Date() })
