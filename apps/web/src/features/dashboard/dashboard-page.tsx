@@ -103,54 +103,9 @@ export function DashboardPage() {
     <>
       <PageHeader
         title="Resumen"
+        description="Lo que entra, lo que sale y cómo viene tu plata en el período."
         actions={
           <>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              value={currency}
-              onValueChange={(v) => v && setCurrency(v as Currency)}
-              aria-label="Moneda"
-            >
-              {CURRENCIES.map((c) => (
-                <ToggleGroupItem key={c} value={c}>
-                  {c}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <RateBadge data={data} currency={currency} />
-            <Select value={preset} onValueChange={(v) => pickPreset(v as RangePreset)}>
-              <SelectTrigger aria-label="Período" className="w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {RANGE_PRESETS.map((p) => (
-                  <SelectItem key={p.value} value={p.value}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {preset === 'custom' && (
-              <div className="flex items-center gap-1.5">
-                <Input
-                  type="date"
-                  aria-label="Desde"
-                  value={range.from}
-                  max={range.to}
-                  onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })}
-                  className="w-36"
-                />
-                <Input
-                  type="date"
-                  aria-label="Hasta"
-                  value={range.to}
-                  min={range.from}
-                  onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })}
-                  className="w-36"
-                />
-              </div>
-            )}
             {editing ? (
               <>
                 <Button variant="outline" onClick={() => setAdding(true)}>
@@ -181,6 +136,58 @@ export function DashboardPage() {
           </>
         }
       />
+
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={currency}
+          onValueChange={(v) => v && setCurrency(v as Currency)}
+          aria-label="Moneda"
+          className="rounded-full"
+        >
+          {CURRENCIES.map((c) => (
+            <ToggleGroupItem key={c} value={c} className="px-3">
+              {c}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <RateBadge data={data} currency={currency} />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {preset === 'custom' && (
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="date"
+                aria-label="Desde"
+                value={range.from}
+                max={range.to}
+                onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })}
+                className="w-36"
+              />
+              <Input
+                type="date"
+                aria-label="Hasta"
+                value={range.to}
+                min={range.from}
+                onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })}
+                className="w-36"
+              />
+            </div>
+          )}
+          <Select value={preset} onValueChange={(v) => pickPreset(v as RangePreset)}>
+            <SelectTrigger aria-label="Período" className="w-44 rounded-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {RANGE_PRESETS.map((p) => (
+                <SelectItem key={p.value} value={p.value}>
+                  {p.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
 
       {!layout ? (
         <Skeleton className="h-96" />
