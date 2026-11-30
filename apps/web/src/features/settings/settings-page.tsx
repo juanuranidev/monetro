@@ -52,7 +52,10 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Configuración" />
+      <PageHeader
+        title="Configuración"
+        description="Tu perfil y cómo Monetro carga los movimientos que llegan por mail."
+      />
       <Tabs defaultValue="perfil" className="max-w-3xl gap-6">
         <TabsList>
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
