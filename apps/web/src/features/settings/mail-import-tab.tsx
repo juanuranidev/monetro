@@ -23,13 +23,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ApiRequestError, api } from '@/lib/api';
 import { formatAgo, formatShortDate } from '@/lib/format';
 import { settingsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { ConnectMailboxForm } from './connect-mailbox-form';
-import { bankOf, OTHER_BANK } from './bank-mail';
+import { bankOf } from './bank-mail';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export type SyncBaseline = { lastSyncAt: string | null; lastError: string | null; since: number };
@@ -157,84 +158,77 @@ export function MailImportTab({
         <CardHeader>
           <CardTitle>Bancos y avisos</CardTitle>
           <CardDescription>
-            Qué mails lee Monetro. Lo que dice próximamente todavía no se importa.
+            Qué mails lee Monetro de cada banco y cuáles procesó. Lo que dice próximamente todavía
+            no se importa.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-5">
-          {MAIL_BANKS.map((bank) => (
-            <div key={bank.name} className="grid gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-medium">{bank.name}</span>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    bank.supported
-                      ? 'border-positive/40 text-positive'
-                      : 'border-warning/40 text-warning',
-                  )}
-                >
-                  {bank.supported ? 'Incluido' : 'Próximamente'}
-                </Badge>
-              </div>
-              {bank.notices.length > 0 && (
-                <div className="grid divide-y rounded-lg border">
-                  {bank.notices.map((n) => (
-                    <div key={n.kind} className="flex items-center gap-3 px-3 py-2 text-sm">
-                      <span className="flex-1">{n.kind}</span>
-                      <span
-                        className={cn(
-                          'text-xs',
-                          n.supported ? 'text-positive' : 'text-muted-foreground',
-                        )}
-                      >
-                        {n.supported ? 'Soportado' : 'Próximamente'}
-                      </span>
+        <CardContent>
+          <Tabs defaultValue={MAIL_BANKS[0].name} className="gap-4">
+            <TabsList>
+              {MAIL_BANKS.map((bank) => (
+                <TabsTrigger key={bank.name} value={bank.name}>
+                  {bank.name}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {MAIL_BANKS.map((bank) => {
+              const items = imports.filter((i) => bankOf(i.from) === bank.name);
+              return (
+                <TabsContent key={bank.name} value={bank.name} className="grid gap-5">
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        bank.supported
+                          ? 'border-positive/40 text-positive'
+                          : 'border-warning/40 text-warning',
+                      )}
+                    >
+                      {bank.supported ? 'Incluido' : 'Próximamente'}
+                    </Badge>
+                  </div>
+                  {bank.notices.length > 0 && (
+                    <div className="grid gap-2">
+                      <span className="text-sm font-medium">Avisos que lee</span>
+                      <div className="grid divide-y rounded-lg border">
+                        {bank.notices.map((n) => (
+                          <div key={n.kind} className="flex items-center gap-3 px-3 py-2 text-sm">
+                            <span className="flex-1">{n.kind}</span>
+                            <span
+                              className={cn(
+                                'text-xs',
+                                n.supported ? 'text-positive' : 'text-muted-foreground',
+                              )}
+                            >
+                              {n.supported ? 'Soportado' : 'Próximamente'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+                  )}
+                  {items.length > 0 && (
+                    <div className="grid gap-2">
+                      <span className="text-sm font-medium">Últimos mails procesados</span>
+                      <div className="grid divide-y rounded-lg border px-3">
+                        {items.map((i) => {
+                          const box = mailboxes.find((m) => m.id === i.mailboxId);
+                          return <ImportRow key={i.id} item={i} label={box?.email} />;
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </TabsContent>
+              );
+            })}
+          </Tabs>
         </CardContent>
       </Card>
-
-      {imports.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Últimos mails procesados</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-5">
-            {groupByBank(imports).map(([bank, items]) => (
-              <div key={bank} className="grid gap-2">
-                <span className="text-sm font-medium">{bank}</span>
-                <div className="grid divide-y rounded-lg border px-3">
-                  {items.map((i) => {
-                    const box = mailboxes.find((m) => m.id === i.mailboxId);
-                    return <ImportRow key={i.id} item={i} label={box?.email} />;
-                  })}
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
 
       <FormDialog title="Conectar Gmail" open={connecting} onOpenChange={setConnecting}>
         {connecting && <ConnectMailboxForm onDone={() => setConnecting(false)} />}
       </FormDialog>
     </div>
-  );
-}
-
-/** Agrupa los mails por banco, con los bancos con plantilla primero y "Otros bancos" al final. */
-function groupByBank(items: ImportedEmail[]) {
-  const groups = new Map<string, ImportedEmail[]>();
-  for (const i of items) {
-    const bank = bankOf(i.from);
-    groups.set(bank, [...(groups.get(bank) ?? []), i]);
-  }
-  return [...groups.entries()].sort(([a], [b]) =>
-    a === OTHER_BANK ? 1 : b === OTHER_BANK ? -1 : a.localeCompare(b),
   );
 }
 
