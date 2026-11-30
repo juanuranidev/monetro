@@ -2,6 +2,7 @@ import type {
   Account,
   Category,
   CreditCard,
+  FixedDeposit,
   Rule,
   Transaction,
   TransactionType,
@@ -11,6 +12,9 @@ import { FormDialog } from '@/components/form-dialog';
 import { AccountForm } from '@/features/accounts/account-form';
 import { CardForm } from '@/features/accounts/card-form';
 import { CategoryForm } from '@/features/categories/category-form';
+import { FixedDepositDetail } from '@/features/fixed-deposits/fixed-deposit-detail';
+import { FixedDepositForm } from '@/features/fixed-deposits/fixed-deposit-form';
+import { FixedDepositImport } from '@/features/fixed-deposits/fixed-deposit-import';
 import { RuleForm } from '@/features/rules/rule-form';
 import { TransactionForm } from '@/features/transactions/transaction-form';
 
@@ -19,7 +23,10 @@ export type DialogRequest =
   | { kind: 'account'; account?: Account }
   | { kind: 'card'; card?: CreditCard; accountId?: string }
   | { kind: 'category'; category?: Category }
-  | { kind: 'rule'; rule?: Rule };
+  | { kind: 'rule'; rule?: Rule }
+  | { kind: 'fixed-deposit'; accountId?: string }
+  | { kind: 'fixed-deposit-detail'; deposit: FixedDeposit }
+  | { kind: 'fixed-deposit-import' };
 
 const DialogsContext = createContext<(request: DialogRequest) => void>(() => {});
 
@@ -42,11 +49,18 @@ function titleFor(r: DialogRequest) {
       return r.category ? 'Editar categoría' : 'Nueva categoría';
     case 'rule':
       return r.rule ? 'Editar regla' : 'Nueva regla';
+    case 'fixed-deposit':
+      return 'Nuevo plazo fijo';
+    case 'fixed-deposit-detail':
+      return 'Plazo fijo';
+    case 'fixed-deposit-import':
+      return 'Importar plazos fijos';
   }
 }
 
 const DESCRIPTIONS: Partial<Record<DialogRequest['kind'], string>> = {
   card: 'Los consumos con tarjeta no mueven el saldo de la cuenta hasta que se paga el resumen.',
+  'fixed-deposit': 'Es una colocación propia: el monto sale de la cuenta bancaria y no cuenta en las estadísticas.',
 };
 
 export function DialogsProvider({ children }: { children: ReactNode }) {
@@ -78,6 +92,13 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
         {request?.kind === 'category' && (
           <CategoryForm category={request.category} onDone={close} />
         )}
+        {request?.kind === 'fixed-deposit' && (
+          <FixedDepositForm defaultAccountId={request.accountId} onDone={close} />
+        )}
+        {request?.kind === 'fixed-deposit-detail' && (
+          <FixedDepositDetail deposit={request.deposit} onDone={close} />
+        )}
+        {request?.kind === 'fixed-deposit-import' && <FixedDepositImport onDone={close} />}
       </FormDialog>
     </DialogsContext>
   );

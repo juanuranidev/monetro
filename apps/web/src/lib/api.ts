@@ -48,13 +48,15 @@ export async function api<T>(
   init: { method?: string; body?: unknown } = {},
   retry = true,
 ): Promise<T> {
+  // Un FormData (archivo) va tal cual: el navegador pone su Content-Type con el boundary.
+  const form = init.body instanceof FormData;
   const res = await fetch(`/api${path}`, {
     method: init.method ?? 'GET',
     headers: {
-      ...(init.body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(init.body !== undefined && !form && { 'Content-Type': 'application/json' }),
       ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
     },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
   });
 
   if (res.status === 401 && retry && accessToken) {

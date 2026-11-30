@@ -6,6 +6,7 @@ import type {
   DashboardData,
   DashboardLayout,
   DashboardQuery,
+  FixedDeposit,
   ImportedEmail,
   Mailbox,
   ListTransactionsQuery,
@@ -38,6 +39,11 @@ export const cardsQuery = queryOptions({
 export const categoriesQuery = queryOptions({
   queryKey: ['categories'],
   queryFn: () => api<Category[]>('/categories'),
+});
+
+export const fixedDepositsQuery = queryOptions({
+  queryKey: ['fixed-deposits'],
+  queryFn: () => api<FixedDeposit[]>('/fixed-deposits'),
 });
 
 export const balancesQuery = queryOptions({

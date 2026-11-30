@@ -1,0 +1,293 @@
+import { Injectable } from '@nestjs/common';
+import {
+  type CreateFixedDepositInput,
+  createFixedDepositSchema,
+  type FixedDeposit,
+  type FixedDepositImportPreview,
+  type FixedDepositImportRow,
+  fixedDepositImportFieldsSchema,
+  type SettleFixedDepositInput,
+  settleFixedDepositSchema,
+} from '@monetro/shared';
+import { and, eq, isNull } from 'drizzle-orm';
+import { Decimal } from 'decimal.js';
+import readXlsxFile from 'read-excel-file/node';
+import { v7 as uuidv7 } from 'uuid';
+import { DomainError } from '../../common/domain-error.js';
+import { type Db, InjectDb } from '../../database/database.module.js';
+import { AccountsApi } from '../accounts/index.js';
+import { TransactionsApi } from '../transactions/index.js';
+import { interestAt, statusAt } from './domain/valuation.js';
+import { fixedDeposits } from './infrastructure/fixed-deposits.schema.js';
+import { parseSantanderTenencia } from './parsers/santander-tenencia.js';
+import { todayInBuenosAires } from '@monetro/shared';
+
+type Row = typeof fixedDeposits.$inferSelect;
+
+const notFound = () => new DomainError('NOT_FOUND', 'Plazo fijo no encontrado');
+
+const fingerprintOf = (
+  f: Pick<Row, 'accountId' | 'startDate' | 'maturityDate'> & { principal: string; tna: string },
+) =>
+  [
+    f.accountId,
+    f.startDate,
+    f.maturityDate,
+    new Decimal(f.principal).toFixed(4),
+    new Decimal(f.tna).toFixed(4),
+  ].join('|');
+
+/** Medianoche en Buenos Aires: el movimiento cae en la fecha elegida. */
+const atBuenosAires = (date: string) => `${date}T00:00:00-03:00`;
+
+@Injectable()
+export class FixedDepositsApi {
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly accounts: AccountsApi,
+    private readonly transactions: TransactionsApi,
+  ) {}
+
+  async list(userId: string): Promise<FixedDeposit[]> {
+    const [rows, accounts] = await Promise.all([
+      this.db
+        .select()
+        .from(fixedDeposits)
+        .where(and(eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt)))
+        .orderBy(fixedDeposits.maturityDate),
+      this.accounts.listAccounts(userId),
+    ]);
+    const byId = new Map(accounts.map((a) => [a.id, a]));
+    const today = todayInBuenosAires();
+    return rows.map((row) => this.toDto(row, byId.get(row.accountId), today));
+  }
+
+  async create(userId: string, input: CreateFixedDepositInput): Promise<FixedDeposit> {
+    const data = createFixedDepositSchema.parse(input);
+    const account = await this.accounts.getPostableAccount(userId, {
+      accountId: data.accountId,
+      creditCardId: null,
+    });
+    const row = {
+      accountId: account.accountId,
+      principal: data.principal,
+      tna: data.tna,
+      startDate: data.startDate,
+      maturityDate: data.maturityDate,
+    };
+    await this.assertNotLoaded(userId, fingerprintOf(row));
+
+    // La salida de la cuenta de origen: es una colocación propia, por eso va fuera de estadísticas.
+    const outflow = await this.transactions.create(userId, {
+      type: 'expense',
+      amount: data.principal,
+      currency: account.currency,
+      description: `Plazo fijo${data.label ? ` ${data.label}` : ''} (TNA ${data.tna}%)`,
+      occurredAt: atBuenosAires(data.startDate),
+      accountId: account.accountId,
+      creditCardId: null,
+      categoryId: null,
+      excludeFromStats: true,
+    });
+
+    const id = uuidv7();
+    try {
+      const [saved] = await this.db
+        .insert(fixedDeposits)
+        .values({
+          id,
+          userId,
+          ...row,
+          currency: account.currency,
+          label: data.label,
+          fingerprint: fingerprintOf(row),
+          outflowTransactionId: outflow.id,
+        })
+        .returning();
+      return this.toDto(saved!, await this.accountOf(userId, account.accountId));
+    } catch (error) {
+      // Si no se pudo guardar el plazo fijo, no queda un movimiento huérfano.
+      await this.transactions.remove(userId, outflow.id);
+      throw error;
+    }
+  }
+
+  /** Cobro del vencimiento: entra el capital e intereses a la cuenta de origen, fuera de estadísticas. */
+  async settle(userId: string, id: string, input: SettleFixedDepositInput): Promise<FixedDeposit> {
+    const data = settleFixedDepositSchema.parse(input);
+    const row = await this.findRow(userId, id);
+    const today = todayInBuenosAires();
+    if (row.settledAt) throw new DomainError('VALIDATION_ERROR', 'Este plazo fijo ya está cobrado');
+    if (row.maturityDate > today) {
+      throw new DomainError('VALIDATION_ERROR', 'Todavía no venció: se puede cobrar desde su vencimiento');
+    }
+    const settledAt = data.date ?? row.maturityDate;
+    if (settledAt < row.maturityDate || settledAt > today) {
+      throw new DomainError('VALIDATION_ERROR', 'La fecha de cobro tiene que estar entre el vencimiento y hoy');
+    }
+
+    const inflow = await this.transactions.create(userId, {
+      type: 'income',
+      amount: data.amount,
+      currency: row.currency,
+      description: `Cobro plazo fijo${row.label ? ` ${row.label}` : ''}`,
+      occurredAt: atBuenosAires(settledAt),
+      accountId: row.accountId,
+      creditCardId: null,
+      categoryId: null,
+      excludeFromStats: true,
+    });
+
+    const [saved] = await this.db
+      .update(fixedDeposits)
+      .set({
+        inflowTransactionId: inflow.id,
+        settledAmount: new Decimal(data.amount).toFixed(4),
+        settledAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(fixedDeposits.id, id))
+      .returning();
+    return this.toDto(saved!, await this.accountOf(userId, row.accountId));
+  }
+
+  /** Borra el plazo fijo y sus movimientos (soft delete). */
+  async remove(userId: string, id: string) {
+    const row = await this.findRow(userId, id);
+    await this.transactions.remove(userId, row.outflowTransactionId);
+    if (row.inflowTransactionId) await this.transactions.remove(userId, row.inflowTransactionId);
+    await this.db
+      .update(fixedDeposits)
+      .set({ deletedAt: new Date() })
+      .where(eq(fixedDeposits.id, id));
+  }
+
+  /** Vista previa de un archivo de Santander: no crea nada. */
+  async previewImport(userId: string, file: Buffer, fields: unknown): Promise<FixedDepositImportPreview> {
+    const { accountId } = fixedDepositImportFieldsSchema.parse(fields);
+    const account = await this.accounts.getPostableAccount(userId, { accountId, creditCardId: null });
+    const rows = await readRows(file);
+    const parsed = parseSantanderTenencia(rows);
+
+    const seen = new Set<string>();
+    const existing = await this.loadedFingerprints(userId);
+    const out: FixedDepositImportRow[] = parsed.items.map((item) => {
+      const print = fingerprintOf({ ...item, accountId: account.accountId });
+      const duplicate = existing.has(print) || seen.has(print);
+      seen.add(print);
+      return { ...item, duplicate };
+    });
+    return { rows: out, errors: parsed.errors };
+  }
+
+  /** Confirma la importación: valida todo de nuevo y solo después crea. Si hay errores, no crea nada. */
+  async importFile(userId: string, file: Buffer, fields: unknown) {
+    const { accountId } = fixedDepositImportFieldsSchema.parse(fields);
+    const preview = await this.previewImport(userId, file, { accountId });
+    if (preview.errors.length > 0) {
+      const lines = preview.errors.map((e) => (e.line ? `fila ${e.line}` : 'archivo')).join(', ');
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        `Hay filas que no puedo leer (${lines}). No se creó nada: corregí el archivo y volvé a intentar.`,
+      );
+    }
+    let created = 0;
+    for (const row of preview.rows) {
+      if (row.duplicate) continue;
+      await this.create(userId, {
+        accountId,
+        label: null,
+        principal: row.principal,
+        tna: row.tna,
+        startDate: row.startDate,
+        maturityDate: row.maturityDate,
+      });
+      created += 1;
+    }
+    return { created, skipped: preview.rows.length - created };
+  }
+
+  // --- internos
+
+  private toDto(row: Row, account: { name: string; emoji: string } | undefined, today = todayInBuenosAires()): FixedDeposit {
+    const term = { principal: row.principal, tna: row.tna, startDate: row.startDate, maturityDate: row.maturityDate };
+    const status = statusAt({ maturityDate: row.maturityDate, settledAt: row.settledAt, asOf: today });
+    const accrued = interestAt({ ...term, asOf: today });
+    const fullInterest = interestAt({ ...term, asOf: row.maturityDate });
+    const principal = new Decimal(row.principal);
+
+    let interest: Decimal;
+    let value: Decimal;
+    if (status === 'cobrado') {
+      interest = new Decimal(row.settledAmount ?? 0).minus(principal);
+      value = new Decimal(0);
+    } else if (status === 'vencido') {
+      interest = fullInterest;
+      value = principal.plus(fullInterest);
+    } else {
+      interest = accrued;
+      value = principal.plus(accrued);
+    }
+
+    return {
+      id: row.id,
+      accountId: row.accountId,
+      accountName: account?.name ?? 'Cuenta eliminada',
+      accountEmoji: account?.emoji ?? '🏦',
+      currency: row.currency,
+      label: row.label,
+      principal: principal.toFixed(4),
+      tna: new Decimal(row.tna).toFixed(4),
+      startDate: row.startDate,
+      maturityDate: row.maturityDate,
+      status,
+      interest: interest.toFixed(4),
+      value: value.toFixed(4),
+      settledAmount: row.settledAmount,
+      settledAt: row.settledAt,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  private async accountOf(userId: string, accountId: string) {
+    const accounts = await this.accounts.listAccounts(userId);
+    return accounts.find((a) => a.id === accountId);
+  }
+
+  private async findRow(userId: string, id: string): Promise<Row> {
+    const [row] = await this.db
+      .select()
+      .from(fixedDeposits)
+      .where(
+        and(eq(fixedDeposits.id, id), eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt)),
+      );
+    if (!row) throw notFound();
+    return row;
+  }
+
+  private async loadedFingerprints(userId: string) {
+    const rows = await this.db
+      .select({ fingerprint: fixedDeposits.fingerprint })
+      .from(fixedDeposits)
+      .where(and(eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt)));
+    return new Set(rows.map((r) => r.fingerprint));
+  }
+
+  private async assertNotLoaded(userId: string, fingerprint: string) {
+    if ((await this.loadedFingerprints(userId)).has(fingerprint)) {
+      throw new DomainError('NAME_TAKEN', 'Ese plazo fijo ya está cargado');
+    }
+  }
+}
+
+/** Filas de la primera hoja del .xlsx. Un archivo que no se puede abrir es un error de validación. */
+async function readRows(file: Buffer): Promise<unknown[][]> {
+  try {
+    const sheets = (await readXlsxFile(file)) as unknown as { data: unknown[][] }[];
+    const first = sheets[0];
+    if (!first) throw new Error('sin hojas');
+    return first.data;
+  } catch {
+    throw new DomainError('VALIDATION_ERROR', 'No pude abrir el archivo. Subí un .xlsx de Santander.');
+  }
+}

@@ -10,11 +10,39 @@ export const DASHBOARD_GROUPS = {
   activity: 'Movimientos',
   analysis: 'Análisis',
   annual: 'Anual',
+  fixed: 'Plazos fijos',
 } as const;
 export type DashboardGroup = keyof typeof DASHBOARD_GROUPS;
 
 /** Catálogo de cards: textos visibles, grupo del diálogo "Agregar" y tamaño por defecto y mínimo. */
 export const DASHBOARD_CARDS = {
+  fixed_deposits_total: {
+    group: 'fixed',
+    title: 'Plazos fijos',
+    description: 'Lo que valen hoy tus plazos fijos vigentes y vencidos sin cobrar, y cuánto interés llevan.',
+    w: 6,
+    h: 6,
+    minW: 4,
+    minH: 5,
+  },
+  fixed_deposits_upcoming: {
+    group: 'fixed',
+    title: 'Próximos vencimientos',
+    description: 'Los plazos fijos que vencen primero, con cuántos días faltan y su valor al vencimiento.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 6,
+  },
+  fixed_deposits_by_bank: {
+    group: 'fixed',
+    title: 'Plazos fijos por banco',
+    description: 'Cuánto vale cada banco en plazos fijos, en la moneda del dashboard.',
+    w: 6,
+    h: 7,
+    minW: 4,
+    minH: 5,
+  },
   income_only: {
     group: 'summary',
     title: 'Solo ingresos',
@@ -327,4 +355,23 @@ export interface DashboardData {
   /** Saldo total de las cuentas al cierre de cada día del período. */
   balances: { date: string; balance: string }[];
   cards: { creditCardId: string; spent: string; limit: string | null }[];
+  fixedDeposits: DashboardFixedDeposits;
+}
+
+/** Plazos fijos vigentes y vencidos sin cobrar, convertidos a la moneda del dashboard. */
+export interface DashboardFixedDeposits {
+  items: {
+    id: string;
+    bankName: string;
+    bankEmoji: string;
+    label: string | null;
+    status: 'vigente' | 'vencido';
+    principal: string;
+    value: string;
+    interest: string;
+    maturityDate: string;
+    daysLeft: number;
+  }[];
+  /** Plazos fijos que no se pudieron convertir (no hay cotización del dólar). */
+  excluded: number;
 }

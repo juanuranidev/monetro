@@ -52,7 +52,7 @@ export async function dashboardData(
   userId: string,
   { currency, from, to }: DashboardQuery,
   rate: DollarRate | null,
-): Promise<DashboardData> {
+): Promise<Omit<DashboardData, 'fixedDeposits'>> {
   const { until, prevFrom, prevUntil } = periods(from, to);
   const { convertible, conv } = money(currency, rate?.sell ?? null);
 

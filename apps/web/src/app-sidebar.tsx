@@ -11,9 +11,11 @@ import {
   Settings,
   Sun,
   Tags,
+  Upload,
   WalletCards,
   Workflow,
 } from 'lucide-react';
+import { Fragment } from 'react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -42,8 +44,8 @@ import {
 } from '@/components/ui/sidebar';
 import { logout, sessionQuery } from '@/features/auth/session';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
-import { formatMoney } from '@/lib/format';
-import { accountsQuery, balancesQuery } from '@/lib/queries';
+import { formatDate, formatMoney } from '@/lib/format';
+import { accountsQuery, balancesQuery, fixedDepositsQuery } from '@/lib/queries';
 
 const NAV = [
   {
@@ -146,6 +148,7 @@ export function AppSidebar() {
           </SidebarGroup>
         ))}
         <AccountsGroup onNavigate={closeMobile} />
+        <FixedDepositsGroup />
       </SidebarContent>
 
       <SidebarFooter>
@@ -210,6 +213,83 @@ function AccountsGroup({ onNavigate }: { onNavigate: () => void }) {
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
+
+/**
+ * Plazos fijos vigentes y vencidos sin cobrar, agrupados por banco (la cuenta de origen).
+ * Cada banco que tiene alguno aparece como subsección, con sus plazos debajo.
+ */
+function FixedDepositsGroup() {
+  const openDialog = useOpenDialog();
+  const { data: accounts = [] } = useQuery(accountsQuery);
+  const { data: deposits = [] } = useQuery(fixedDepositsQuery);
+  const active = deposits.filter((d) => d.status !== 'cobrado');
+
+  return (
+    <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+      <SidebarGroupLabel>Plazos fijos</SidebarGroupLabel>
+      <SidebarGroupAction
+        title="Nuevo plazo fijo"
+        onClick={() => openDialog({ kind: 'fixed-deposit' })}
+      >
+        <Plus />
+        <span className="sr-only">Nuevo plazo fijo</span>
+      </SidebarGroupAction>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {accounts
+            .filter((a) => active.some((d) => d.accountId === a.id))
+            .map((account) => (
+              <Fragment key={account.id}>
+                <SidebarMenuItem>
+                  <span className="flex items-center gap-2 px-2 pt-2 text-xs font-medium text-muted-foreground">
+                    <span aria-hidden>{account.emoji}</span>
+                    {account.name}
+                  </span>
+                </SidebarMenuItem>
+                {active
+                  .filter((d) => d.accountId === account.id)
+                  .map((d) => (
+                    <SidebarMenuItem key={d.id}>
+                      <SidebarMenuButton
+                        className="pl-6"
+                        onClick={() => openDialog({ kind: 'fixed-deposit-detail', deposit: d })}
+                      >
+                        <span className="flex-1 truncate">
+                          {Number(d.tna)}% · vence {formatDate(d.maturityDate)}
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {formatMoney(d.value, d.currency)}
+                        </span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+              </Fragment>
+            ))}
+          {active.length === 0 && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => openDialog({ kind: 'fixed-deposit' })}
+                className="text-muted-foreground"
+              >
+                <Plus />
+                <span>Cargar el primer plazo fijo</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => openDialog({ kind: 'fixed-deposit-import' })}
+              className="text-muted-foreground"
+            >
+              <Upload />
+              <span>Importar del banco</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>

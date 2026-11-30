@@ -1,0 +1,98 @@
+import { z } from 'zod';
+import { type Currency } from './catalogs.js';
+import { positiveAmountSchema } from './money.js';
+
+/** Plazos fijos: colocados desde una cuenta bancaria, con su movimiento de salida y, al cobrar, el de entrada. */
+
+const dateSchema = z.iso.date({ error: 'Ingresá una fecha válida' });
+
+/** TNA en porcentaje anual, por ejemplo "25" o "25.5". */
+const tnaSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,3}(\.\d{1,4})?$/, 'Ingresá una TNA válida, por ejemplo 25')
+  .refine((v) => /[1-9]/.test(v), 'La TNA tiene que ser mayor a 0');
+
+export const createFixedDepositSchema = z
+  .object({
+    /** Cuenta bancaria de origen. Su moneda es la del plazo fijo. */
+    accountId: z.uuid('Elegí una cuenta'),
+    label: z.string().trim().max(80).nullable().default(null),
+    principal: positiveAmountSchema,
+    tna: tnaSchema,
+    startDate: dateSchema,
+    maturityDate: dateSchema,
+  })
+  .refine((d) => d.maturityDate > d.startDate, {
+    message: 'El vencimiento tiene que ser posterior a la fecha de inicio',
+    path: ['maturityDate'],
+  });
+export type CreateFixedDepositInput = z.input<typeof createFixedDepositSchema>;
+
+/** Cobro al vencer: capital + intereses (o lo que haya cobrado el banco). */
+export const settleFixedDepositSchema = z.object({
+  amount: positiveAmountSchema,
+  date: dateSchema.optional(),
+});
+export type SettleFixedDepositInput = z.input<typeof settleFixedDepositSchema>;
+
+/** Campos del formulario de importación, junto con el archivo. */
+export const fixedDepositImportFieldsSchema = z.object({
+  accountId: z.uuid('Elegí la cuenta de origen'),
+});
+
+export const FIXED_DEPOSIT_STATUSES = ['vigente', 'vencido', 'cobrado'] as const;
+export type FixedDepositStatus = (typeof FIXED_DEPOSIT_STATUSES)[number];
+
+export interface FixedDeposit {
+  id: string;
+  accountId: string;
+  accountName: string;
+  accountEmoji: string;
+  currency: Currency;
+  label: string | null;
+  principal: string;
+  tna: string;
+  startDate: string;
+  maturityDate: string;
+  /** vigente: no venció. vencido: venció y no se cobró. cobrado: ya entró el capital e intereses. */
+  status: FixedDepositStatus;
+  /** Intereses devengados a hoy (o total, si ya venció o se cobró). */
+  interest: string;
+  /** Valor actual: capital + intereses devengados. Cero cuando ya se cobró. */
+  value: string;
+  settledAmount: string | null;
+  settledAt: string | null;
+  createdAt: string;
+}
+
+export interface FixedDepositImportRow {
+  line: number;
+  principal: string;
+  tna: string;
+  startDate: string;
+  maturityDate: string;
+  /** Ya cargado antes: no se vuelve a crear. */
+  duplicate: boolean;
+}
+
+export interface FixedDepositImportPreview {
+  rows: FixedDepositImportRow[];
+  /** Si hay errores, no se crea nada. */
+  errors: { line: number; message: string }[];
+}
+
+const DAY_MS = 86_400_000;
+
+/** Días corridos entre dos fechas YYYY-MM-DD (calendario, sin zona horaria). */
+export const daysBetweenDates = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+
+/** Hoy en Argentina, como YYYY-MM-DD. */
+export const todayInBuenosAires = (now: Date = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);

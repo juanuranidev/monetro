@@ -6,11 +6,14 @@ import {
   type YearlyQuery,
   yearlyQuerySchema,
 } from '@monetro/shared';
+import { todayInBuenosAires } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
 import { UserId } from '../../common/user-id.decorator.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { CurrenciesApi } from '../currencies/index.js';
+import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { dashboardData, yearlyData } from './dashboard.queries.js';
+import { fixedDepositsForDashboard } from './dashboard.fixed-deposits.js';
 
 /** Solo lectura: consulta las tablas de los demás módulos con SQL directo. */
 @Controller('reporting')
@@ -18,6 +21,7 @@ export class ReportingController {
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly currencies: CurrenciesApi,
+    private readonly fixedDeposits: FixedDepositsApi,
   ) {}
 
   /**
@@ -45,11 +49,19 @@ export class ReportingController {
 
   /** Datos de todas las cards del dashboard, convertidos a la moneda pedida. */
   @Get('dashboard')
-  dashboard(
+  async dashboard(
     @UserId() userId: string,
     @Query({ schema: dashboardQuerySchema }) query: DashboardQuery,
   ) {
-    return dashboardData(this.db, userId, query, this.currencies.dollarRate());
+    const rate = this.currencies.dollarRate();
+    const [data, deposits] = await Promise.all([
+      dashboardData(this.db, userId, query, rate),
+      this.fixedDeposits.list(userId),
+    ]);
+    return {
+      ...data,
+      fixedDeposits: fixedDepositsForDashboard(deposits, query.currency, rate?.sell ?? null, todayInBuenosAires()),
+    };
   }
 
   /** Año calendario de una moneda: meses, saldo al cierre y la categoría pedida. */

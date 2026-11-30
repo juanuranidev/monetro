@@ -38,6 +38,9 @@ const KIND: Record<DashboardCardKey, PreviewKind> = {
   income_vs_expense_by_month: 'bars',
   monthly_table: 'table',
   capital_evolution: 'area',
+  fixed_deposits_total: 'kpis',
+  fixed_deposits_upcoming: 'list',
+  fixed_deposits_by_bank: 'rank',
 };
 
 const HEIGHTS = [38, 62, 28, 74, 50, 86, 44, 66, 34, 58];

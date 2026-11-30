@@ -1412,6 +1412,123 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
   );
 }
 
+// --- Plazos fijos (no dependen del período: muestran lo que hay hoy)
+
+function FixedDepositsNote({ excluded }: { excluded: number }) {
+  if (!excluded) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      {excluded} sin convertir: falta la cotización del dólar.
+    </p>
+  );
+}
+
+function FixedDepositsTotal({ data, currency }: CardContext) {
+  if (!data) return <Loading />;
+  const { items, excluded } = data.fixedDeposits;
+  const total = items.reduce((s, i) => s + Number(i.value), 0);
+  const interest = items.reduce((s, i) => s + Number(i.interest), 0);
+  const overdue = items.filter((i) => i.status === 'vencido').length;
+  return (
+    <CardFrame title={DASHBOARD_CARDS.fixed_deposits_total.title}>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Todavía no tenés plazos fijos vigentes.</p>
+      ) : (
+        <div className="grid gap-2">
+          <span className="text-[26px] leading-tight font-semibold tracking-[-.03em] tabular-nums @max-xl:text-xl">
+            {formatMoney(String(total), currency)}
+          </span>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Interés devengado: {formatMoney(String(interest), currency)} · {items.length}{' '}
+            {items.length === 1 ? 'plazo' : 'plazos'}
+            {overdue > 0 && ` · ${overdue} vencido${overdue === 1 ? '' : 's'} sin cobrar`}
+          </p>
+        </div>
+      )}
+      <FixedDepositsNote excluded={excluded} />
+    </CardFrame>
+  );
+}
+
+function FixedDepositsUpcoming({ data, currency }: CardContext) {
+  if (!data) return <Loading />;
+  const { items, excluded } = data.fixedDeposits;
+  return (
+    <CardFrame title={DASHBOARD_CARDS.fixed_deposits_upcoming.title}>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No hay vencimientos por delante.</p>
+      ) : (
+        <ul className="grid gap-2.5 text-sm">
+          {items.slice(0, 6).map((i) => (
+            <li key={i.id} className="grid gap-0.5">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate">
+                  <span aria-hidden>{i.bankEmoji} </span>
+                  {i.bankName}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums">
+                  {formatMoney(i.value, currency)}
+                </span>
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {dateLabel(i.maturityDate)} ·{' '}
+                {i.status === 'vencido'
+                  ? 'vencido, sin cobrar'
+                  : i.daysLeft === 0
+                    ? 'vence hoy'
+                    : `faltan ${i.daysLeft} ${i.daysLeft === 1 ? 'día' : 'días'}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FixedDepositsNote excluded={excluded} />
+    </CardFrame>
+  );
+}
+
+function FixedDepositsByBank({ data, currency }: CardContext) {
+  if (!data) return <Loading />;
+  const { items, excluded } = data.fixedDeposits;
+  const byBank = Object.values(
+    items.reduce<Record<string, { name: string; emoji: string; value: number }>>((acc, i) => {
+      const row = acc[i.bankName] ?? { name: i.bankName, emoji: i.bankEmoji, value: 0 };
+      row.value += Number(i.value);
+      acc[i.bankName] = row;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b.value - a.value);
+  const max = Math.max(0, ...byBank.map((b) => b.value));
+  return (
+    <CardFrame title={DASHBOARD_CARDS.fixed_deposits_by_bank.title}>
+      {byBank.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Sin plazos fijos para repartir.</p>
+      ) : (
+        <ul className="grid gap-3 text-sm">
+          {byBank.map((b) => (
+            <li key={b.name} className="grid gap-1">
+              <span className="flex justify-between gap-3">
+                <span className="truncate">
+                  <span aria-hidden>{b.emoji} </span>
+                  {b.name}
+                </span>
+                <span className="tabular-nums">{formatMoney(String(b.value), currency)}</span>
+              </span>
+              <span className="h-1.5 rounded-full bg-muted">
+                <span
+                  className="block h-full rounded-full bg-primary"
+                  style={{ width: `${max ? (b.value / max) * 100 : 0}%` }}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FixedDepositsNote excluded={excluded} />
+    </CardFrame>
+  );
+}
+
 export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx: CardContext }) {
   switch (cardKey) {
     case 'summary':
@@ -1459,5 +1576,11 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       return <CapitalEvolution ctx={ctx} />;
     case 'category_evolution':
       return <CategoryEvolution ctx={ctx} />;
+    case 'fixed_deposits_total':
+      return <FixedDepositsTotal {...ctx} />;
+    case 'fixed_deposits_upcoming':
+      return <FixedDepositsUpcoming {...ctx} />;
+    case 'fixed_deposits_by_bank':
+      return <FixedDepositsByBank {...ctx} />;
   }
 }
