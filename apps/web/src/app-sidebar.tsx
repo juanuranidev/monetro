@@ -197,7 +197,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
             <SidebarMenuItem key={account.id}>
               <SidebarMenuButton
                 asChild
-                className="pl-8"
+                className="h-auto py-1.5 pl-8"
                 isActive={
                   !!matchRoute({ to: '/cuentas/$accountId', params: { accountId: account.id } })
                 }
@@ -206,9 +206,12 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
                   <span aria-hidden className="text-sm">
                     {account.emoji}
                   </span>
-                  <span className="flex-1 truncate">{account.name}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {balance === undefined ? '—' : formatMoney(balance, account.currency)}
+                  {/* Nombre y saldo en dos líneas: el nombre completo se ve sin cortarse. */}
+                  <span className="grid min-w-0 flex-1 leading-tight">
+                    <span className="truncate">{account.name}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {balance === undefined ? '—' : formatMoney(balance, account.currency)}
+                    </span>
                   </span>
                 </Link>
               </SidebarMenuButton>
@@ -269,16 +272,20 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
         active.map((d) => (
           <SidebarMenuItem key={d.id}>
             <SidebarMenuButton
-              className="pl-8 text-muted-foreground"
+              className="h-auto py-1.5 pl-8 text-muted-foreground"
               onClick={() => {
                 onNavigate();
                 openDialog({ kind: 'fixed-deposit-detail', deposit: d });
               }}
             >
-              <span className="flex-1 truncate text-xs">
-                {bankName(d.accountId)} · {Number(d.tna)}% · vence {formatDate(d.maturityDate)}
+              <span className="grid min-w-0 flex-1 leading-tight">
+                <span className="truncate text-xs">
+                  {bankName(d.accountId)} · {Number(d.tna)}%
+                </span>
+                <span className="text-xs tabular-nums">
+                  {formatMoney(d.value, d.currency)} · vence {formatDate(d.maturityDate)}
+                </span>
               </span>
-              <span className="text-xs tabular-nums">{formatMoney(d.value, d.currency)}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         ))}
