@@ -32,6 +32,7 @@ const toAccount = (row: typeof accounts.$inferSelect): Account => ({
   currency: row.currency,
   initialBalance: row.initialBalance,
   excludeFromStats: row.excludeFromStats,
+  cbu: row.cbu,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -63,6 +64,7 @@ export class AccountsApi {
 
   async createAccount(userId: string, input: CreateAccountInput) {
     const data = createAccountSchema.parse(input);
+    await this.assertCbuFree(userId, data.cbu);
     const [row] = await this.db
       .insert(accounts)
       .values({ id: uuidv7(), userId, ...data })
@@ -71,6 +73,7 @@ export class AccountsApi {
   }
 
   async updateAccount(userId: string, id: string, input: UpdateAccountInput) {
+    await this.assertCbuFree(userId, input.cbu, id);
     const [row] = await this.db
       .update(accounts)
       .set({ ...input, updatedAt: new Date() })
@@ -159,6 +162,17 @@ export class AccountsApi {
     return row ?? null;
   }
 
+  /** Cuenta propia con ese CBU, para detectar transferencias entre cuentas. */
+  async findAccountByCbu(userId: string, cbu: string): Promise<PostableAccount | null> {
+    const [row] = await this.db
+      .select({ id: accounts.id, currency: accounts.currency })
+      .from(accounts)
+      .where(
+        and(eq(accounts.userId, userId), eq(accounts.cbu, cbu), isNull(accounts.deletedAt)),
+      );
+    return row ? { accountId: row.id, currency: row.currency, creditCardId: null } : null;
+  }
+
   /** Valida que la cuenta (y la tarjeta, si viene) sean del usuario y acepten movimientos. */
   async getPostableAccount(
     userId: string,
@@ -182,6 +196,14 @@ export class AccountsApi {
       }
     }
     return { accountId: account.id, currency: account.currency, creditCardId: ref.creditCardId };
+  }
+
+  private async assertCbuFree(userId: string, cbu: string | null | undefined, exceptId?: string) {
+    if (!cbu) return;
+    const found = await this.findAccountByCbu(userId, cbu);
+    if (found && found.accountId !== exceptId) {
+      throw new DomainError('NAME_TAKEN', 'Ese CBU ya está en otra de tus cuentas');
+    }
   }
 
   private async findAccount(userId: string, id: string) {

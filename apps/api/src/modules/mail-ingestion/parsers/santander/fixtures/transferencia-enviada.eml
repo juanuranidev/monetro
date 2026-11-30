@@ -1,0 +1,29 @@
+Date: Mon, 30 Nov 2026 01:13:37 -0300 (ART)
+From: Aviso Santander <mensajesyavisos@mails.santander.com.ar>
+To: usuario@example.com
+Message-ID: <transferencia-enviada@fixture.monetro>
+Subject: Aviso de transferencia
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<html>
+<head>
+  <meta content="text/html; charset=utf-8" http-equiv="Content-Type"/>
+  <title>Aviso de transferencia confirmada</title>
+  <style>td { font-family: Arial, sans-serif; color: #767676; }</style>
+</head>
+<body>
+  <table width="600">
+    <tr><td>Información sobre tu transferencia</td></tr>
+    <tr><td>Se realizó la siguiente transferencia a tu nombre:</td></tr>
+    <tr><td>Destinatario</td><td>20000000000</td></tr>
+    <tr><td>Cuenta de origen</td><td>Cuenta en Pesos XXX-XXX 4242</td></tr>
+    <tr><td>CBU de Destino</td><td>1111111111111111111111</td></tr>
+    <tr><td>Importe</td><td>$ 50.000,00</td></tr>
+    <tr><td>Número de comprobante</td><td>00000000</td></tr>
+  </table>
+  <p>Para más información, ingresá en Online Banking o la App Santander &gt; Transferencias.</p>
+  <p>No respondas a este mensaje.</p>
+</body>
+</html>

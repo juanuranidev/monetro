@@ -21,7 +21,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
     resolver: zodResolver(createAccountSchema),
     defaultValues: account
       ? { ...account, initialBalance: String(Number(account.initialBalance)) }
-      : { emoji: '🏦', currency: 'ARS', initialBalance: '0', excludeFromStats: false },
+      : { emoji: '🏦', currency: 'ARS', initialBalance: '0', excludeFromStats: false, cbu: null },
   });
   const save = useApiMutation(
     ({ currency, ...rest }: Output) =>
@@ -101,6 +101,20 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         error={errors.initialBalance?.message}
         {...form.register('initialBalance', { setValueAs: normalizeAmount })}
       />
+
+      <div className="grid gap-2">
+        <FormField
+          label="CBU (opcional)"
+          placeholder="22 números"
+          inputMode="numeric"
+          error={errors.cbu?.message}
+          {...form.register('cbu', { setValueAs: (v: string | null) => v?.trim() || null })}
+        />
+        <p className="text-xs text-muted-foreground">
+          Una transferencia a este CBU, desde otra de tus cuentas, es transferencia entre cuentas: no
+          suma en estadísticas.
+        </p>
+      </div>
 
       <Controller
         control={form.control}

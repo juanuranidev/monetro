@@ -131,4 +131,100 @@ describe('cuentas, categorías y movimientos', () => {
     expect((await api.get('/api/credit-cards')).body).toEqual([]);
     await api.post('/api/transactions', tx).expect(404);
   });
+
+  it('un CBU identifica una sola cuenta por usuario', async () => {
+    const api = as(auth);
+    const cbu = '1234123412341234123412';
+    const a = (
+      await api
+        .post('/api/accounts', { name: 'CBU A', currency: 'ARS', cbu })
+        .expect(201)
+    ).body;
+    expect(a.cbu).toBe(cbu);
+    await api
+      .post('/api/accounts', { name: 'CBU repetido', currency: 'ARS', cbu })
+      .expect(409);
+    await api
+      .post('/api/accounts', { name: 'CBU corto', currency: 'ARS', cbu: '123' })
+      .expect(400);
+    // Otro usuario puede tener el mismo CBU.
+    await as(otherAuth).post('/api/accounts', { name: 'Ajena', currency: 'ARS', cbu }).expect(201);
+    await api.delete(`/api/accounts/${a.id}`).expect(204);
+  });
+
+  it('una transferencia a otra cuenta propia mueve los dos saldos y no cuenta en estadísticas', async () => {
+    // Usuario nuevo: los totales del listado solo miran sus movimientos.
+    const api = as(await signUp('transferencias'));
+    const origin = (
+      await api
+        .post('/api/accounts', {
+          name: 'Origen',
+          currency: 'ARS',
+          initialBalance: '1000',
+          cbu: '5555555555555555555555',
+        })
+        .expect(201)
+    ).body;
+    const target = (
+      await api
+        .post('/api/accounts', {
+          name: 'Destino',
+          currency: 'ARS',
+          cbu: '6666666666666666666666',
+        })
+        .expect(201)
+    ).body;
+    const base = {
+      type: 'expense',
+      amount: '300',
+      currency: 'ARS',
+      description: 'Transferencia enviada',
+      occurredAt: '2026-11-20T12:00:00-03:00',
+      accountId: origin.id,
+    };
+
+    const sent = (
+      await api
+        .post('/api/transactions', { ...base, destinationCbu: target.cbu })
+        .expect(201)
+    ).body;
+    expect(sent).toMatchObject({ type: 'expense', excludeFromStats: true });
+
+    const balance = async (id: string) =>
+      Number(
+        (await api.get('/api/reporting/account-balances')).body.find(
+          (b: { accountId: string }) => b.accountId === id,
+        ).balance,
+      );
+    expect(await balance(origin.id)).toBe(700);
+    expect(await balance(target.id)).toBe(300);
+
+    // La pata destino: ingreso en la cuenta destino, excluida de estadísticas.
+    const inTarget = (await api.get(`/api/transactions?accountId=${target.id}`)).body.items;
+    expect(inTarget).toEqual([
+      expect.objectContaining({ type: 'income', amount: '300.0000', excludeFromStats: true }),
+    ]);
+
+    // Ni las transferencias suman en los totales del listado.
+    const totals = (await api.get('/api/transactions')).body.totals;
+    for (const t of totals) {
+      expect(Number(t.income)).toBe(0);
+      expect(Number(t.expense)).toBe(0);
+    }
+
+    // Un CBU que no es de ninguna cuenta propia es un gasto normal.
+    const outside = (
+      await api
+        .post('/api/transactions', { ...base, destinationCbu: '7777777777777777777777' })
+        .expect(201)
+    ).body;
+    expect(outside.excludeFromStats).toBe(false);
+    const [ars] = (await api.get('/api/transactions')).body.totals;
+    expect(ars).toMatchObject({ currency: 'ARS' });
+    expect(Number(ars.expense)).toBe(300);
+    expect(Number(ars.income)).toBe(0);
+
+    await api.delete(`/api/transactions/${sent.id}`).expect(204);
+    await api.delete(`/api/transactions/${outside.id}`).expect(204);
+  });
 });

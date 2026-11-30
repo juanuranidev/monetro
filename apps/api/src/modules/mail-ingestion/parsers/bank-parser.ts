@@ -19,6 +19,8 @@ export interface ParsedTransaction {
   occurredAt: Date;
   /** Si el aviso es de una tarjeta, sus últimos 4 números para encontrarla. */
   cardLastFour: string | null;
+  /** Si es una transferencia, el CBU de destino: si es de una cuenta propia, es transferencia entre cuentas. */
+  destinationCbu?: string | null;
 }
 
 /**

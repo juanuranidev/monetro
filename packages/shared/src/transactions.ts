@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Currency, currencySchema } from './catalogs.js';
+import { cbuSchema } from './accounts.js';
 import { positiveAmountSchema } from './money.js';
 import { type TransactionType, transactionTypeSchema } from './transaction-type.js';
 
@@ -30,6 +31,8 @@ export const createTransactionSchema = z.object({
   categoryId: transactionFields.categoryId.default(null),
   // Sin valor = el usuario no eligió: las reglas pueden completarlo. Con valor, manda el usuario.
   excludeFromStats: transactionFields.excludeFromStats.optional(),
+  /** Si sale a un CBU de una cuenta propia (misma moneda), es una transferencia entre cuentas. */
+  destinationCbu: cbuSchema.nullable().default(null),
 });
 export type CreateTransactionInput = z.input<typeof createTransactionSchema>;
 

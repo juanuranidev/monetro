@@ -1,0 +1,2 @@
+ALTER TABLE "accounts" ADD COLUMN "cbu" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "accounts_user_cbu_uidx" ON "accounts" USING btree ("user_id","cbu") WHERE "accounts"."cbu" is not null and "accounts"."deleted_at" is null;

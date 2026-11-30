@@ -32,6 +32,28 @@ describe('plantilla Santander', () => {
     });
   });
 
+  it('lee una transferencia enviada con el CBU de destino, con la fecha del mail', async () => {
+    const mail = await fixture('transferencia-enviada');
+    expect(santanderParser.parse(mail)).toEqual({
+      type: 'expense',
+      amount: '50000.00',
+      currency: 'ARS',
+      description: 'Transferencia enviada',
+      occurredAt: mail.date,
+      cardLastFour: null,
+      destinationCbu: '1111111111111111111111',
+    });
+  });
+
+  it('no toma una transferencia recibida como gasto', async () => {
+    const base = await fixture('transferencia-enviada');
+    const received = base.html.replace(
+      'Se realizó la siguiente transferencia a tu nombre:',
+      'Recibiste una transferencia',
+    );
+    expect(santanderParser.parse({ ...base, html: received })).toBeNull();
+  });
+
   it('marca cuotas, dólares y descarta lo que no es un aviso de movimiento', async () => {
     const base = await fixture('consumo-credito');
     const variant = (html: string): IncomingMail => ({ ...base, html });

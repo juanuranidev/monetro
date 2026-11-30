@@ -11,7 +11,7 @@ import type {
 } from '@monetro/shared';
 import { createTransactionSchema } from '@monetro/shared';
 import { DomainError } from '../../common/domain-error.js';
-import { AccountsApi } from '../accounts/index.js';
+import { AccountsApi, type PostableAccount } from '../accounts/index.js';
 import { CategoriesApi } from '../categories/index.js';
 import { RulesApi } from '../rules/index.js';
 import { Transaction } from './domain/transaction.js';
@@ -58,16 +58,19 @@ export class TransactionsApi {
 
   /** Alta manual: queda confirmada. Las reglas solo completan lo que el usuario dejó vacío. */
   async create(userId: string, input: CreateTransactionInput) {
-    const data = createTransactionSchema.parse(input);
+    const { destinationCbu, ...data } = createTransactionSchema.parse(input);
     const account = await this.accounts.getPostableAccount(userId, data);
     if (data.categoryId) await this.categories.assertOwned(userId, data.categoryId);
     const effects = await this.rules.evaluate(userId, data);
+    const target = await this.transferTarget(userId, destinationCbu, account);
     const tx = Transaction.create(
       {
         ...data,
         categoryId: data.categoryId ?? (await this.ownedCategory(userId, effects.categoryId)),
         // Un consumo con tarjeta no se puede excluir de estadísticas: solo se borra.
-        excludeFromStats: !data.creditCardId && (data.excludeFromStats ?? !!effects.excludeFromStats),
+        excludeFromStats:
+          !data.creditCardId &&
+          (!!target || (data.excludeFromStats ?? !!effects.excludeFromStats)),
         userId,
         occurredAt: new Date(data.occurredAt),
         status: 'confirmed',
@@ -75,8 +78,7 @@ export class TransactionsApi {
       },
       account,
     );
-    await this.repo.insert(tx);
-    return toDto(tx);
+    return this.save(tx, target);
   }
 
   /** Alta desde un aviso del banco: queda confirmada o pendiente según la preferencia del usuario. */
@@ -90,26 +92,28 @@ export class TransactionsApi {
       occurredAt: Date;
       accountId: string;
       creditCardId: string | null;
+      destinationCbu?: string | null;
     },
     status: TransactionStatus,
   ) {
-    const account = await this.accounts.getPostableAccount(userId, input);
+    const { destinationCbu, ...data } = input;
+    const account = await this.accounts.getPostableAccount(userId, data);
     // Los importados reciben todas las acciones de las reglas (categoría, exclusión y descripción).
-    const effects = await this.rules.evaluate(userId, input);
+    const effects = await this.rules.evaluate(userId, data);
+    const target = await this.transferTarget(userId, destinationCbu ?? null, account);
     const tx = Transaction.create(
       {
-        ...input,
-        description: effects.description ?? input.description,
+        ...data,
+        description: effects.description ?? data.description,
         categoryId: await this.ownedCategory(userId, effects.categoryId),
-        excludeFromStats: !input.creditCardId && !!effects.excludeFromStats,
+        excludeFromStats: !data.creditCardId && (!!target || !!effects.excludeFromStats),
         userId,
         status,
         source: 'email',
       },
       account,
     );
-    await this.repo.insert(tx);
-    return toDto(tx);
+    return this.save(tx, target);
   }
 
   async update(userId: string, id: string, input: UpdateTransactionInput) {
@@ -165,6 +169,48 @@ export class TransactionsApi {
       updated++;
     }
     return { updated };
+  }
+
+  /**
+   * Una transferencia es un egreso en la cuenta de origen y un ingreso en la de destino, si el
+   * CBU de destino es de otra cuenta tuya en la misma moneda. Si no, es un movimiento normal.
+   */
+  private async transferTarget(
+    userId: string,
+    cbu: string | null,
+    from: PostableAccount,
+  ): Promise<PostableAccount | null> {
+    if (!cbu || from.creditCardId) return null;
+    const to = await this.accounts.findAccountByCbu(userId, cbu);
+    return to && to.accountId !== from.accountId && to.currency === from.currency ? to : null;
+  }
+
+  /** Guarda el movimiento y, si es transferencia, su otra pata en la cuenta destino. */
+  private async save(tx: Transaction, target: PostableAccount | null) {
+    const { userId, type, description, occurredAt, status, source, money } = tx.snapshot;
+    const legs = [tx];
+    if (target) {
+      // La pata destino: signo contrario, sin categoría ni reglas, fuera de estadísticas.
+      legs.push(
+        Transaction.create(
+          {
+            userId,
+            type: type === 'expense' ? 'income' : 'expense',
+            amount: money.toString(),
+            currency: money.currency,
+            description,
+            occurredAt,
+            categoryId: null,
+            status,
+            source,
+            excludeFromStats: true,
+          },
+          target,
+        ),
+      );
+    }
+    await this.repo.insertAll(legs);
+    return toDto(tx);
   }
 
   /** La categoría de una regla puede haberse borrado después: en ese caso se ignora. */

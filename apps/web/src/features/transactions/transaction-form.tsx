@@ -79,7 +79,9 @@ export function TransactionForm({
     ({ date, ...v }: Output) => {
       // Guardar un pendiente lo confirma, salvo que se haya elegido otro estado a mano.
       const status = pending && !form.getFieldState('status').isDirty ? 'confirmed' : v.status;
-      const body = { ...v, status, occurredAt: fromDateInput(date) };
+      // Solo un egreso sin tarjeta puede ser transferencia a una cuenta propia.
+      const destinationCbu = income || v.creditCardId ? null : v.destinationCbu;
+      const body = { ...v, status, occurredAt: fromDateInput(date), destinationCbu };
       return transaction
         ? api(`/transactions/${transaction.id}`, { method: 'PATCH', body })
         : api('/transactions', { method: 'POST', body });
@@ -115,7 +117,7 @@ export function TransactionForm({
   const { errors } = form.formState;
   const income = type === 'income';
   // Errores de campos sin mensaje visible: sin esto, Guardar no hace nada y no se entiende por qué.
-  const shownErrors = ['amount', 'description', 'date', 'accountId', 'categoryId', 'creditCardId', 'status'];
+  const shownErrors = ['amount', 'description', 'date', 'accountId', 'categoryId', 'creditCardId', 'status', 'destinationCbu'];
   const hiddenErrors = Object.keys(errors).filter((k) => !shownErrors.includes(k));
 
   return (
@@ -284,6 +286,24 @@ export function TransactionForm({
           />
         )}
       </div>
+
+      {!transaction && !income && !creditCardId && (
+        <div className="grid gap-2">
+          <FormField
+            label="CBU de destino (opcional)"
+            placeholder="22 números"
+            inputMode="numeric"
+            error={errors.destinationCbu?.message}
+            {...form.register('destinationCbu', {
+              setValueAs: (v: string | null) => v?.trim() || null,
+            })}
+          />
+          <p className="text-xs text-muted-foreground">
+            Si es el CBU de otra de tus cuentas en la misma moneda, es una transferencia: también
+            entra en esa cuenta y no suma en estadísticas.
+          </p>
+        </div>
+      )}
 
       <Controller
         control={form.control}

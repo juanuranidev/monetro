@@ -15,11 +15,18 @@ const nameSchema = z
   .max(80, 'El nombre puede tener hasta 80 caracteres');
 
 // Los schemas de edición salen de estos campos sin defaults: con `.partial()` Zod igual aplicaría los defaults y un PATCH pisaría valores.
+/** CBU de 22 números. Cada cuenta tiene uno solo, y es único por usuario. */
+export const cbuSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{22}$/, 'El CBU tiene 22 números');
+
 const accountFields = {
   name: nameSchema,
   emoji: emojiSchema,
   initialBalance: amountSchema,
   excludeFromStats: z.boolean(),
+  cbu: cbuSchema.nullable(),
 };
 
 export const createAccountSchema = z.object({
@@ -28,6 +35,7 @@ export const createAccountSchema = z.object({
   emoji: emojiSchema.default('🏦'),
   initialBalance: amountSchema.default('0'),
   excludeFromStats: z.boolean().default(false),
+  cbu: accountFields.cbu.default(null),
 });
 export type CreateAccountInput = z.input<typeof createAccountSchema>;
 
@@ -42,6 +50,7 @@ export interface Account {
   currency: Currency;
   initialBalance: string;
   excludeFromStats: boolean;
+  cbu: string | null;
   createdAt: string;
 }
 

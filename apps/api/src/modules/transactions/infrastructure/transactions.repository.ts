@@ -158,6 +158,11 @@ export class TransactionsRepository {
     await this.db.insert(transactions).values(toRow(tx));
   }
 
+  /** Varios movimientos en una sola sentencia: una transferencia entre cuentas se guarda entera o no se guarda. */
+  async insertAll(list: Transaction[]) {
+    await this.db.insert(transactions).values(list.map(toRow));
+  }
+
   async update(tx: Transaction) {
     const { id, userId, ...row } = toRow(tx);
     await this.db

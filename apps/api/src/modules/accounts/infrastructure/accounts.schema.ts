@@ -1,5 +1,6 @@
 import { CARD_BRANDS, CARD_LEVELS, CURRENCIES } from '@monetro/shared';
-import { boolean, index, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 const timestamps = {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -17,9 +18,16 @@ export const accounts = pgTable(
     currency: text({ enum: CURRENCIES }).notNull(),
     initialBalance: numeric({ precision: 20, scale: 4 }).notNull().default('0'),
     excludeFromStats: boolean().notNull().default(false),
+    cbu: text(),
     ...timestamps,
   },
-  (t) => [index('accounts_user_id_idx').on(t.userId)],
+  (t) => [
+    index('accounts_user_id_idx').on(t.userId),
+    // Un CBU identifica una sola cuenta vigente por usuario.
+    uniqueIndex('accounts_user_cbu_uidx')
+      .on(t.userId, t.cbu)
+      .where(sql`${t.cbu} is not null and ${t.deletedAt} is null`),
+  ],
 );
 
 export const creditCards = pgTable(
