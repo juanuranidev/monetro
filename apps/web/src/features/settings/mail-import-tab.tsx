@@ -29,6 +29,7 @@ import { formatAgo, formatShortDate } from '@/lib/format';
 import { settingsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { ConnectMailboxForm } from './connect-mailbox-form';
+import { bankOf, OTHER_BANK } from './bank-mail';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export type SyncBaseline = { lastSyncAt: string | null; lastError: string | null; since: number };
@@ -202,11 +203,18 @@ export function MailImportTab({
           <CardHeader>
             <CardTitle>Últimos mails procesados</CardTitle>
           </CardHeader>
-          <CardContent className="grid divide-y">
-            {imports.map((i) => {
-              const box = mailboxes.find((m) => m.id === i.mailboxId);
-              return <ImportRow key={i.id} item={i} label={box?.email} />;
-            })}
+          <CardContent className="grid gap-5">
+            {groupByBank(imports).map(([bank, items]) => (
+              <div key={bank} className="grid gap-2">
+                <span className="text-sm font-medium">{bank}</span>
+                <div className="grid divide-y rounded-lg border px-3">
+                  {items.map((i) => {
+                    const box = mailboxes.find((m) => m.id === i.mailboxId);
+                    return <ImportRow key={i.id} item={i} label={box?.email} />;
+                  })}
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}
@@ -215,6 +223,18 @@ export function MailImportTab({
         {connecting && <ConnectMailboxForm onDone={() => setConnecting(false)} />}
       </FormDialog>
     </div>
+  );
+}
+
+/** Agrupa los mails por banco, con los bancos con plantilla primero y "Otros bancos" al final. */
+function groupByBank(items: ImportedEmail[]) {
+  const groups = new Map<string, ImportedEmail[]>();
+  for (const i of items) {
+    const bank = bankOf(i.from);
+    groups.set(bank, [...(groups.get(bank) ?? []), i]);
+  }
+  return [...groups.entries()].sort(([a], [b]) =>
+    a === OTHER_BANK ? 1 : b === OTHER_BANK ? -1 : a.localeCompare(b),
   );
 }
 
@@ -318,7 +338,13 @@ function MailboxRow({
           </span>
         )}
       </span>
-      <Button data-tutorial="mail-sync" variant="outline" size="sm" onClick={runSync} disabled={busy}>
+      <Button
+        data-tutorial="mail-sync"
+        variant="outline"
+        size="sm"
+        onClick={runSync}
+        disabled={busy}
+      >
         <RefreshCw className={cn(busy && 'animate-spin')} /> Revisar ahora
       </Button>
       <DropdownMenu>
