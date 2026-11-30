@@ -115,12 +115,13 @@ describe('cuentas, categorías y movimientos', () => {
     expect(Number(await balance())).toBe(1100);
     const list = (await api.get('/api/transactions?from=2026-11-01T00:00:00-03:00').expect(200))
       .body;
-    expect(list).toHaveLength(2);
+    expect(list.items).toHaveLength(2);
+    expect(list.total).toBe(2);
 
     // Otro usuario no ve ni puede usar lo ajeno.
     const other = as(otherAuth);
     expect((await other.get('/api/accounts')).body).toEqual([]);
-    expect((await other.get('/api/transactions')).body).toEqual([]);
+    expect((await other.get('/api/transactions')).body.items).toEqual([]);
     await other.post('/api/transactions', tx).expect(404);
     await other.patch(`/api/accounts/${account.id}`, { name: 'x' }).expect(404);
     await other.delete(`/api/credit-cards/${card.id}`).expect(404);

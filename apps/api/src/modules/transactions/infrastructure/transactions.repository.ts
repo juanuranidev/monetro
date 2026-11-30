@@ -1,12 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import type { ListTransactionsQuery } from '@monetro/shared';
-import { and, desc, eq, gte, isNull, lte } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  ilike,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+} from 'drizzle-orm';
 import { type Db, InjectDb } from '../../../database/database.module.js';
 import { Money } from '../domain/money.js';
 import { Transaction } from '../domain/transaction.js';
 import { transactions } from './transactions.schema.js';
 
-// shortcut: tope fijo sin paginación; paginar cuando un rango de fechas supere este número.
+// Tope de filas cuando el listado no pide página (el dashboard y otros lo usan completo).
 const LIST_LIMIT = 1000;
 
 const toEntity = (row: typeof transactions.$inferSelect) =>
@@ -17,27 +28,90 @@ const toRow = (tx: Transaction) => {
   return { ...rest, amount: money.toString(), currency: money.currency };
 };
 
+// Escapa los comodines de LIKE para que el texto buscado se compare literal.
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
+
 @Injectable()
 export class TransactionsRepository {
   constructor(@InjectDb() private readonly db: Db) {}
 
+  /** Filtros del listado. Los movimientos borrados nunca entran. */
+  private filter(userId: string, query: ListTransactionsQuery) {
+    return and(
+      eq(transactions.userId, userId),
+      isNull(transactions.deletedAt),
+      query.from ? gte(transactions.occurredAt, new Date(query.from)) : undefined,
+      query.to ? lte(transactions.occurredAt, new Date(query.to)) : undefined,
+      query.accountId ? eq(transactions.accountId, query.accountId) : undefined,
+      query.status ? eq(transactions.status, query.status) : undefined,
+      query.type ? eq(transactions.type, query.type) : undefined,
+      query.q ? ilike(transactions.description, `%${escapeLike(query.q)}%`) : undefined,
+      query.creditCardId ? eq(transactions.creditCardId, query.creditCardId) : undefined,
+      query.card === 'none' ? isNull(transactions.creditCardId) : undefined,
+      query.card === 'some' ? isNotNull(transactions.creditCardId) : undefined,
+    );
+  }
+
+  /**
+   * Saldo de la cuenta después de cada movimiento: saldo inicial + confirmados sin tarjeta hasta
+   * ese movimiento (incluido, en el orden del listado). Solo tiene sentido para una cuenta.
+   */
+  private balanceAfter(query: ListTransactionsQuery) {
+    if (!query.accountId || query.card === 'some' || query.creditCardId) {
+      return sql<string | null>`null`;
+    }
+    return sql<string | null>`(
+      select (a.initial_balance + coalesce(sum(
+        case when o.type = 'income' then o.amount else -o.amount end
+      ), 0))::text
+      from accounts a
+      left join transactions o
+        on o.account_id = a.id
+       and o.deleted_at is null
+       and o.status = 'confirmed'
+       and o.credit_card_id is null
+       and (o.occurred_at, o.id) <= ("transactions"."occurred_at", "transactions"."id")
+      where a.id = ${query.accountId}
+      group by a.initial_balance
+    )`;
+  }
+
   async list(userId: string, query: ListTransactionsQuery) {
     const rows = await this.db
-      .select()
+      .select({ ...getTableColumns(transactions), balanceAfter: this.balanceAfter(query) })
+      .from(transactions)
+      .where(this.filter(userId, query))
+      .orderBy(desc(transactions.occurredAt), desc(transactions.id))
+      .limit(query.limit ?? LIST_LIMIT)
+      .offset(query.offset ?? 0);
+    return rows.map(({ balanceAfter, ...row }) => ({ tx: toEntity(row), balanceAfter }));
+  }
+
+  async count(userId: string, query: ListTransactionsQuery) {
+    const [row] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(transactions)
+      .where(this.filter(userId, query));
+    return row?.total ?? 0;
+  }
+
+  /** Totales de lo confirmado que cuenta para estadísticas, por moneda, de todo el filtro. */
+  async totals(userId: string, query: ListTransactionsQuery) {
+    return this.db
+      .select({
+        currency: transactions.currency,
+        income: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.type} = 'income'), 0)::text`,
+        expense: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.type} = 'expense'), 0)::text`,
+      })
       .from(transactions)
       .where(
         and(
-          eq(transactions.userId, userId),
-          isNull(transactions.deletedAt),
-          query.from ? gte(transactions.occurredAt, new Date(query.from)) : undefined,
-          query.to ? lte(transactions.occurredAt, new Date(query.to)) : undefined,
-          query.accountId ? eq(transactions.accountId, query.accountId) : undefined,
-          query.status ? eq(transactions.status, query.status) : undefined,
+          this.filter(userId, query),
+          eq(transactions.status, 'confirmed'),
+          eq(transactions.excludeFromStats, false),
         ),
       )
-      .orderBy(desc(transactions.occurredAt), desc(transactions.id))
-      .limit(LIST_LIMIT);
-    return rows.map(toEntity);
+      .groupBy(transactions.currency);
   }
 
   async listAll(userId: string) {

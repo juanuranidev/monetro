@@ -126,10 +126,9 @@ describe('reglas', () => {
       .set(auth)
       .expect(200);
     expect(applied.body.updated).toBe(4);
-    const list = (await http().get('/api/transactions').set(auth)).body as {
-      id: string;
-      categoryId: string | null;
-    }[];
+    const { items: list } = (await http().get('/api/transactions').set(auth)).body as {
+      items: { id: string; categoryId: string | null }[];
+    };
     expect(list.find((t) => t.id === before.id)?.categoryId).toBe(transporte);
   });
 });

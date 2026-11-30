@@ -37,13 +37,25 @@ export const updateTransactionSchema = z
   .partial();
 export type UpdateTransactionInput = z.input<typeof updateTransactionSchema>;
 
+/** Tamaños de página que ofrece el listado. */
+export const TRANSACTION_PAGE_SIZES = [10, 25, 50, 100] as const;
+
 export const listTransactionsQuerySchema = z.object({
   from: z.iso.datetime({ offset: true }).optional(),
   to: z.iso.datetime({ offset: true }).optional(),
   accountId: z.uuid().optional(),
   status: transactionStatusSchema.optional(),
+  type: transactionTypeSchema.optional(),
+  /** Texto contenido en la descripción. */
+  q: z.string().trim().max(200).optional(),
+  /** Solo los movimientos de esta tarjeta. */
+  creditCardId: z.uuid().optional(),
+  /** `none`: sin tarjeta (lo que mueve el saldo de la cuenta). `some`: con tarjeta. */
+  card: z.enum(['none', 'some']).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });
-export type ListTransactionsQuery = z.input<typeof listTransactionsQuerySchema>;
+export type ListTransactionsQuery = z.output<typeof listTransactionsQuerySchema>;
 
 export interface Transaction {
   id: string;
@@ -58,4 +70,23 @@ export interface Transaction {
   status: TransactionStatus;
   source: TransactionSource;
   excludeFromStats: boolean;
+}
+
+export interface TransactionTotals {
+  currency: Currency;
+  income: string;
+  expense: string;
+}
+
+/** Movimiento listado. `balanceAfter`: saldo de la cuenta después de este movimiento (solo listados de una cuenta). */
+export interface TransactionListItem extends Transaction {
+  balanceAfter: string | null;
+}
+
+export interface TransactionPage {
+  items: TransactionListItem[];
+  /** Cantidad de movimientos que cumplen el filtro, sin paginar. */
+  total: number;
+  /** Ingresos y gastos confirmados que cuentan para estadísticas, por moneda, de todo el filtro. */
+  totals: TransactionTotals[];
 }

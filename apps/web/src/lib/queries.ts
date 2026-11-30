@@ -10,10 +10,16 @@ import type {
   Mailbox,
   ListTransactionsQuery,
   Rule,
-  Transaction,
+  TransactionPage,
   UserSettings,
 } from '@monetro/shared';
-import { type QueryKey, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryKey,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from './api';
 
@@ -40,10 +46,14 @@ export const balancesQuery = queryOptions({
 export const transactionsQuery = (filters: ListTransactionsQuery) =>
   queryOptions({
     queryKey: ['transactions', filters],
+    // Al cambiar de página se muestra la anterior mientras llega la nueva, sin parpadear.
+    placeholderData: keepPreviousData,
     queryFn: () =>
-      api<Transaction[]>(
+      api<TransactionPage>(
         `/transactions?${new URLSearchParams(
-          Object.entries(filters).filter((e): e is [string, string] => !!e[1]),
+          Object.entries(filters)
+            .filter(([, v]) => v !== undefined && v !== null && v !== '')
+            .map(([k, v]) => [k, String(v)]),
         )}`,
       ),
   });

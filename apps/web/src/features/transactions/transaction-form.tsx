@@ -115,6 +115,9 @@ export function TransactionForm({
 
   const { errors } = form.formState;
   const income = type === 'income';
+  // Errores de campos sin mensaje visible: sin esto, Guardar no hace nada y no se entiende por qué.
+  const shownErrors = ['amount', 'description', 'date', 'accountId', 'categoryId', 'creditCardId', 'status'];
+  const hiddenErrors = Object.keys(errors).filter((k) => !shownErrors.includes(k));
 
   return (
     <form
@@ -157,7 +160,8 @@ export function TransactionForm({
         )}
       />
 
-      <div className="grid gap-2">
+      {/* grid-cols con mínimo 0: sin esto, el monto ensancha la columna y se sale del diálogo. */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
         <Label htmlFor={amountId}>Monto</Label>
         <div
           className={cn(
@@ -192,7 +196,7 @@ export function TransactionForm({
             aria-invalid={!!errors.amount}
             aria-describedby={errors.amount ? `${amountId}-error` : undefined}
             className={cn(
-              'min-w-0 flex-1 bg-transparent py-3 text-3xl font-semibold tabular-nums outline-none placeholder:text-muted-foreground/50',
+              'w-full min-w-0 flex-1 bg-transparent py-3 text-3xl font-semibold tabular-nums outline-none placeholder:text-muted-foreground/50',
               income ? 'text-positive' : 'text-negative',
             )}
             {...form.register('amount', { setValueAs: normalizeAmount })}
@@ -229,6 +233,7 @@ export function TransactionForm({
               onChange={field.onChange}
               emptyLabel="Sin categoría"
               options={categories.map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}` }))}
+              error={errors.categoryId?.message}
             />
           )}
         />
@@ -257,6 +262,7 @@ export function TransactionForm({
               emptyLabel={accountCards.length ? 'Sin tarjeta' : 'La cuenta no tiene tarjetas'}
               options={accountCards.map((c) => ({ value: c.id, label: c.name }))}
               disabled={accountCards.length === 0}
+              error={errors.creditCardId?.message}
             />
           )}
         />
@@ -273,6 +279,7 @@ export function TransactionForm({
                   value: s,
                   label: LABELS.transactionStatus[s],
                 }))}
+                error={errors.status?.message}
               />
             )}
           />
@@ -300,6 +307,11 @@ export function TransactionForm({
         )}
       />
 
+      {hiddenErrors.length > 0 && (
+        <p className="text-sm text-destructive">
+          No se pudo guardar: {errors[hiddenErrors[0] as keyof Values]?.message}
+        </p>
+      )}
       <FormError error={save.error} />
       <FormActions
         pending={save.isPending}

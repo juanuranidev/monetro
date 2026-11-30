@@ -6,6 +6,7 @@ import type {
   TransactionType,
   ListTransactionsQuery,
   Transaction as TransactionDto,
+  TransactionPage,
   UpdateTransactionInput,
 } from '@monetro/shared';
 import { createTransactionSchema } from '@monetro/shared';
@@ -37,8 +38,18 @@ export class TransactionsApi {
     private readonly rules: RulesApi,
   ) {}
 
-  async list(userId: string, query: ListTransactionsQuery) {
-    return (await this.repo.list(userId, query)).map(toDto);
+  /** Una página del listado, con el total del filtro y los totales por moneda. */
+  async list(userId: string, query: ListTransactionsQuery): Promise<TransactionPage> {
+    const [rows, total, totals] = await Promise.all([
+      this.repo.list(userId, query),
+      this.repo.count(userId, query),
+      this.repo.totals(userId, query),
+    ]);
+    return {
+      items: rows.map(({ tx, balanceAfter }) => ({ ...toDto(tx), balanceAfter })),
+      total,
+      totals: totals.map((t) => ({ ...t, currency: t.currency as Currency })),
+    };
   }
 
   /** Alta manual: queda confirmada. Las reglas solo completan lo que el usuario dejó vacío. */

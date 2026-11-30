@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -25,10 +25,14 @@ export function EmojiPicker({
   label: string;
 }) {
   const [open, setOpen] = useState(false);
-  const pick = (emoji: string) => {
-    onChange(emoji);
-    setOpen(false);
-  };
+  // Estable: la grilla memoizada no se vuelve a renderizar al escribir en el formulario.
+  const pick = useCallback(
+    (emoji: string) => {
+      onChange(emoji);
+      setOpen(false);
+    },
+    [onChange],
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -43,22 +47,7 @@ export function EmojiPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-3">
-        <div className="grid grid-cols-8 gap-1">
-          {EMOJIS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => pick(emoji)}
-              className={cn(
-                'grid size-8 place-items-center rounded-md text-xl hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                emoji === value && 'bg-primary/15',
-              )}
-              aria-label={emoji}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
+        <EmojiGrid value={value} onPick={pick} />
         <Input
           className="mt-3"
           placeholder="O pegá cualquier emoji"
@@ -74,3 +63,30 @@ export function EmojiPicker({
     </Popover>
   );
 }
+
+const EmojiGrid = memo(function EmojiGrid({
+  value,
+  onPick,
+}: {
+  value: string;
+  onPick: (emoji: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-8 gap-1">
+      {EMOJIS.map((emoji) => (
+        <button
+          key={emoji}
+          type="button"
+          onClick={() => onPick(emoji)}
+          className={cn(
+            'grid size-8 place-items-center rounded-md text-xl hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            emoji === value && 'bg-primary/15',
+          )}
+          aria-label={emoji}
+        >
+          {emoji}
+        </button>
+      ))}
+    </div>
+  );
+});

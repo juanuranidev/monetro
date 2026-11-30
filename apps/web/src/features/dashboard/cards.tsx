@@ -524,7 +524,11 @@ function TransactionRows({
 }) {
   const openDialog = useOpenDialog();
   const { data: categories = [] } = useQuery(categoriesQuery);
-  const { data: rows, isPending } = useQuery(transactionsQuery({ from, to, status }));
+  // Los consumos con tarjeta no aparecen acá hasta que se paga el resumen, salvo los pendientes de revisar.
+  const { data, isPending } = useQuery(
+    transactionsQuery({ from, to, status, card: status ? undefined : 'none', limit: 12 }),
+  );
+  const rows = data?.items;
   if (isPending) return <Loading />;
   if (!rows?.length)
     return status ? (
@@ -539,7 +543,7 @@ function TransactionRows({
     );
   return (
     <div className="-mx-2 grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto overflow-x-hidden">
-      {rows.slice(0, 12).map((t) => {
+      {rows.map((t) => {
         const cat = categories.find((c) => c.id === t.categoryId);
         return (
           <button
@@ -580,14 +584,14 @@ const seeAll = (
 );
 
 function PendingReview() {
-  const { data } = useQuery(transactionsQuery({ status: 'pending_review' }));
+  const { data } = useQuery(transactionsQuery({ status: 'pending_review', limit: 1 }));
   return (
     <CardFrame
       title={DASHBOARD_CARDS.pending_review.title}
       action={
-        data?.length ? (
+        data?.total ? (
           <span className="inline-flex items-center gap-1.5 text-sm font-medium text-warning tabular-nums">
-            <span className="size-1.5 rounded-full bg-warning" /> {data.length}
+            <span className="size-1.5 rounded-full bg-warning" /> {data.total}
           </span>
         ) : undefined
       }

@@ -1,0 +1,49 @@
+import type { ListTransactionsQuery } from '@monetro/shared';
+import { TRANSACTION_PAGE_SIZES } from '@monetro/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { Pagination } from '@/components/pagination';
+import { transactionsQuery } from '@/lib/queries';
+import { toTotals } from './summary';
+import { TotalsStrip } from './totals-strip';
+import { TransactionList } from './transaction-list';
+
+type Filters = Omit<ListTransactionsQuery, 'limit' | 'offset'>;
+
+/**
+ * Listado paginado de movimientos con sus totales y el pie de paginación. Cuando cambia el
+ * filtro vuelve a la primera página.
+ */
+export function MovementsPanel({ filters, empty }: { filters: Filters; empty: ReactNode }) {
+  const key = JSON.stringify(filters);
+  const [pageSize, setPageSize] = useState<number>(TRANSACTION_PAGE_SIZES[1]);
+  const [pageState, setPageState] = useState({ key, page: 0 });
+  const page = pageState.key === key ? pageState.page : 0;
+
+  const { data, isPending } = useQuery(
+    transactionsQuery({ ...filters, limit: pageSize, offset: page * pageSize }),
+  );
+
+  return (
+    <div className="grid gap-4">
+      {data && <TotalsStrip totals={toTotals(data.totals)} />}
+      <TransactionList
+        transactions={data?.items ?? []}
+        loading={isPending}
+        empty={empty}
+      />
+      {data && data.total > 0 && (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={data.total}
+          onPageChange={(next) => setPageState({ key, page: next })}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPageState({ key, page: 0 });
+          }}
+        />
+      )}
+    </div>
+  );
+}

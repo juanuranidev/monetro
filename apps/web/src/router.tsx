@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { AppLayout } from './app-layout';
 import { AccountDetailPage } from './features/accounts/account-detail-page';
+import { CardDetailPage } from './features/accounts/card-detail-page';
 import { AccountsPage } from './features/accounts/accounts-page';
 import { CategoriesPage } from './features/categories/categories-page';
 import { DashboardPage } from './features/dashboard/dashboard-page';
@@ -62,6 +63,12 @@ const accountDetailRoute = createRoute({
   component: AccountDetailPage,
 });
 
+const cardDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/cuentas/$accountId/tarjetas/$cardId',
+  component: CardDetailPage,
+});
+
 const transactionsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/movimientos',
@@ -102,6 +109,7 @@ export function createAppRouter(queryClient: QueryClient) {
         transactionsRoute,
         accountsRoute,
         accountDetailRoute,
+        cardDetailRoute,
         categoriesRoute,
         rulesRoute,
         settingsRoute,

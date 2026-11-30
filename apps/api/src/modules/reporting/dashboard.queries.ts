@@ -42,11 +42,13 @@ export async function dashboardData(
     else ${amount} * ${sell}::numeric end)`;
   const day = sql`(t.occurred_at at time zone ${TZ})::date`;
 
-  // Lo que cuenta para estadísticas: confirmado, sin excluir (ni el movimiento ni su cuenta).
+  // Lo que cuenta para estadísticas: confirmado, sin excluir (ni el movimiento ni su cuenta) y sin
+  // tarjeta: un consumo con tarjeta recién cuenta cuando se paga el resumen.
   const stat = sql`stat as (
     select t.type, t.category_id, ${day} as d, ${conv(sql`t.amount`, sql`t.currency`)} as amt
     from transactions t join accounts a on a.id = t.account_id
     where t.user_id = ${userId} and t.deleted_at is null and t.status = 'confirmed'
+      and t.credit_card_id is null
       and not t.exclude_from_stats and not a.exclude_from_stats
       and ${convertible(sql`t.currency`)}
       and ${day} between ${prevFrom}::date and ${until}::date

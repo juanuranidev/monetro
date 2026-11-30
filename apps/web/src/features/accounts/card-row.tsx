@@ -1,36 +1,17 @@
 import { type CreditCard, LABELS } from '@monetro/shared';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { useOpenDialog } from '@/features/dialogs/dialogs';
-import { api } from '@/lib/api';
+import { Link } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import { formatMoney } from '@/lib/format';
-import { useApiMutation } from '@/lib/queries';
 
+/** Tarjeta dentro de la lista de una cuenta: abre su página, donde se edita y se borra. */
 export function CardRow({ card }: { card: CreditCard }) {
-  const openDialog = useOpenDialog();
-  const [confirm, setConfirm] = useState(false);
-  const remove = useApiMutation(
-    () => api(`/credit-cards/${card.id}`, { method: 'DELETE' }),
-    [['credit-cards']],
-    'Tarjeta borrada',
-  );
-
   return (
-    <div className="flex items-center gap-3">
-      <span
-        aria-hidden
-        className="grid h-7 w-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-zinc-700 to-zinc-900 text-[9px] font-bold tracking-wide text-white uppercase"
-      >
-        {card.brand === 'mastercard' ? 'MC' : card.brand.slice(0, 4)}
-      </span>
+    <Link
+      to="/cuentas/$accountId/tarjetas/$cardId"
+      params={{ accountId: card.accountId, cardId: card.id }}
+      className="relative z-10 flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+    >
+      <CardChip card={card} />
       <span className="grid min-w-0 flex-1">
         <span className="truncate text-sm font-medium">{card.name}</span>
         <span className="truncate text-xs text-muted-foreground">
@@ -39,33 +20,18 @@ export function CardRow({ card }: { card: CreditCard }) {
           {card.limit && ` · Límite ${formatMoney(card.limit, 'ARS')}`}
         </span>
       </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={`Acciones de ${card.name}`}
-          >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => openDialog({ kind: 'card', card })}>
-            <Pencil /> Editar tarjeta
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
-            <Trash2 /> Borrar tarjeta
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title={`¿Borrar ${card.name}?`}
-        description="Sus consumos quedan guardados."
-        onConfirm={() => remove.mutateAsync(undefined)}
-      />
-    </div>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </Link>
+  );
+}
+
+export function CardChip({ card }: { card: CreditCard }) {
+  return (
+    <span
+      aria-hidden
+      className="grid h-7 w-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-zinc-700 to-zinc-900 text-[9px] font-bold tracking-wide text-white uppercase"
+    >
+      {card.brand === 'mastercard' ? 'MC' : card.brand.slice(0, 4)}
+    </span>
   );
 }

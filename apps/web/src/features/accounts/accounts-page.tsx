@@ -85,7 +85,10 @@ export function AccountsPage() {
             const balance = balanceOf(account.id);
             const accountCards = cards.filter((c) => c.accountId === account.id);
             return (
-              <Card key={account.id} className="gap-4 transition-shadow hover:shadow-md">
+              <Card
+                key={account.id}
+                className="relative gap-4 transition-shadow hover:shadow-md"
+              >
                 <CardContent className="grid gap-4">
                   <div className="flex items-start gap-3">
                     <span
@@ -95,10 +98,11 @@ export function AccountsPage() {
                       {account.emoji}
                     </span>
                     <div className="grid min-w-0 flex-1 gap-0.5">
+                      {/* El enlace cubre toda la card; lo de encima (tarjetas, menú) se clickea aparte. */}
                       <Link
                         to="/cuentas/$accountId"
                         params={{ accountId: account.id }}
-                        className="truncate font-medium hover:underline focus-visible:underline focus-visible:outline-none"
+                        className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none"
                       >
                         {account.name}
                       </Link>
@@ -109,7 +113,9 @@ export function AccountsPage() {
                         )}
                       </span>
                     </div>
-                    <AccountMenu account={account} />
+                    <div className="relative z-10">
+                      <AccountMenu account={account} />
+                    </div>
                   </div>
                   {balance === undefined ? (
                     <Skeleton className="h-8 w-36" />

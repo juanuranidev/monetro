@@ -125,11 +125,12 @@ describe('dashboard', () => {
 
     const get = (q: string) => http().get(`/api/reporting/dashboard?${q}`).set(auth).expect(200);
     const nov = (await get('currency=ARS&from=2026-11-01&to=2026-11-30')).body;
-    // gastos: 12000 + 2 USD × 1000 + 3000 de tarjeta = 17000; la cuenta oculta no cuenta.
+    // gastos: 12000 + 2 USD × 1000 = 14000. El consumo de 3000 con tarjeta no cuenta hasta que se pague
+    // el resumen; la cuenta oculta tampoco.
     expect(nov.totals).toMatchObject({
       income: '50000.00',
-      expense: '17000.00',
-      count: 4,
+      expense: '14000.00',
+      count: 3,
       prevExpense: '4000.00',
     });
     expect(nov.converted).toBe(true);
@@ -144,7 +145,7 @@ describe('dashboard', () => {
     expect(nov.cards).toEqual([{ creditCardId: card.id, spent: '3000.00', limit: '100000.00' }]);
 
     const inUsd = (await get('currency=USD&from=2026-11-01&to=2026-11-30')).body;
-    expect(inUsd.totals).toMatchObject({ income: '50.00', expense: '17.00' });
+    expect(inUsd.totals).toMatchObject({ income: '50.00', expense: '14.00' });
     expect(inUsd.cards[0].limit).toBe('100.00');
   });
 
@@ -155,7 +156,7 @@ describe('dashboard', () => {
       .set(auth)
       .expect(200);
     expect(res.body.converted).toBe(false);
-    expect(res.body.totals.expense).toBe('15000.00');
+    expect(res.body.totals.expense).toBe('12000.00');
     await http()
       .get('/api/reporting/dashboard?currency=ARS&from=2026-12-01&to=2026-11-01')
       .set(auth)

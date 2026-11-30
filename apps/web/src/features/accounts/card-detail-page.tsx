@@ -1,0 +1,89 @@
+import { LABELS } from '@monetro/shared';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from '@tanstack/react-router';
+import { ArrowLeft, CreditCard, ListOrdered, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { MonthPicker } from '@/components/month-picker';
+import { EmptyState } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { MovementsPanel } from '@/features/transactions/movements-panel';
+import { currentMonth, monthRange } from '@/lib/format';
+import { accountsQuery, cardsQuery } from '@/lib/queries';
+import { CardChip } from './card-row';
+import { CardMenu } from './card-menu';
+
+/** Una tarjeta: sus consumos del mes (que se pagan con el resumen) y sus acciones. */
+export function CardDetailPage() {
+  const { accountId, cardId } = useParams({ from: '/app/cuentas/$accountId/tarjetas/$cardId' });
+  const openDialog = useOpenDialog();
+  const [month, setMonth] = useState(currentMonth);
+  const { data: accounts, isPending: loadingAccounts } = useQuery(accountsQuery);
+  const { data: cards, isPending: loadingCards } = useQuery(cardsQuery);
+
+  if (loadingAccounts || loadingCards) return <Skeleton className="h-32 rounded-xl" />;
+  const card = cards?.find((c) => c.id === cardId && c.accountId === accountId);
+  const account = accounts?.find((a) => a.id === accountId);
+
+  if (!card || !account) {
+    return (
+      <EmptyState
+        icon={<CreditCard />}
+        title="Esta tarjeta no existe"
+        description="Puede que la hayas borrado."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/cuentas">Volver a Cuentas</Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <>
+      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-4 text-muted-foreground">
+        <Link to="/cuentas/$accountId" params={{ accountId }}>
+          <ArrowLeft /> {account.name}
+        </Link>
+      </Button>
+
+      <div className="mb-8 flex flex-wrap items-center gap-4">
+        <CardChip card={card} />
+        <div className="grid flex-1 gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{card.name}</h1>
+          <span className="text-sm text-muted-foreground">
+            {LABELS.cardBrand[card.brand]} · {LABELS.cardLevel[card.level]}
+            {card.lastFour && ` · terminada en ${card.lastFour}`}
+          </span>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
+            <Plus /> Movimiento
+          </Button>
+          <CardMenu card={card} />
+        </div>
+      </div>
+
+      <div className="grid gap-6">
+        <MonthPicker value={month} onChange={setMonth} />
+        <MovementsPanel
+          filters={{ ...monthRange(month), creditCardId: card.id }}
+          empty={
+            <EmptyState
+              icon={<ListOrdered />}
+              title="Sin consumos este mes"
+              description="Los consumos con esta tarjeta se pagan con el resumen: no mueven el saldo de la cuenta hasta entonces."
+              action={
+                <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
+                  <Plus /> Nuevo movimiento
+                </Button>
+              }
+            />
+          }
+        />
+      </div>
+    </>
+  );
+}

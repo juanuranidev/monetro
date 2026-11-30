@@ -2,7 +2,7 @@ import { Money } from '@/components/money';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Totals } from './summary';
 
-/** Ingresos, gastos y neto de lo filtrado, una fila por moneda. */
+/** Ingresos, gastos y neto del filtro completo, una fila por moneda. */
 export function TotalsStrip({ totals }: { totals: Totals[] }) {
   if (totals.length === 0) return null;
   return (
@@ -34,7 +34,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="grid gap-1 px-4 py-3">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-lg font-semibold">{children}</span>
+      <span className="truncate text-base font-semibold sm:text-lg">{children}</span>
     </div>
   );
 }

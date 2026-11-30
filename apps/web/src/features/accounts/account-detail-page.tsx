@@ -11,11 +11,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
-import { totalsByCurrency } from '@/features/transactions/summary';
-import { TotalsStrip } from '@/features/transactions/totals-strip';
-import { TransactionList } from '@/features/transactions/transaction-list';
+import { MovementsPanel } from '@/features/transactions/movements-panel';
 import { currentMonth, monthRange } from '@/lib/format';
-import { accountsQuery, balancesQuery, cardsQuery, transactionsQuery } from '@/lib/queries';
+import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
 
@@ -26,9 +24,6 @@ export function AccountDetailPage() {
   const { data: accounts, isPending } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
-  const { data: transactions = [], isPending: loadingTx } = useQuery(
-    transactionsQuery({ ...monthRange(month), accountId }),
-  );
 
   const account = accounts?.find((a) => a.id === accountId);
   const balance = balances.find((b) => b.accountId === accountId)?.balance;
@@ -92,17 +87,16 @@ export function AccountDetailPage() {
           <TabsTrigger value="tarjetas">Tarjetas ({accountCards.length})</TabsTrigger>
         </TabsList>
 
+        {/* Sin tarjeta: lo que mueve el saldo de la cuenta, con el saldo corrido de cada día. */}
         <TabsContent value="movimientos" className="mt-4 grid gap-6">
           <MonthPicker value={month} onChange={setMonth} />
-          <TotalsStrip totals={totalsByCurrency(transactions)} />
-          <TransactionList
-            transactions={transactions}
-            loading={loadingTx}
+          <MovementsPanel
+            filters={{ ...monthRange(month), accountId, card: 'none' }}
             empty={
               <EmptyState
                 icon={<ListOrdered />}
                 title="Sin movimientos este mes"
-                description="Los gastos, ingresos y consumos con tarjeta de esta cuenta aparecen acá."
+                description="Los gastos e ingresos de esta cuenta aparecen acá. Los consumos con tarjeta van en la pestaña Tarjetas."
                 action={
                   <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
                     <Plus /> Nuevo movimiento
@@ -113,7 +107,7 @@ export function AccountDetailPage() {
           />
         </TabsContent>
 
-        <TabsContent value="tarjetas" className="mt-4">
+        <TabsContent value="tarjetas" className="mt-4 grid gap-6">
           {accountCards.length === 0 ? (
             <EmptyState
               icon={<CreditCard />}
@@ -126,13 +120,26 @@ export function AccountDetailPage() {
               }
             />
           ) : (
-            <Card>
-              <CardContent className="grid gap-4">
-                {accountCards.map((card) => (
-                  <CardRow key={card.id} card={card} />
-                ))}
-              </CardContent>
-            </Card>
+            <>
+              <Card>
+                <CardContent className="grid gap-4">
+                  {accountCards.map((card) => (
+                    <CardRow key={card.id} card={card} />
+                  ))}
+                </CardContent>
+              </Card>
+              <MonthPicker value={month} onChange={setMonth} />
+              <MovementsPanel
+                filters={{ ...monthRange(month), accountId, card: 'some' }}
+                empty={
+                  <EmptyState
+                    icon={<CreditCard />}
+                    title="Sin consumos con tarjeta este mes"
+                    description="Se pagan con el resumen de la tarjeta: no mueven el saldo de la cuenta hasta entonces."
+                  />
+                }
+              />
+            </>
           )}
         </TabsContent>
       </Tabs>

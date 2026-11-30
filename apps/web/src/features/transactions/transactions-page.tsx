@@ -11,11 +11,10 @@ import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { currentMonth, monthRange } from '@/lib/format';
-import { accountsQuery, categoriesQuery, transactionsQuery } from '@/lib/queries';
-import { totalsByCurrency } from './summary';
-import { TotalsStrip } from './totals-strip';
-import { TransactionList } from './transaction-list';
+import { accountsQuery, transactionsQuery } from '@/lib/queries';
+import { MovementsPanel } from './movements-panel';
 
+/** Todos los movimientos sin tarjeta: los consumos con tarjeta viven en la pestaña de cada tarjeta. */
 export function TransactionsPage() {
   const openDialog = useOpenDialog();
   const [month, setMonth] = useState(currentMonth);
@@ -25,25 +24,21 @@ export function TransactionsPage() {
   const [onlyPending, setOnlyPending] = useState(false);
 
   const { data: accounts = [] } = useQuery(accountsQuery);
-  const { data: categories = [] } = useQuery(categoriesQuery);
-  const { data: transactions = [], isPending } = useQuery(
-    transactionsQuery({ ...monthRange(month), accountId: accountId ?? undefined }),
+  const { data: pending } = useQuery(
+    transactionsQuery({ ...monthRange(month), card: 'none', status: 'pending_review', limit: 1 }),
   );
+  const pendingCount = pending?.total ?? 0;
 
-  const term = search.trim().toLowerCase();
-  const filtered = transactions.filter(
-    (t) =>
-      (type === 'all' || t.type === type) &&
-      (!onlyPending || t.status === 'pending_review') &&
-      (!term ||
-        t.description.toLowerCase().includes(term) ||
-        categories
-          .find((c) => c.id === t.categoryId)
-          ?.name.toLowerCase()
-          .includes(term)),
-  );
+  const term = search.trim();
+  const filters = {
+    ...monthRange(month),
+    card: 'none' as const,
+    accountId: accountId ?? undefined,
+    type: type === 'all' ? undefined : type,
+    status: onlyPending ? ('pending_review' as const) : undefined,
+    q: term || undefined,
+  };
   const filtering = type !== 'all' || !!term || !!accountId || onlyPending;
-  const pendingCount = transactions.filter((t) => t.status === 'pending_review').length;
 
   return (
     <>
@@ -63,7 +58,7 @@ export function TransactionsPage() {
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="Buscar por descripción o categoría"
+              aria-label="Buscar por descripción"
               placeholder="Buscar"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -103,42 +98,36 @@ export function TransactionsPage() {
         </div>
       </div>
 
-      <div className="grid gap-6">
-        <TotalsStrip totals={totalsByCurrency(filtered)} />
-        <TransactionList
-          transactions={filtered}
-          loading={isPending}
-          empty={
-            accounts.length === 0 ? (
-              <EmptyState
-                icon={<ListOrdered />}
-                title="Primero creá una cuenta"
-                description="Cada movimiento pertenece a una cuenta: tu caja de ahorro, una billetera virtual o el efectivo."
-                action={
-                  <Button onClick={() => openDialog({ kind: 'account' })}>Crear cuenta</Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                icon={<ListOrdered />}
-                title={filtering ? 'Nada coincide con el filtro' : 'Sin movimientos este mes'}
-                description={
-                  filtering
-                    ? 'Probá con otro texto, tipo o cuenta.'
-                    : 'Cargá un gasto o un ingreso. Cuando conectes tu mail, los avisos del banco aparecen acá solos.'
-                }
-                action={
-                  !filtering && (
-                    <Button onClick={() => openDialog({ kind: 'transaction' })}>
-                      <Plus /> Nuevo movimiento
-                    </Button>
-                  )
-                }
-              />
-            )
-          }
-        />
-      </div>
+      <MovementsPanel
+        filters={filters}
+        empty={
+          accounts.length === 0 ? (
+            <EmptyState
+              icon={<ListOrdered />}
+              title="Primero creá una cuenta"
+              description="Cada movimiento pertenece a una cuenta: tu caja de ahorro, una billetera virtual o el efectivo."
+              action={<Button onClick={() => openDialog({ kind: 'account' })}>Crear cuenta</Button>}
+            />
+          ) : (
+            <EmptyState
+              icon={<ListOrdered />}
+              title={filtering ? 'Nada coincide con el filtro' : 'Sin movimientos este mes'}
+              description={
+                filtering
+                  ? 'Probá con otro texto, tipo o cuenta.'
+                  : 'Cargá un gasto o un ingreso. Cuando conectes tu mail, los avisos del banco aparecen acá solos.'
+              }
+              action={
+                !filtering && (
+                  <Button onClick={() => openDialog({ kind: 'transaction' })}>
+                    <Plus /> Nuevo movimiento
+                  </Button>
+                )
+              }
+            />
+          )
+        }
+      />
     </>
   );
 }

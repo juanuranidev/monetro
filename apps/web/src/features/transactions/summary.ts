@@ -1,4 +1,4 @@
-import { CURRENCIES, type Currency, type Transaction } from '@monetro/shared';
+import { CURRENCIES, type Currency, type Transaction, type TransactionTotals } from '@monetro/shared';
 
 export interface Totals {
   currency: Currency;
@@ -7,9 +7,18 @@ export interface Totals {
   net: number;
 }
 
+/** Totales que llegan de la API (por moneda) en números para mostrarlos. */
+export function toTotals(rows: TransactionTotals[]): Totals[] {
+  return rows.map((t) => {
+    const income = Number(t.income);
+    const expense = Number(t.expense);
+    return { currency: t.currency, income, expense, net: income - expense };
+  });
+}
+
 /**
- * Totales por moneda de movimientos confirmados que cuentan para estadísticas.
- * Suma en number: alcanza para mostrar resúmenes; los saldos exactos los calcula la API.
+ * Totales por moneda de una lista ya cargada (un día, una página). Solo lo confirmado que cuenta
+ * para estadísticas y lo que no es de tarjeta: lo de tarjeta se paga después, con el resumen.
  */
 export function totalsByCurrency(transactions: Transaction[]): Totals[] {
   return CURRENCIES.map((currency) => {
@@ -17,6 +26,7 @@ export function totalsByCurrency(transactions: Transaction[]): Totals[] {
     let expense = 0;
     for (const t of transactions) {
       if (t.currency !== currency || t.status !== 'confirmed' || t.excludeFromStats) continue;
+      if (t.creditCardId) continue;
       if (t.type === 'income') income += Number(t.amount);
       else expense += Number(t.amount);
     }

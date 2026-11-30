@@ -110,7 +110,7 @@ describe('importación por mail', () => {
     await service.ingest(mailbox!, mail({ text: 'Tu resumen ya está disponible' }));
     await service.ingest(mailbox!, mail({ text: 'Compra $ 99,00 tarjeta 9999' }));
 
-    const txs = (await http().get('/api/transactions').set(auth).expect(200)).body;
+    const txs = (await http().get('/api/transactions').set(auth).expect(200)).body.items;
     expect(txs).toHaveLength(2);
     const coto = txs.find((t: { amount: string }) => t.amount === '1234.5000');
     expect(coto).toMatchObject({
@@ -140,7 +140,7 @@ describe('importación por mail', () => {
       .send({ importMode: 'confirmed' })
       .expect(200);
     await service.ingest(mailbox!, mail({ text: 'Compra $ 10,00 tarjeta 4321' }));
-    const confirmed = (await http().get('/api/transactions').set(auth)).body.find(
+    const confirmed = (await http().get('/api/transactions').set(auth)).body.items.find(
       (t: { amount: string }) => t.amount === '10.0000',
     );
     expect(confirmed.status).toBe('confirmed');
