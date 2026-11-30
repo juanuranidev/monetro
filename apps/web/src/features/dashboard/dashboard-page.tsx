@@ -176,37 +176,45 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* Abajo de todas las cards: "Editar" y, al editar, las acciones de edición. */}
-      {layout && (layout.length > 0 || editing) && (
-        <div className="mt-10 flex flex-wrap justify-center gap-2">
-          {editing ? (
-            <>
-              <Button variant="outline" onClick={() => setAdding(true)}>
-                <Plus /> Agregar
-              </Button>
-              <Button variant="outline" onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}>
-                <RotateCcw /> Restablecer
-              </Button>
-              <Button variant="ghost" onClick={() => setDraft(null)}>
-                Cancelar
-              </Button>
-              <Button
-                disabled={save.isPending}
-                onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
-              >
-                Guardar
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="outline"
-              onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
-              data-tutorial="dashboard-edit"
-              disabled={!saved}
-            >
-              <Pencil /> Editar dashboard
+      {/* Abajo de todas las cards. Editar es una acción suelta; al editar, la barra separa las
+          herramientas (agregar, restablecer) de la decisión (cancelar, guardar). */}
+      {layout && !editing && layout.length > 0 && (
+        <div className="mt-10 flex justify-center">
+          <Button
+            variant="outline"
+            onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
+            data-tutorial="dashboard-edit"
+            disabled={!saved}
+          >
+            <Pencil /> Editar dashboard
+          </Button>
+        </div>
+      )}
+      {editing && (
+        <div className="sticky bottom-4 z-30 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card/95 p-3 shadow-lg ring-1 ring-foreground/10 backdrop-blur">
+          <div className="flex flex-wrap items-center gap-1">
+            <Button variant="outline" onClick={() => setAdding(true)}>
+              <Plus /> Agregar card
             </Button>
-          )}
+            <Button
+              variant="ghost"
+              className="text-muted-foreground"
+              onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}
+            >
+              <RotateCcw /> Restablecer
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" onClick={() => setDraft(null)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={save.isPending}
+              onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
+            >
+              Guardar cambios
+            </Button>
+          </div>
         </div>
       )}
 
