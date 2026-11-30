@@ -4,6 +4,7 @@ import {
   DEFAULT_DASHBOARD_LAYOUT,
   type RegisterInput,
   type UserProfile,
+  type UpdateProfileInput,
   type UserSettings,
 } from '@monetro/shared';
 import { eq } from 'drizzle-orm';
@@ -77,6 +78,14 @@ export class UsersApi {
       .set({ dashboardLayout: layout, updatedAt: new Date() })
       .where(eq(users.id, id));
     return layout;
+  }
+
+  async updateProfile(id: string, input: UpdateProfileInput): Promise<UserProfile> {
+    await this.db
+      .update(users)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(users.id, id));
+    return this.getProfile(id);
   }
 
   async getProfile(id: string): Promise<UserProfile> {

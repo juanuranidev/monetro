@@ -2,7 +2,9 @@ import { Body, Controller, Get, Patch, Put } from '@nestjs/common';
 import {
   type DashboardLayout,
   dashboardLayoutSchema,
+  type UpdateProfileInput,
   type UserSettings,
+  updateProfileSchema,
   userSettingsSchema,
 } from '@monetro/shared';
 import { UserId } from '../../common/user-id.decorator.js';
@@ -15,6 +17,14 @@ export class UsersController {
   @Get('me')
   me(@UserId() userId: string) {
     return this.users.getProfile(userId);
+  }
+
+  @Patch('me')
+  updateProfile(
+    @UserId() userId: string,
+    @Body({ schema: updateProfileSchema }) body: UpdateProfileInput,
+  ) {
+    return this.users.updateProfile(userId, body);
   }
 
   @Get('me/settings')

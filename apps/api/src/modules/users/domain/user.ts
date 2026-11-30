@@ -8,6 +8,7 @@ export class User {
     readonly name: string,
     readonly email: string,
     readonly passwordHash: string,
+    readonly avatar: string | null = null,
   ) {}
 
   static register(props: { name: string; email: string; passwordHash: string }) {
@@ -18,11 +19,17 @@ export class User {
     return new User(uuidv7(), name, email.data, props.passwordHash);
   }
 
-  static restore(row: { id: string; name: string; email: string; passwordHash: string }) {
-    return new User(row.id, row.name, row.email, row.passwordHash);
+  static restore(row: {
+    id: string;
+    name: string;
+    email: string;
+    passwordHash: string;
+    avatar: string | null;
+  }) {
+    return new User(row.id, row.name, row.email, row.passwordHash, row.avatar);
   }
 
   toProfile(): UserProfile {
-    return { id: this.id, name: this.name, email: this.email };
+    return { id: this.id, name: this.name, email: this.email, avatar: this.avatar };
   }
 }

@@ -1,233 +1,83 @@
-import { IMPORT_MODES, type ImportStatus, type Mailbox, type UserSettings } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Mail, MoreHorizontal, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { ConfirmDialog } from '@/components/confirm-dialog';
-import { FormDialog } from '@/components/form-dialog';
-import { EmptyState, PageHeader } from '@/components/page-header';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { api } from '@/lib/api';
-import { formatAgo, formatShortDate } from '@/lib/format';
-import {
-  accountsQuery,
-  importsQuery,
-  mailboxesQuery,
-  settingsQuery,
-  useApiMutation,
-} from '@/lib/queries';
-import { cn } from '@/lib/utils';
-import { ConnectMailboxForm } from './connect-mailbox-form';
+import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/page-header';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { accountsQuery, importsQuery, mailboxesQuery } from '@/lib/queries';
+import { toast } from 'sonner';
+import { MailImportTab, type SyncBaseline } from './mail-import-tab';
+import { ProfileTab } from './profile-tab';
 
-const MODE_LABEL: Record<UserSettings['importMode'], string> = {
-  pending_review: 'Dejarlos pendientes de revisar',
-  confirmed: 'Crearlos confirmados',
-};
-
-const STATUS: Record<ImportStatus, { label: string; className: string }> = {
-  imported: { label: 'Importado', className: 'border-positive/40 text-positive' },
-  ignored: { label: 'Ignorado', className: 'text-muted-foreground' },
-  failed: { label: 'Falló', className: 'border-negative/40 text-negative' },
-};
+// Una revisión que no termina en dos minutos sigue en cola: se avisa y se libera el botón.
+const SYNC_TIMEOUT_MS = 2 * 60_000;
 
 export function SettingsPage() {
-  const [connecting, setConnecting] = useState(false);
-  const { data: settings } = useQuery(settingsQuery);
-  const { data: mailboxes = [], isPending } = useQuery(mailboxesQuery);
+  const [syncs, setSyncs] = useState<Record<string, SyncBaseline>>({});
+  // Con una revisión en curso, la casilla se refresca cada 2 s para ver el resultado.
+  const { data: mailboxes = [], isPending } = useQuery({
+    ...mailboxesQuery,
+    refetchInterval: Object.keys(syncs).length ? 2_000 : 15_000,
+  });
   const { data: imports = [] } = useQuery(importsQuery);
   const { data: accounts = [] } = useQuery(accountsQuery);
-  const saveSettings = useApiMutation(
-    (body: UserSettings) => api('/users/me/settings', { method: 'PATCH', body }),
-    [['settings']],
-    'Preferencia guardada',
-  );
+
+  const dropSync = (id: string) =>
+    setSyncs((s) => {
+      const next = { ...s };
+      delete next[id];
+      return next;
+    });
+
+  useEffect(() => {
+    for (const [id, base] of Object.entries(syncs)) {
+      const m = mailboxes.find((x) => x.id === id);
+      if (!m || (m.lastSyncAt === base.lastSyncAt && m.lastError === base.lastError)) continue;
+      if (m.lastError) toast.error(`No se pudo revisar ${m.email}: ${m.lastError}`);
+      else toast.success(`Revisión terminada: ${m.email}`);
+      dropSync(id);
+    }
+  }, [mailboxes, syncs]);
+
+  useEffect(() => {
+    const timers = Object.entries(syncs).map(([id, base]) =>
+      setTimeout(
+        () => {
+          toast.info('La revisión sigue en cola. Los avisos nuevos aparecen en unos minutos.');
+          dropSync(id);
+        },
+        Math.max(0, base.since + SYNC_TIMEOUT_MS - Date.now()),
+      ),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [syncs]);
 
   return (
     <>
       <PageHeader title="Configuración" />
-
-      <div className="grid max-w-3xl gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Importación por mail</CardTitle>
-            <CardDescription>
-              Monetro lee los avisos de consumos y transferencias de tu banco en tu Gmail y crea
-              cada movimiento. Revisa la casilla cada 5 minutos.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            {isPending ? (
-              <Skeleton className="h-16" />
-            ) : mailboxes.length === 0 ? (
-              <EmptyState
-                icon={<Mail />}
-                title="Conectá tu Gmail"
-                description={
-                  accounts.length
-                    ? 'Necesitás una contraseña de aplicación de Google: te mostramos cómo crearla en dos minutos.'
-                    : 'Primero creá la cuenta del banco donde van a ir los movimientos.'
-                }
-                action={
-                  <Button onClick={() => setConnecting(true)} disabled={!accounts.length}>
-                    <Plus /> Conectar Gmail
-                  </Button>
-                }
-              />
-            ) : (
-              <>
-                {mailboxes.map((m) => (
-                  <MailboxRow
-                    key={m.id}
-                    mailbox={m}
-                    accountName={accounts.find((a) => a.id === m.defaultAccountId)?.name}
-                  />
-                ))}
-                <Button
-                  variant="outline"
-                  className="justify-self-start"
-                  onClick={() => setConnecting(true)}
-                >
-                  <Plus /> Conectar otra casilla
-                </Button>
-              </>
-            )}
-
-            <div className="grid gap-2 border-t pt-4">
-              <span className="text-sm font-medium">Cuando llega un aviso</span>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                value={settings?.importMode}
-                onValueChange={(v) =>
-                  v && saveSettings.mutate({ importMode: v as UserSettings['importMode'] })
-                }
-                aria-label="Qué hacer con los movimientos importados"
-                className="w-full max-w-md"
-              >
-                {IMPORT_MODES.map((mode) => (
-                  <ToggleGroupItem
-                    key={mode}
-                    value={mode}
-                    className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
-                  >
-                    {MODE_LABEL[mode]}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-              <p className="text-xs text-muted-foreground">
-                Los pendientes no cuentan en los totales hasta que los confirmes.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {imports.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Últimos mails procesados</CardTitle>
-            </CardHeader>
-            <CardContent className="grid divide-y">
-              {imports.map((i) => (
-                <div key={i.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <Badge
-                    variant="outline"
-                    className={cn('w-20 justify-center', STATUS[i.status].className)}
-                  >
-                    {STATUS[i.status].label}
-                  </Badge>
-                  <span className="grid min-w-0 flex-1">
-                    <span className="truncate">{i.subject || '(sin asunto)'}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {i.detail ?? i.from}
-                    </span>
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatShortDate(i.receivedAt)}
-                  </span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      <FormDialog title="Conectar Gmail" open={connecting} onOpenChange={setConnecting}>
-        {connecting && <ConnectMailboxForm onDone={() => setConnecting(false)} />}
-      </FormDialog>
+      <Tabs defaultValue="perfil" className="max-w-3xl gap-6">
+        <TabsList>
+          <TabsTrigger value="perfil">Perfil</TabsTrigger>
+          <TabsTrigger value="importacion">Importación por mail</TabsTrigger>
+        </TabsList>
+        <TabsContent value="perfil">
+          <ProfileTab />
+        </TabsContent>
+        <TabsContent value="importacion">
+          <MailImportTab
+            mailboxes={mailboxes}
+            isPending={isPending}
+            accounts={accounts}
+            imports={imports}
+            syncs={syncs}
+            onStartSync={(m) =>
+              setSyncs((s) => ({
+                ...s,
+                [m.id]: { lastSyncAt: m.lastSyncAt, lastError: m.lastError, since: Date.now() },
+              }))
+            }
+            onDropSync={dropSync}
+          />
+        </TabsContent>
+      </Tabs>
     </>
-  );
-}
-
-function MailboxRow({ mailbox, accountName }: { mailbox: Mailbox; accountName?: string }) {
-  const [confirm, setConfirm] = useState(false);
-  const sync = useApiMutation(
-    () => api(`/mail/mailboxes/${mailbox.id}/sync`, { method: 'POST' }),
-    [['mailboxes'], ['imports'], ['transactions']],
-    'Buscando avisos nuevos',
-  );
-  const remove = useApiMutation(
-    () => api(`/mail/mailboxes/${mailbox.id}`, { method: 'DELETE' }),
-    [['mailboxes']],
-    'Casilla desconectada',
-  );
-
-  return (
-    <div className="flex items-center gap-3 rounded-lg border px-4 py-3">
-      <span className="grid size-9 place-items-center rounded-lg bg-muted">
-        <Mail className="size-4" />
-      </span>
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate font-medium">{mailbox.email}</span>
-        {mailbox.lastError ? (
-          <span className="truncate text-xs text-negative" title={mailbox.lastError}>
-            Error al sincronizar: {mailbox.lastError}
-          </span>
-        ) : (
-          <span className="truncate text-xs text-muted-foreground">
-            {mailbox.lastSyncAt
-              ? `Revisado ${formatAgo(mailbox.lastSyncAt)}`
-              : 'Esperando la primera revisión'}
-            {accountName && ` · sin tarjeta van a ${accountName}`}
-          </span>
-        )}
-      </span>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => sync.mutate(undefined)}
-        disabled={sync.isPending}
-      >
-        <RefreshCw className={cn(sync.isPending && 'animate-spin')} /> Revisar ahora
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={`Acciones de ${mailbox.email}`}>
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
-            <Trash2 /> Desconectar
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title={`¿Desconectar ${mailbox.email}?`}
-        description="Monetro deja de leer esta casilla. Los movimientos importados quedan. Revocá también la contraseña en myaccount.google.com/apppasswords."
-        confirmLabel="Desconectar"
-        onConfirm={() => remove.mutateAsync(undefined)}
-      />
-    </div>
   );
 }

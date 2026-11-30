@@ -9,6 +9,8 @@ export const users = pgTable(
     name: text().notNull(),
     email: text().notNull(),
     passwordHash: text().notNull(),
+    // Data URL de la foto de perfil (ver avatarSchema en @monetro/shared); null si no tiene.
+    avatar: text(),
     importMode: text({ enum: IMPORT_MODES }).notNull().default('pending_review'),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),

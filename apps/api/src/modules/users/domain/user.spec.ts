@@ -3,7 +3,12 @@ import { User } from './user.js';
 describe('User.register', () => {
   it('normaliza el email y recorta el nombre', () => {
     const user = User.register({ name: '  Juan ', email: ' Juan@Mail.COM ', passwordHash: 'h' });
-    expect(user.toProfile()).toEqual({ id: user.id, name: 'Juan', email: 'juan@mail.com' });
+    expect(user.toProfile()).toEqual({
+      id: user.id,
+      name: 'Juan',
+      email: 'juan@mail.com',
+      avatar: null,
+    });
   });
 
   it('rechaza un nombre vacío o un email inválido', () => {

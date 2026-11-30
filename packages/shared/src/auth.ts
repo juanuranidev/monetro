@@ -26,10 +26,37 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+/** Foto de perfil: se guarda como data URL. El límite se valida en la web y en la API. */
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+const AVATAR_PATTERN = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+export const avatarSchema = z
+  .string()
+  .regex(AVATAR_PATTERN, 'La foto tiene que ser PNG, JPG o WebP')
+  .refine((dataUrl) => {
+    const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+    const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+    return (b64.length * 3) / 4 - padding <= AVATAR_MAX_BYTES;
+  }, 'La foto pesa más de 2 MB');
+
+export const updateProfileSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Ingresá tu nombre')
+      .max(80, 'El nombre puede tener hasta 80 caracteres'),
+    avatar: avatarSchema.nullable(),
+  })
+  .partial();
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
 export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  /** Data URL de la foto, o null si no tiene. */
+  avatar: string | null;
 }
 
 /** Qué hacer con los movimientos que llegan por mail. */

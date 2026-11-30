@@ -54,3 +54,14 @@ export interface ImportedEmail {
   detail: string | null;
   transactionId: string | null;
 }
+
+/**
+ * Mails que la app sabe leer (las plantillas de `apps/api/.../parsers`) y los que faltan.
+ * Los pendientes salen de la sección Pendiente de CLAUDE.md.
+ */
+export const MAIL_TEMPLATES = [
+  { bank: 'Banco Santander', kind: 'Consumo con tarjeta de crédito', supported: true },
+  { bank: 'Banco Santander', kind: 'Anulación de consumo', supported: true },
+  { bank: 'Banco Santander', kind: 'Transferencia enviada', supported: false },
+  { bank: 'Banco Santander', kind: 'Transferencia recibida', supported: false },
+] as const satisfies readonly { bank: string; kind: string; supported: boolean }[];
