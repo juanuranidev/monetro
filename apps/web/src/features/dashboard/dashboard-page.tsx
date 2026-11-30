@@ -96,7 +96,6 @@ export function DashboardPage() {
     const { w, h } = DASHBOARD_CARDS[key];
     // y enorme: la grilla lo compacta al final.
     setDraft((d) => [...(d ?? []), { cardKey: key, x: 0, y: 9999, w, h }]);
-    setAdding(false);
   };
 
   return (

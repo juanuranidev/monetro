@@ -5,6 +5,7 @@ import {
   type DashboardGroup,
 } from '@monetro/shared';
 import { Check, Plus } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,7 +17,17 @@ import {
 import { cn } from '@/lib/utils';
 
 type PreviewKind =
-  'kpis' | 'bars' | 'area' | 'list' | 'rank' | 'heat' | 'progress' | 'donut' | 'table';
+  | 'kpis'
+  | 'kpi'
+  | 'bars'
+  | 'signed'
+  | 'area'
+  | 'list'
+  | 'rank'
+  | 'heat'
+  | 'progress'
+  | 'donut'
+  | 'table';
 
 const KIND: Record<DashboardCardKey, PreviewKind> = {
   summary: 'kpis',
@@ -29,54 +40,73 @@ const KIND: Record<DashboardCardKey, PreviewKind> = {
   by_category: 'rank',
   activity_heatmap: 'heat',
   cards_vs_limit: 'progress',
-  income_only: 'area',
-  expense_only: 'area',
+  income_only: 'kpi',
+  expense_only: 'kpi',
   expense_donut: 'donut',
   income_donut: 'donut',
   category_evolution: 'bars',
-  net_by_month: 'bars',
+  net_by_month: 'signed',
   income_vs_expense_by_month: 'bars',
   monthly_table: 'table',
   capital_evolution: 'area',
-  fixed_deposits_total: 'kpis',
+  fixed_deposits_total: 'kpi',
   fixed_deposits_upcoming: 'list',
   fixed_deposits_by_bank: 'rank',
 };
 
-const HEIGHTS = [38, 62, 28, 74, 50, 86, 44, 66, 34, 58];
+/* Datos de ejemplo fijos: no salen de la API, así que la preview es igual para todos. */
+const BARS = [38, 62, 28, 74, 50, 86, 44, 66, 34, 58, 70, 46];
+const SIGNED = [30, -18, 42, -10, 56, -24, 22, 48, -12, 38, 26, -8];
+const AREA_LINE = 'M0 30 L17 26 L34 28 L51 19 L68 16 L84 10 L100 6';
+const AREA_FILL = `${AREA_LINE} L100 40 L0 40 Z`;
 const HEAT = ['bg-muted', 'bg-negative/20', 'bg-negative/45', 'bg-negative/80'];
+const BAR_TONE = ['bg-primary/60', 'bg-negative/60'];
 
-/** Dibujo esquemático de la card: da la idea de qué muestra sin pedir datos. */
+/** Etiqueta de ejemplo para ejes y filas, en tipografía chica. */
+const Tag = ({ children, className }: { children: string; className?: string }) => (
+  <span className={cn('text-[10px] leading-none text-muted-foreground tabular-nums', className)}>
+    {children}
+  </span>
+);
+
+/** Vista previa con datos de ejemplo: muestra la forma real de cada card, sin pedir datos. */
 function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
   const kind = KIND[cardKey];
-  const barColor =
-    cardKey === 'income_pro'
-      ? 'bg-primary/60'
-      : cardKey === 'expense_pro'
-        ? 'bg-negative/60'
+  const tone =
+    cardKey === 'income_pro' || cardKey === 'income_only'
+      ? 'primary'
+      : cardKey === 'expense_pro' || cardKey === 'expense_only'
+        ? 'negative'
         : null;
   return (
-    <div aria-hidden className="h-20 overflow-hidden rounded-md bg-muted/50 p-2.5">
+    <div
+      aria-hidden
+      className="flex h-40 flex-col justify-between overflow-hidden rounded-lg border bg-muted/40 p-3"
+    >
       {kind === 'kpis' && (
-        <div className="grid h-full grid-rows-[auto_1fr] gap-2">
-          <div className="flex gap-2">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className={cn('h-3 flex-1 rounded-sm', i === 0 ? 'bg-primary/40' : 'bg-border')}
-              />
+        <div className="grid h-full grid-rows-[auto_1fr] gap-3">
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              ['Ingresos', '$ 1,8 M', 'text-primary'],
+              ['Gastos', '$ 1,2 M', 'text-negative'],
+              ['Neto', '$ 0,6 M', 'text-foreground'],
+            ].map(([label, value, color]) => (
+              <div key={label} className="grid gap-0.5">
+                <Tag>{label}</Tag>
+                <span className={cn('text-sm font-semibold tabular-nums', color)}>{value}</span>
+              </div>
             ))}
           </div>
-          <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="size-full">
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="size-full">
             <path
-              d="M0 26 L20 20 L40 22 L60 12 L80 14 L100 4"
+              d={AREA_LINE}
               fill="none"
               className="stroke-primary"
               strokeWidth="1.5"
               vectorEffect="non-scaling-stroke"
             />
             <path
-              d="M0 28 L25 24 L50 20 L75 18 L100 14"
+              d="M0 34 L17 31 L34 33 L51 27 L68 25 L84 22 L100 20"
               fill="none"
               className="stroke-muted-foreground/50"
               strokeDasharray="3 3"
@@ -86,28 +116,85 @@ function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
           </svg>
         </div>
       )}
-      {kind === 'bars' && (
-        <div className="flex h-full items-end gap-1.5">
-          {HEIGHTS.map((h, i) => (
+      {kind === 'kpi' && (
+        <>
+          <div className="grid gap-0.5">
+            <Tag>{cardKey === 'fixed_deposits_total' ? 'Valor de hoy' : 'Total del período'}</Tag>
             <span
-              key={i}
-              style={{ height: `${h}%` }}
               className={cn(
-                'flex-1 rounded-t-sm',
-                barColor ?? (i % 2 ? 'bg-negative/60' : 'bg-primary/60'),
+                'text-lg font-semibold tabular-nums',
+                tone === 'primary' && 'text-primary',
+                tone === 'negative' && 'text-negative',
               )}
+            >
+              {cardKey === 'fixed_deposits_total'
+                ? '$ 4,2 M'
+                : tone === 'negative'
+                  ? '$ 1,2 M'
+                  : '$ 1,8 M'}
+            </span>
+            <Tag className="text-[10px]">
+              {cardKey === 'fixed_deposits_total'
+                ? '+ $ 186 k de interés'
+                : '▲ 12% vs. período anterior'}
+            </Tag>
+          </div>
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-14 w-full">
+            <path
+              d={AREA_FILL}
+              className={tone === 'negative' ? 'fill-negative/15' : 'fill-primary/15'}
             />
-          ))}
+            <path
+              d={AREA_LINE}
+              fill="none"
+              className={tone === 'negative' ? 'stroke-negative' : 'stroke-primary'}
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </>
+      )}
+      {kind === 'bars' && (
+        <>
+          <div className="flex h-full items-end gap-1.5">
+            {BARS.map((h, i) => (
+              <span
+                key={i}
+                style={{ height: `${h}%` }}
+                className={cn(
+                  'flex-1 rounded-t-sm',
+                  tone === 'primary' && 'bg-primary/60',
+                  tone === 'negative' && 'bg-negative/60',
+                  !tone && (BAR_TONE[i % 2] ?? 'bg-primary/60'),
+                )}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {kind === 'signed' && (
+        <div className="relative flex h-full items-center">
+          <span className="absolute inset-x-0 top-1/2 h-px bg-border" />
+          <div className="flex h-full w-full items-center gap-1.5">
+            {SIGNED.map((v, i) => (
+              <span key={i} className="relative flex h-full flex-1 flex-col justify-center">
+                <span
+                  style={{ height: `${Math.abs(v)}%` }}
+                  className={cn(
+                    'absolute left-0 right-0 rounded-sm',
+                    v >= 0 ? 'bottom-1/2 bg-primary/60' : 'top-1/2 bg-negative/60',
+                  )}
+                />
+              </span>
+            ))}
+          </div>
         </div>
       )}
       {kind === 'area' && (
-        <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="size-full">
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="size-full">
+          <path d={AREA_FILL} className="fill-primary/15" />
           <path
-            d="M0 24 L20 20 L40 22 L60 14 L80 10 L100 6 L100 30 L0 30 Z"
-            className="fill-primary/15"
-          />
-          <path
-            d="M0 24 L20 20 L40 22 L60 14 L80 10 L100 6"
+            d={AREA_LINE}
             fill="none"
             className="stroke-primary"
             strokeWidth="1.5"
@@ -117,29 +204,37 @@ function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
       )}
       {kind === 'list' && (
         <div className="grid h-full content-between">
-          {[0, 1, 2].map((i) => (
+          {[0, 1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="size-3 rounded-full bg-border" />
-              <span className="h-2 flex-1 rounded-sm bg-border" />
               <span
                 className={cn(
-                  'h-2 w-8 rounded-sm',
-                  cardKey === 'pending_review' ? 'bg-warning/50' : 'bg-muted-foreground/30',
+                  'size-2.5 shrink-0 rounded-full',
+                  cardKey === 'pending_review' ? 'bg-warning/70' : 'bg-border',
                 )}
               />
+              <span className="h-2 flex-1 rounded-sm bg-border" />
+              <span className="h-2 w-10 rounded-sm bg-muted-foreground/30" />
             </div>
           ))}
         </div>
       )}
       {kind === 'rank' && (
         <div className="grid h-full content-between">
-          {[90, 62, 40, 24].map((w) => (
-            <span key={w} className="h-1 rounded-full bg-border">
-              <span
-                className="block h-full rounded-full bg-primary/70"
-                style={{ width: `${w}%` }}
-              />
-            </span>
+          {[90, 66, 44, 26].map((w, i) => (
+            <div key={w} className="flex items-center gap-2">
+              <span className="h-2 w-12 shrink-0 rounded-sm bg-border" />
+              <span className="h-2 flex-1 rounded-full bg-border">
+                <span
+                  className={cn(
+                    'block h-full rounded-full',
+                    i === 0 && cardKey === 'fixed_deposits_by_bank'
+                      ? 'bg-primary'
+                      : 'bg-primary/70',
+                  )}
+                  style={{ width: `${w}%` }}
+                />
+              </span>
+            </div>
           ))}
         </div>
       )}
@@ -151,35 +246,98 @@ function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
         </div>
       )}
       {kind === 'donut' && (
-        <div className="grid h-full place-items-center">
-          <span
-            className={cn(
-              'size-16 rounded-full border-[12px]',
-              cardKey === 'income_donut' ? 'border-primary/60' : 'border-negative/60',
-            )}
-            style={{ borderRightColor: 'transparent', borderBottomColor: 'transparent' }}
-          />
+        <div className="flex h-full items-center gap-4">
+          <svg viewBox="0 0 36 36" className="size-24 shrink-0 -rotate-90">
+            <circle
+              r="15.9"
+              cx="18"
+              cy="18"
+              pathLength="100"
+              fill="none"
+              strokeWidth="5"
+              className="stroke-primary"
+              strokeDasharray="38 62"
+            />
+            <circle
+              r="15.9"
+              cx="18"
+              cy="18"
+              pathLength="100"
+              fill="none"
+              strokeWidth="5"
+              className="stroke-primary/60"
+              strokeDasharray="24 76"
+              strokeDashoffset="-38"
+            />
+            <circle
+              r="15.9"
+              cx="18"
+              cy="18"
+              pathLength="100"
+              fill="none"
+              strokeWidth="5"
+              className="stroke-negative/50"
+              strokeDasharray="20 80"
+              strokeDashoffset="-62"
+            />
+            <circle
+              r="15.9"
+              cx="18"
+              cy="18"
+              pathLength="100"
+              fill="none"
+              strokeWidth="5"
+              className="stroke-muted-foreground/40"
+              strokeDasharray="18 82"
+              strokeDashoffset="-82"
+            />
+          </svg>
+          <div className="grid flex-1 gap-2">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className="h-2 rounded-sm bg-border"
+                style={{ width: `${88 - i * 22}%` }}
+              />
+            ))}
+          </div>
         </div>
       )}
       {kind === 'table' && (
         <div className="grid h-full content-between">
-          {[0, 1, 2, 3].map((i) => (
-            <span
-              key={i}
-              className={cn('h-1.5 rounded-sm', i === 3 ? 'bg-border' : 'bg-border/70')}
-            />
+          <div className="grid grid-cols-4 gap-2 border-b pb-1.5">
+            {['Mes', 'Ingresos', 'Gastos', 'Neto'].map((h) => (
+              <Tag key={h}>{h}</Tag>
+            ))}
+          </div>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="grid grid-cols-4 gap-2">
+              <span className="h-1.5 rounded-sm bg-border" />
+              <span className="h-1.5 rounded-sm bg-primary/40" />
+              <span className="h-1.5 rounded-sm bg-negative/40" />
+              <span className="h-1.5 rounded-sm bg-border" />
+            </div>
           ))}
         </div>
       )}
       {kind === 'progress' && (
-        <div className="grid h-full content-around gap-1">
-          {[78, 32].map((w) => (
-            <span key={w} className="h-2 rounded-full bg-border">
-              <span
-                className="block h-full rounded-full bg-primary/70"
-                style={{ width: `${w}%` }}
-              />
-            </span>
+        <div className="grid h-full content-around gap-3">
+          {[
+            [78, 'Visa'],
+            [32, 'Mastercard'],
+          ].map(([w, name]) => (
+            <div key={name} className="grid gap-1">
+              <Tag>{String(name)}</Tag>
+              <span className="h-2 rounded-full bg-border">
+                <span
+                  className={cn(
+                    'block h-full rounded-full',
+                    Number(w) > 70 ? 'bg-negative/70' : 'bg-primary/70',
+                  )}
+                  style={{ width: `${w}%` }}
+                />
+              </span>
+            </div>
           ))}
         </div>
       )}
@@ -201,29 +359,48 @@ export function AddCardDialog({
   const keys = Object.keys(DASHBOARD_CARDS) as DashboardCardKey[];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Agregar card</DialogTitle>
-          <DialogDescription>Se suma al borrador; guardás desde el tablero.</DialogDescription>
+      <DialogContent className="flex h-dvh max-h-dvh w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[90vh] sm:max-w-6xl sm:rounded-xl">
+        <DialogHeader className="shrink-0 border-b p-4 pr-12 sm:p-6">
+          <DialogTitle>Agregar cards</DialogTitle>
+          <DialogDescription>
+            Podés sumar varias seguidas; quedan en el borrador hasta que guardes el tablero. Las
+            previews usan datos de ejemplo.
+          </DialogDescription>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {added.length} de {keys.length} en el tablero
+          </span>
         </DialogHeader>
-        <div className="grid gap-6">
+        <div className="grid min-h-0 flex-1 gap-8 overflow-y-auto p-4 sm:p-6">
           {(Object.keys(DASHBOARD_GROUPS) as DashboardGroup[]).map((group) => (
             <section key={group} className="grid gap-3">
               <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {DASHBOARD_GROUPS[group]}
               </h3>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {keys
                   .filter((k) => DASHBOARD_CARDS[k].group === group)
                   .map((key) => {
                     const done = added.includes(key);
                     const meta = DASHBOARD_CARDS[key];
                     return (
-                      <div key={key} className="grid gap-3 rounded-xl border p-3">
+                      <div
+                        key={key}
+                        className={cn(
+                          'grid gap-3 rounded-xl border p-3 transition-colors',
+                          done && 'border-primary/40 bg-primary/5',
+                        )}
+                      >
                         <Preview cardKey={key} />
                         <div className="flex items-start justify-between gap-3">
-                          <div className="grid gap-0.5">
-                            <span className="font-medium">{meta.title}</span>
+                          <div className="grid min-w-0 gap-1">
+                            <span className="flex flex-wrap items-center gap-2 font-medium">
+                              {meta.title}
+                              {done && (
+                                <Badge variant="secondary" className="text-primary">
+                                  <Check className="size-3" /> En el tablero
+                                </Badge>
+                              )}
+                            </span>
                             <span className="text-xs text-muted-foreground">
                               {meta.description}
                             </span>
@@ -233,9 +410,17 @@ export function AddCardDialog({
                             variant={done ? 'ghost' : 'outline'}
                             disabled={done}
                             onClick={() => onAdd(key)}
-                            aria-label={done ? `${meta.title} ya está` : `Agregar ${meta.title}`}
+                            className="shrink-0"
                           >
-                            {done ? <Check /> : <Plus />}
+                            {done ? (
+                              <>
+                                <Check /> Agregada
+                              </>
+                            ) : (
+                              <>
+                                <Plus /> Agregar
+                              </>
+                            )}
                           </Button>
                         </div>
                       </div>
