@@ -33,7 +33,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-12 text-center">
+    <div className="flex flex-col items-center rounded-xl border border-dashed bg-muted/20 px-6 py-12 text-center">
       <div className="mb-4 grid size-12 place-items-center rounded-full bg-primary/10 text-primary [&_svg]:size-6">
         {icon}
       </div>
