@@ -51,17 +51,25 @@ export function CardDetailPage() {
         </Link>
       </Button>
 
-      <div data-tutorial="card-summary" className="mb-8 flex flex-wrap items-center gap-4">
+      <div
+        data-tutorial="card-summary"
+        className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
+      >
         <CardChip card={card} />
-        <div className="grid flex-1 gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{card.name}</h1>
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em]">
+            {card.name}
+          </h1>
           <span className="text-sm text-muted-foreground">
             {LABELS.cardBrand[card.brand]} · {LABELS.cardLevel[card.level]}
             {card.lastFour && ` · terminada en ${card.lastFour}`}
           </span>
         </div>
         <div className="flex gap-2">
-          <Button data-tutorial="card-new" onClick={() => openDialog({ kind: 'transaction', accountId })}>
+          <Button
+            data-tutorial="card-new"
+            onClick={() => openDialog({ kind: 'transaction', accountId })}
+          >
             <Plus /> Movimiento
           </Button>
           <CardMenu card={card} />
@@ -69,7 +77,10 @@ export function CardDetailPage() {
       </div>
 
       <div className="grid gap-6">
-        <MonthPicker value={month} onChange={setMonth} />
+        <div className="flex items-center justify-between gap-3 border-t pt-6">
+          <span className="text-sm font-medium">Consumos</span>
+          <MonthPicker value={month} onChange={setMonth} />
+        </div>
         <MovementsPanel
           filters={{ ...monthRange(month), creditCardId: card.id }}
           empty={
@@ -78,7 +89,10 @@ export function CardDetailPage() {
               title="Sin consumos este mes"
               description="Los consumos con esta tarjeta se pagan con el resumen: no mueven el saldo de la cuenta hasta entonces."
               action={
-                <Button data-tutorial="card-new" onClick={() => openDialog({ kind: 'transaction', accountId })}>
+                <Button
+                  data-tutorial="card-new"
+                  onClick={() => openDialog({ kind: 'transaction', accountId })}
+                >
                   <Plus /> Nuevo movimiento
                 </Button>
               }
