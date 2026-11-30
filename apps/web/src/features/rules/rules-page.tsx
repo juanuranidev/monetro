@@ -140,7 +140,7 @@ function RuleRow({
   );
 
   return (
-    <div className={cn('flex items-center gap-3 px-4 py-3', !rule.enabled && 'opacity-60')}>
+    <div className={cn('flex items-center gap-3 px-5 py-3', !rule.enabled && 'opacity-60')}>
       <span className="w-5 text-center text-sm text-muted-foreground tabular-nums">{position}</span>
       <div className="grid min-w-0 flex-1 gap-0.5">
         <span className="truncate font-medium">{rule.name}</span>
