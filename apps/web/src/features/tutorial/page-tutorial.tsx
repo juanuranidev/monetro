@@ -132,73 +132,77 @@ function TutorialCallout({
   }, [current.target, step]);
 
   return (
-    <div
-      ref={card}
-      role="dialog"
-      aria-label={`Tutorial: ${screen}`}
-      className="fixed z-50 grid w-[min(22rem,calc(100vw-2rem))] gap-3 rounded-lg bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10"
-      style={{
-        top: pos?.top ?? 0,
-        left: pos?.left ?? 0,
-        visibility: pos ? 'visible' : 'hidden',
-      }}
-    >
-      {pos?.arrow !== undefined && (
-        <span
-          aria-hidden
-          className="absolute size-3 rotate-45 bg-popover"
-          style={{ left: pos.arrow - 6, ...(pos.below ? { top: -6 } : { bottom: -6 }) }}
-        />
-      )}
+    <>
+      {/* Fondo oscuro que bloquea los clics fuera del globo: el tutorial se cierra con X, Escape o "Saltar". */}
+      <div aria-hidden className="fixed inset-0 z-40 bg-black/50" />
+      <div
+        ref={card}
+        role="dialog"
+        aria-label={`Tutorial: ${screen}`}
+        className="fixed z-50 grid w-[min(22rem,calc(100vw-2rem))] gap-3 rounded-lg bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10"
+        style={{
+          top: pos?.top ?? 0,
+          left: pos?.left ?? 0,
+          visibility: pos ? 'visible' : 'hidden',
+        }}
+      >
+        {pos?.arrow !== undefined && (
+          <span
+            aria-hidden
+            className="absolute size-3 rotate-45 bg-popover"
+            style={{ left: pos.arrow - 6, ...(pos.below ? { top: -6 } : { bottom: -6 }) }}
+          />
+        )}
 
-      <Progress value={((step + 1) / steps.length) * 100} />
+        <Progress value={((step + 1) / steps.length) * 100} />
 
-      <div className="flex items-start gap-2">
-        <div className="grid min-w-0 flex-1 gap-1">
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lightbulb className="size-3.5" />
-            {screen} · Paso {step + 1} de {steps.length}
-          </span>
-          <span className="text-base leading-snug font-medium">{current.title}</span>
-        </div>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Cerrar tutorial">
-          <X />
-        </Button>
-      </div>
-
-      <p className="leading-relaxed text-muted-foreground">{current.body}</p>
-
-      {current.example && (
-        <div className="grid gap-0.5 rounded-lg border bg-muted/40 p-2.5">
-          <span className="text-xs font-medium text-muted-foreground">Ejemplo</span>
-          <span>{current.example}</span>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={onSkipAll}>
-          Saltar tutorial
-        </Button>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onStep(Math.max(0, step - 1))}
-            disabled={step === 0}
-          >
-            <ChevronLeft /> Atrás
+        <div className="flex items-start gap-2">
+          <div className="grid min-w-0 flex-1 gap-1">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Lightbulb className="size-3.5" />
+              {screen} · Paso {step + 1} de {steps.length}
+            </span>
+            <span className="text-base leading-snug font-medium">{current.title}</span>
+          </div>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Cerrar tutorial">
+            <X />
           </Button>
-          {isLast ? (
-            <Button size="sm" onClick={onClose}>
-              <Check /> Listo
+        </div>
+
+        <p className="leading-relaxed text-muted-foreground">{current.body}</p>
+
+        {current.example && (
+          <div className="grid gap-0.5 rounded-lg border bg-muted/40 p-2.5">
+            <span className="text-xs font-medium text-muted-foreground">Ejemplo</span>
+            <span>{current.example}</span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button variant="ghost" size="sm" onClick={onSkipAll}>
+            Saltar tutorial
+          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onStep(Math.max(0, step - 1))}
+              disabled={step === 0}
+            >
+              <ChevronLeft /> Atrás
             </Button>
-          ) : (
-            <Button size="sm" onClick={() => onStep(step + 1)}>
-              Siguiente <ChevronRight />
-            </Button>
-          )}
+            {isLast ? (
+              <Button size="sm" onClick={onClose}>
+                <Check /> Listo
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => onStep(step + 1)}>
+                Siguiente <ChevronRight />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
