@@ -1,9 +1,11 @@
 import type { Currency } from '@monetro/shared';
 import NumberFlow from '@number-flow/react';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Monto animado. `signed` muestra + / − y colorea según el signo.
+ * Monto animado. Arranca en 0 y sube al valor real al montarse, así se ve la animación también
+ * en la primera carga. Después anima cada cambio. `signed` muestra + / − y colorea según el signo.
  * Convierte a number solo para mostrar; el cálculo real se hace con strings decimales en la API.
  */
 export function Money({
@@ -18,9 +20,11 @@ export function Money({
   className?: string;
 }) {
   const value = Number(amount);
+  const [shown, setShown] = useState(0);
+  useEffect(() => setShown(value), [value]);
   return (
     <NumberFlow
-      value={value}
+      value={shown}
       locales="es-AR"
       format={{
         style: 'currency',
