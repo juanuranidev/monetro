@@ -28,12 +28,6 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
         example: 'La card de gastos por categoría te dice en qué se va la plata del período.',
       },
       {
-        target: 'dashboard-currency',
-        title: 'Moneda',
-        body: 'ARS y USD cambian la moneda de todo el resumen. Lo que está en USD se convierte con el dólar de Ámbito.',
-        example: 'Con USD ves el mes en dólares, aunque cobres en pesos.',
-      },
-      {
         target: 'dashboard-period',
         title: 'Período',
         body: 'Elige el rango que se analiza. Cada número se compara con el tramo anterior y la flecha te muestra si subió o bajó.',

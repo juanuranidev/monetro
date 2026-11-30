@@ -10,6 +10,7 @@ import {
   type DashboardCardKey,
   type DashboardLayout,
   DEFAULT_DASHBOARD_LAYOUT,
+  LABELS,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutGrid, Pencil, Plus, RotateCcw, WalletCards } from 'lucide-react';
@@ -25,7 +26,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import {
@@ -49,15 +49,14 @@ export function DashboardPage() {
   const openDialog = useOpenDialog();
   const [preset, setPreset] = useState<RangePreset>('month');
   const [range, setRange] = useState<DateRange>(() => presetRange('month'));
-  const [currencyChoice, setCurrency] = useState<Currency | null>(null);
   const [draft, setDraft] = useState<DashboardLayout | null>(null);
   const [adding, setAdding] = useState(false);
 
   const { data: accounts = [], isPending: loadingAccounts } = useQuery(accountsQuery);
   const { data: saved } = useQuery(dashboardLayoutQuery);
-  const currency =
-    currencyChoice ?? CURRENCIES.find((c) => accounts.some((a) => a.currency === c)) ?? 'ARS';
-  const { data } = useQuery(dashboardDataQuery({ currency, ...range }));
+  // Una sección por moneda en la que el usuario tiene cuentas: cada valor en su moneda, sin convertir.
+  const present = CURRENCIES.filter((c) => accounts.some((a) => a.currency === c));
+  const currencies: Currency[] = present.length > 0 ? present : ['ARS'];
   const save = useApiMutation(
     (layout: DashboardLayout) => api('/users/me/dashboard', { method: 'PUT', body: layout }),
     [['dashboard-layout']],
@@ -137,21 +136,6 @@ export function DashboardPage() {
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={currency}
-          onValueChange={(v) => v && setCurrency(v as Currency)}
-          aria-label="Moneda"
-          data-tutorial="dashboard-currency"
-          className="rounded-full"
-        >
-          {CURRENCIES.map((c) => (
-            <ToggleGroupItem key={c} value={c} className="px-3">
-              {c}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {preset === 'custom' && (
             <div className="flex items-center gap-1.5">
@@ -206,13 +190,19 @@ export function DashboardPage() {
           }
         />
       ) : (
-        <div data-tutorial="dashboard-cards">
-          <DashboardGrid
-            layout={layout}
-            editing={editing}
-            onChange={setDraft}
-            ctx={{ data, currency, vs: comparisonLabel(range), ...range }}
-          />
+        <div data-tutorial="dashboard-cards" className="grid gap-10">
+          {/* En edición se arma la disposición una sola vez; al guardar se ve en cada moneda. */}
+          {(editing ? currencies.slice(0, 1) : currencies).map((currency) => (
+            <CurrencySection
+              key={currency}
+              currency={currency}
+              titled={currencies.length > 1}
+              layout={layout}
+              editing={editing}
+              onChange={setDraft}
+              range={range}
+            />
+          ))}
         </div>
       )}
 
@@ -226,3 +216,36 @@ export function DashboardPage() {
   );
 }
 
+/** El dashboard de una moneda: sus datos sin convertir y la misma disposición de cards. */
+function CurrencySection({
+  currency,
+  titled,
+  layout,
+  editing,
+  onChange,
+  range,
+}: {
+  currency: Currency;
+  titled: boolean;
+  layout: DashboardLayout;
+  editing: boolean;
+  onChange: (layout: DashboardLayout) => void;
+  range: DateRange;
+}) {
+  const { data } = useQuery(dashboardDataQuery({ currency, convert: 'false', ...range }));
+  return (
+    <section className="grid gap-3">
+      {titled && (
+        <h2 className="text-sm font-medium text-muted-foreground">
+          {LABELS.currency[currency]} · {currency}
+        </h2>
+      )}
+      <DashboardGrid
+        layout={layout}
+        editing={editing}
+        onChange={onChange}
+        ctx={{ data, currency, vs: comparisonLabel(range), ...range }}
+      />
+    </section>
+  );
+}

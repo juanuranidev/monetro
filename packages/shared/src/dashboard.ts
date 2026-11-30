@@ -290,6 +290,8 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = [
 export const yearlyQuerySchema = z.object({
   currency: currencySchema,
   year: z.coerce.number().int().min(1900).max(2100),
+  /** "false": solo cuenta lo que está en `currency`, sin convertir lo de la otra moneda. */
+  convert: z.enum(['true', 'false']).default('true'),
   /** Sin categoría, la card usa la primera que creó el usuario. */
   categoryId: z.uuid().optional(),
 });
@@ -326,6 +328,8 @@ export const dashboardQuerySchema = z
     currency: currencySchema,
     from: dateSchema,
     to: dateSchema,
+    /** "false": solo cuenta lo que está en `currency`, sin convertir lo de la otra moneda. */
+    convert: z.enum(['true', 'false']).default('true'),
   })
   .refine((q) => q.from <= q.to, { message: 'El rango está al revés', path: ['to'] });
 export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;

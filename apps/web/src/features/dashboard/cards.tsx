@@ -1049,7 +1049,7 @@ function YearPicker({
 
 function useYear(ctx: CardContext, categoryId?: string) {
   const [year, setYear] = useState(() => Number(ctx.to.slice(0, 4)));
-  const query = useQuery(yearlyDataQuery({ currency: ctx.currency, year, categoryId }));
+  const query = useQuery(yearlyDataQuery({ currency: ctx.currency, year, categoryId, convert: 'false' }));
   return { year, setYear, query, data: query.data };
 }
 

@@ -54,7 +54,7 @@ export class ReportingController {
     @UserId() userId: string,
     @Query({ schema: dashboardQuerySchema }) query: DashboardQuery,
   ) {
-    const rate = this.currencies.dollarRate();
+    const rate = query.convert === 'true' ? this.currencies.dollarRate() : null;
     const [data, deposits] = await Promise.all([
       dashboardData(this.db, userId, query, rate),
       this.fixedDeposits.list(userId),
@@ -79,6 +79,11 @@ export class ReportingController {
   /** Año calendario de una moneda: meses, saldo al cierre y la categoría pedida. */
   @Get('yearly')
   yearly(@UserId() userId: string, @Query({ schema: yearlyQuerySchema }) query: YearlyQuery) {
-    return yearlyData(this.db, userId, query, this.currencies.dollarRate());
+    return yearlyData(
+      this.db,
+      userId,
+      query,
+      query.convert === 'true' ? this.currencies.dollarRate() : null,
+    );
   }
 }
