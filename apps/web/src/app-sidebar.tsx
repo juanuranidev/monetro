@@ -49,22 +49,17 @@ import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { accountsQuery, balancesQuery, dollarRateQuery } from '@/lib/queries';
 
-const NAV = [
-  {
-    label: 'General',
-    items: [
-      { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-      { to: '/movimientos', label: 'Movimientos', icon: ListOrdered, exact: false },
-    ],
-  },
-  {
-    label: 'Gestión',
-    items: [
-      { to: '/categorias', label: 'Categorías', icon: Tags, exact: false },
-      { to: '/reglas', label: 'Reglas', icon: Workflow, exact: false },
-      { to: '/configuracion', label: 'Configuración', icon: Settings, exact: false },
-    ],
-  },
+const DASHBOARD = { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true } as const;
+const MOVEMENTS = {
+  to: '/movimientos',
+  label: 'Movimientos',
+  icon: ListOrdered,
+  exact: false,
+} as const;
+const MORE = [
+  { to: '/categorias', label: 'Categorías', icon: Tags, exact: false },
+  { to: '/reglas', label: 'Reglas', icon: Workflow, exact: false },
+  { to: '/configuracion', label: 'Configuración', icon: Settings, exact: false },
 ] as const;
 
 const initials = (name: string) =>
@@ -77,13 +72,12 @@ const initials = (name: string) =>
 export function AppSidebar() {
   const openCommand = useOpenCommandMenu();
   const { isMobile, setOpenMobile } = useSidebar();
-  const matchRoute = useMatchRoute();
   const closeMobile = () => isMobile && setOpenMobile(false);
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenu>
+      <SidebarHeader className="pb-0">
+        <SidebarMenu className="gap-2">
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link to="/" onClick={closeMobile}>
@@ -111,34 +105,19 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {NAV.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.label === 'Gestión' && (
-                  <>
-                    <AccountsMenu onNavigate={closeMobile} />
-                    <FixedDepositsMenu onNavigate={closeMobile} />
-                  </>
-                )}
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.to}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={!!matchRoute({ to: item.to, fuzzy: !item.exact })}
-                      tooltip={item.label}
-                    >
-                      <Link to={item.to} onClick={closeMobile}>
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        <SidebarGroup className="pt-2">
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <NavLink item={DASHBOARD} onNavigate={closeMobile} />
+              <AccountsMenu onNavigate={closeMobile} />
+              <NavLink item={MOVEMENTS} onNavigate={closeMobile} />
+              <FixedDepositsMenu onNavigate={closeMobile} />
+              {MORE.map((item) => (
+                <NavLink key={item.to} item={item} onNavigate={closeMobile} />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
@@ -150,7 +129,32 @@ export function AppSidebar() {
   );
 }
 
-/** Cuentas dentro de Gestión: cada cuenta es un subitem con su saldo. La flecha las colapsa. */
+/** Un item simple del menú: ícono y nombre, marcado cuando es la pantalla actual. */
+function NavLink({
+  item,
+  onNavigate,
+}: {
+  item: { to: string; label: string; icon: typeof LayoutDashboard; exact: boolean };
+  onNavigate: () => void;
+}) {
+  const matchRoute = useMatchRoute();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={!!matchRoute({ to: item.to, fuzzy: !item.exact })}
+        tooltip={item.label}
+      >
+        <Link to={item.to} onClick={onNavigate}>
+          <item.icon />
+          <span>{item.label}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+/** Cuentas, con cada cuenta: cada cuenta es un subitem con su saldo. La flecha las colapsa. */
 function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
   const openDialog = useOpenDialog();
   const matchRoute = useMatchRoute();
@@ -210,7 +214,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
                       {balance === undefined ? (
                         '—'
                       ) : (
-                        <Money amount={balance} currency={account.currency} />
+                        <Money amount={balance} currency={account.currency} animate="change" />
                       )}
                     </span>
                   </span>
