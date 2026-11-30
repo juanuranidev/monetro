@@ -51,6 +51,10 @@ export interface FixedDeposit {
   accountId: string;
   accountName: string;
   accountEmoji: string;
+  /** Banco de la cuenta de origen. Null si la cuenta no tiene banco. */
+  bankId: string | null;
+  bankName: string | null;
+  bankEmoji: string | null;
   currency: Currency;
   label: string | null;
   principal: string;

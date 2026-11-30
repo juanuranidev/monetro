@@ -41,6 +41,11 @@ const fingerprintOf = (
 /** Medianoche en Buenos Aires: el movimiento cae en la fecha elegida. */
 const atBuenosAires = (date: string) => `${date}T00:00:00-03:00`;
 
+type Context = {
+  accounts: Map<string, { name: string; emoji: string; bankId: string | null }>;
+  banks: Map<string, { id: string; name: string; emoji: string }>;
+};
+
 @Injectable()
 export class FixedDepositsApi {
   constructor(
@@ -51,17 +56,16 @@ export class FixedDepositsApi {
   ) {}
 
   async list(userId: string): Promise<FixedDeposit[]> {
-    const [rows, accounts] = await Promise.all([
+    const [rows, ctx] = await Promise.all([
       this.db
         .select()
         .from(fixedDeposits)
         .where(and(eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt)))
         .orderBy(fixedDeposits.maturityDate),
-      this.accounts.listAccounts(userId),
+      this.context(userId),
     ]);
-    const byId = new Map(accounts.map((a) => [a.id, a]));
     const today = todayInBuenosAires();
-    return rows.map((row) => this.toDto(row, byId.get(row.accountId), today));
+    return rows.map((row) => this.toDto(row, ctx, today));
   }
 
   async create(userId: string, input: CreateFixedDepositInput): Promise<FixedDeposit> {
@@ -106,7 +110,7 @@ export class FixedDepositsApi {
           outflowTransactionId: outflow.id,
         })
         .returning();
-      return this.toDto(saved!, await this.accountOf(userId, account.accountId));
+      return this.toDto(saved!, await this.context(userId));
     } catch (error) {
       // Si no se pudo guardar el plazo fijo, no queda un movimiento huérfano.
       await this.transactions.remove(userId, outflow.id);
@@ -150,7 +154,7 @@ export class FixedDepositsApi {
       })
       .where(eq(fixedDeposits.id, id))
       .returning();
-    return this.toDto(saved!, await this.accountOf(userId, row.accountId));
+    return this.toDto(saved!, await this.context(userId));
   }
 
   /** Borra el plazo fijo y sus movimientos (soft delete). */
@@ -219,7 +223,9 @@ export class FixedDepositsApi {
 
   // --- internos
 
-  private toDto(row: Row, account: { name: string; emoji: string } | undefined, today = todayInBuenosAires()): FixedDeposit {
+  private toDto(row: Row, ctx: Context, today = todayInBuenosAires()): FixedDeposit {
+    const account = ctx.accounts.get(row.accountId);
+    const bank = account?.bankId ? ctx.banks.get(account.bankId) : undefined;
     const term = { principal: row.principal, tna: row.tna, startDate: row.startDate, maturityDate: row.maturityDate };
     const status = statusAt({ maturityDate: row.maturityDate, settledAt: row.settledAt, asOf: today });
     const accrued = interestAt({ ...term, asOf: today });
@@ -244,6 +250,9 @@ export class FixedDepositsApi {
       accountId: row.accountId,
       accountName: account?.name ?? 'Cuenta eliminada',
       accountEmoji: account?.emoji ?? '🏦',
+      bankId: bank?.id ?? null,
+      bankName: bank?.name ?? null,
+      bankEmoji: bank?.emoji ?? null,
       currency: row.currency,
       label: row.label,
       principal: principal.toFixed(4),
@@ -259,9 +268,16 @@ export class FixedDepositsApi {
     };
   }
 
-  private async accountOf(userId: string, accountId: string) {
-    const accounts = await this.accounts.listAccounts(userId);
-    return accounts.find((a) => a.id === accountId);
+  /** Cuentas y bancos del usuario, para armar el DTO sin una consulta por plazo fijo. */
+  private async context(userId: string): Promise<Context> {
+    const [accounts, banks] = await Promise.all([
+      this.accounts.listAccounts(userId),
+      this.banks.list(userId),
+    ]);
+    return {
+      accounts: new Map(accounts.map((a) => [a.id, a])),
+      banks: new Map(banks.map((b) => [b.id, b])),
+    };
   }
 
   private async findRow(userId: string, id: string): Promise<Row> {

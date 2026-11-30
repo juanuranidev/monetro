@@ -10,6 +10,7 @@ import { AppLayout } from './app-layout';
 import { AccountDetailPage } from './features/accounts/account-detail-page';
 import { CardDetailPage } from './features/accounts/card-detail-page';
 import { AccountsPage } from './features/accounts/accounts-page';
+import { FixedDepositsPage } from './features/fixed-deposits/fixed-deposits-page';
 import { CategoriesPage } from './features/categories/categories-page';
 import { DashboardPage } from './features/dashboard/dashboard-page';
 import { RulesPage } from './features/rules/rules-page';
@@ -81,6 +82,12 @@ const accountsRoute = createRoute({
   component: AccountsPage,
 });
 
+const fixedDepositsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/plazos-fijos',
+  component: FixedDepositsPage,
+});
+
 const rulesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/reglas',
@@ -110,6 +117,7 @@ export function createAppRouter(queryClient: QueryClient) {
         accountsRoute,
         accountDetailRoute,
         cardDetailRoute,
+        fixedDepositsRoute,
         categoriesRoute,
         rulesRoute,
         settingsRoute,

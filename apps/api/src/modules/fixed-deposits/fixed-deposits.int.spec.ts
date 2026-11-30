@@ -118,6 +118,8 @@ describe('plazos fijos', () => {
       .post(`/api/fixed-deposits/${vigente.id}/settle`, { amount: '1010' })
       .expect(400);
     expect(early.body.error.code).toBe('VALIDATION_ERROR');
+    // El plazo fijo lleva el banco de su cuenta de origen.
+    expect(vigente).toMatchObject({ bankId: santanderId, bankName: 'Banco Santander' });
 
     const vencido = (
       await as(auth)

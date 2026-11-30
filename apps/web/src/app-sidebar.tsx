@@ -249,6 +249,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
  */
 function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
   const openDialog = useOpenDialog();
+  const matchRoute = useMatchRoute();
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: deposits = [] } = useQuery(fixedDepositsQuery);
   const [open, setOpen] = useState(true);
@@ -258,9 +259,15 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
   return (
     <>
       <SidebarMenuItem>
-        <SidebarMenuButton tooltip="Plazos fijos" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <PiggyBank />
-          <span className="flex-1">Plazos fijos</span>
+        <SidebarMenuButton
+          asChild
+          isActive={!!matchRoute({ to: '/plazos-fijos' })}
+          tooltip="Plazos fijos"
+        >
+          <Link to="/plazos-fijos" onClick={onNavigate}>
+            <PiggyBank />
+            <span className="flex-1">Plazos fijos</span>
+          </Link>
         </SidebarMenuButton>
         {active.length > 0 && (
           <SidebarMenuAction
