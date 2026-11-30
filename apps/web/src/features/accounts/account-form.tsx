@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { amountInput, normalizeAmount } from '@/lib/format';
+import { amountInput, normalizeAmount, withAmountFormat } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
 
 const NEW_BANK = '__nuevo__';
@@ -160,7 +160,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         label="Saldo inicial"
         inputMode="decimal"
         error={errors.initialBalance?.message}
-        {...form.register('initialBalance', { setValueAs: normalizeAmount })}
+        {...withAmountFormat(form.register('initialBalance', { setValueAs: normalizeAmount }))}
       />
 
       <div className="grid gap-2">

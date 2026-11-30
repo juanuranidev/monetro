@@ -8,7 +8,7 @@ import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
 import { Money } from '@/components/money';
 import { api } from '@/lib/api';
-import { formatMoney, normalizeAmount } from '@/lib/format';
+import { formatMoney, normalizeAmount, withAmountFormat } from '@/lib/format';
 import { balancesQuery, useApiMutation } from '@/lib/queries';
 
 const schema = adjustBalanceSchema.pick({ bankBalance: true });
@@ -59,7 +59,7 @@ export function LevelAccountForm({ account, onDone }: { account: Account; onDone
         inputMode="decimal"
         placeholder="0,00"
         error={errors.bankBalance?.message}
-        {...form.register('bankBalance', { setValueAs: normalizeAmount })}
+        {...withAmountFormat(form.register('bankBalance', { setValueAs: normalizeAmount }))}
       />
       <p className="text-xs text-muted-foreground">
         Monetro crea un movimiento por la diferencia. Suma al saldo, pero no cuenta en las

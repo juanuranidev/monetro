@@ -23,7 +23,14 @@ import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { amountInput, fromDateInput, normalizeAmount, toDateInput, todayInput } from '@/lib/format';
+import {
+  amountInput,
+  fromDateInput,
+  normalizeAmount,
+  toDateInput,
+  todayInput,
+  withAmountFormat,
+} from '@/lib/format';
 import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
 import { TransactionOrigin } from './transaction-origin';
 import { cn } from '@/lib/utils';
@@ -200,7 +207,7 @@ export function TransactionForm({
               'w-full min-w-0 flex-1 bg-transparent py-3 text-3xl font-semibold tabular-nums outline-none placeholder:text-muted-foreground/50',
               income ? 'text-positive' : 'text-negative',
             )}
-            {...form.register('amount', { setValueAs: normalizeAmount })}
+            {...withAmountFormat(form.register('amount', { setValueAs: normalizeAmount }))}
           />
         </div>
         {errors.amount && (

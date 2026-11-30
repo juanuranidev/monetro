@@ -8,7 +8,7 @@ import { FormField } from '@/components/form-field';
 import { SelectField } from '@/components/select-field';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { normalizeAmount } from '@/lib/format';
+import { normalizeAmount, withAmountFormat } from '@/lib/format';
 import { accountsQuery, useApiMutation } from '@/lib/queries';
 
 type Values = z.input<typeof createFixedDepositSchema>;
@@ -79,7 +79,7 @@ export function FixedDepositForm({
           label="Monto colocado"
           inputMode="decimal"
           error={errors.principal?.message}
-          {...form.register('principal', { setValueAs: normalizeAmount })}
+          {...withAmountFormat(form.register('principal', { setValueAs: normalizeAmount }))}
         />
         <FormField
           label="TNA (%)"

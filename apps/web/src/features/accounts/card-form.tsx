@@ -14,7 +14,7 @@ import { FormField } from '@/components/form-field';
 import { SelectField } from '@/components/select-field';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { amountInput, normalizeAmount } from '@/lib/format';
+import { amountInput, normalizeAmount, withAmountFormat } from '@/lib/format';
 import { accountsQuery, useApiMutation } from '@/lib/queries';
 
 type Values = z.input<typeof createCreditCardSchema>;
@@ -113,7 +113,7 @@ export function CardForm({
           inputMode="decimal"
           placeholder="Opcional"
           error={errors.limit?.message}
-          {...form.register('limit', { setValueAs: emptyToNull })}
+          {...withAmountFormat(form.register('limit', { setValueAs: emptyToNull }))}
         />
       </div>
       <FormError error={save.error} />

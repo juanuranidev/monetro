@@ -23,12 +23,51 @@ export const fromDateInput = (date: string) => `${date}T12:00:00-03:00`;
 
 export const todayInput = () => toDateInput(new Date().toISOString());
 
-/** Para el input de monto: sin ceros de más y con máximo 2 decimales ("154254000.0000" → "154254000", "12.345" → "12.35"). */
-export const amountInput = (value: string | number) => String(Math.round(Number(value) * 100) / 100);
+/**
+ * Pasa lo que escribe el usuario a un string decimal con punto ("1.234,56" → "1234.56").
+ * Con coma, los puntos son separadores de miles. Sin coma, "1.500" cuenta como miles y "1.5" como decimal.
+ */
+export const normalizeAmount = (value: unknown) => {
+  if (typeof value !== 'string') return value;
+  const v = value.trim();
+  if (v.includes(',')) return v.replaceAll('.', '').replace(',', '.');
+  if (/^\d{1,3}(\.\d{3})+$/.test(v)) return v.replaceAll('.', '');
+  return v;
+};
 
-/** Acepta coma decimal ("1234,56"). */
-export const normalizeAmount = (value: unknown) =>
-  typeof value === 'string' ? value.trim().replace(',', '.') : value;
+/** Monto con separador de miles y coma decimal (es-AR), máximo 2 decimales. Si no es un número, lo deja como está. */
+export const formatAmountField = (value: string) => {
+  const n = Number(normalizeAmount(value));
+  if (value.trim() === '' || Number.isNaN(n)) return value;
+  return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(n);
+};
+
+/** Valor del formulario al editar: decimal con punto, máximo 2 decimales y sin ceros de más ("154254000.0000" → "154254000"). */
+export const amountInput = (value: string | number) =>
+  String(Math.round(Number(value) * 100) / 100);
+
+type Registered = {
+  onBlur: (e: { target: unknown; type?: unknown }) => unknown;
+  ref: (el: HTMLInputElement | null) => void;
+};
+
+/**
+ * Muestra el monto con separadores (es-AR) al cargar y al salir del campo. El valor del formulario
+ * sigue siendo el decimal con punto: solo cambia lo que se ve. Mientras se escribe no se toca.
+ */
+export const withAmountFormat = <T extends Registered>(reg: T): T => ({
+  ...reg,
+  ref: (el: HTMLInputElement | null) => {
+    reg.ref(el);
+    if (el && document.activeElement !== el) el.value = formatAmountField(el.value);
+  },
+  onBlur: (e: { target: unknown; type?: unknown }) => {
+    const result = reg.onBlur(e);
+    const input = e.target as HTMLInputElement;
+    input.value = formatAmountField(input.value);
+    return result;
+  },
+});
 
 /** "AAAA-MM" → rango del mes completo en hora de Argentina. */
 export function monthRange(month: string) {
