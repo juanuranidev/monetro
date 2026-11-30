@@ -8,8 +8,8 @@ export function TotalsStrip({ totals }: { totals: Totals[] }) {
   return (
     <div className="grid gap-3">
       {totals.map((t) => (
-        <Card key={t.currency} className="py-0">
-          <CardContent className="grid grid-cols-3 divide-x px-0">
+        <Card key={t.currency} className="py-0 shadow-none">
+          <CardContent className="grid grid-cols-1 divide-y px-0 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <Stat label={`Ingresos ${t.currency}`}>
               {t.income ? (
                 <Money amount={t.income} currency={t.currency} className="text-positive" />
@@ -32,9 +32,9 @@ export function TotalsStrip({ totals }: { totals: Totals[] }) {
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1 px-4 py-3">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="truncate text-base font-semibold sm:text-lg">{children}</span>
+    <div className="grid gap-1.5 px-5 py-4">
+      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <span className="truncate text-xl font-semibold tracking-tight tabular-nums">{children}</span>
     </div>
   );
 }

@@ -45,7 +45,7 @@ export function TransactionList({
         const balance = items[0]?.balanceAfter;
         return (
           <section key={day} aria-label={formatDay(day)} className="border-b last:border-b-0">
-            <h3 className="flex items-center justify-between gap-3 bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
+            <h3 className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 text-[13px] font-medium text-muted-foreground">
               <span>{formatDay(day)}</span>
               <span className="text-right tabular-nums">
                 {dayTotal(items)}
@@ -67,11 +67,11 @@ export function TransactionList({
                     key={t.id}
                     type="button"
                     onClick={() => openDialog({ kind: 'transaction', transaction: t })}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                    className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
                   >
                     <span
                       aria-hidden
-                      className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-lg"
+                      className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-base"
                     >
                       {category?.emoji ?? (t.type === 'income' ? '💰' : '🧾')}
                     </span>

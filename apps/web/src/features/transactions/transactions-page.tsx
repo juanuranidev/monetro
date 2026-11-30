@@ -70,7 +70,7 @@ export function TransactionsPage() {
               variant="outline"
               pressed={onlyPending}
               onPressedChange={setOnlyPending}
-              className="data-[state=on]:border-warning/50 data-[state=on]:bg-warning/10 data-[state=on]:text-warning"
+              className="rounded-full border-dashed data-[state=on]:border-solid data-[state=on]:border-warning/50 data-[state=on]:bg-warning/10 data-[state=on]:text-warning"
             >
               Pendientes ({pendingCount})
             </Toggle>
@@ -78,6 +78,7 @@ export function TransactionsPage() {
           <ToggleGroup
             type="single"
             variant="outline"
+            className="rounded-full"
             value={type}
             onValueChange={(v) => v && setType(v as TransactionType | 'all')}
             aria-label="Tipo"
