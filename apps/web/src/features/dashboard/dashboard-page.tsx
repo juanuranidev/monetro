@@ -98,82 +98,75 @@ export function DashboardPage() {
   return (
     <>
       <PageTutorial tutorial="dashboard" />
-      <PageHeader
-        title="Resumen"
-        description="Lo que entra, lo que sale y cómo viene tu plata en el período."
-        actions={
-          <>
-            {editing ? (
-              <>
-                <Button variant="outline" onClick={() => setAdding(true)}>
-                  <Plus /> Agregar
-                </Button>
-                <Button variant="outline" onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}>
-                  <RotateCcw /> Restablecer
-                </Button>
-                <Button variant="ghost" onClick={() => setDraft(null)}>
-                  Cancelar
-                </Button>
-                <Button
-                  disabled={save.isPending}
-                  onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
-                >
-                  Guardar
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="outline"
-                onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
-                data-tutorial="dashboard-edit"
-                disabled={!saved}
-              >
-                <Pencil /> Editar
-              </Button>
+      {/* Filtro a la izquierda del título; al editar, las acciones de edición quedan a la derecha. */}
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {preset === 'custom' && (
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  aria-label="Desde"
+                  value={range.from}
+                  max={range.to}
+                  onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })}
+                  className="w-36"
+                />
+                <Input
+                  type="date"
+                  aria-label="Hasta"
+                  value={range.to}
+                  min={range.from}
+                  onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })}
+                  className="w-36"
+                />
+              </div>
             )}
-          </>
-        }
-      />
-
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {preset === 'custom' && (
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="date"
-                aria-label="Desde"
-                value={range.from}
-                max={range.to}
-                onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })}
-                className="w-36"
-              />
-              <Input
-                type="date"
-                aria-label="Hasta"
-                value={range.to}
-                min={range.from}
-                onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })}
-                className="w-36"
-              />
-            </div>
-          )}
-          <Select value={preset} onValueChange={(v) => pickPreset(v as RangePreset)}>
-            <SelectTrigger
-              data-tutorial="dashboard-period"
-              aria-label="Período"
-              className="w-44 rounded-full"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {RANGE_PRESETS.map((p) => (
-                <SelectItem key={p.value} value={p.value}>
-                  {p.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Select value={preset} onValueChange={(v) => pickPreset(v as RangePreset)}>
+              <SelectTrigger
+                data-tutorial="dashboard-period"
+                aria-label="Período"
+                className="w-44 rounded-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RANGE_PRESETS.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">Resumen</h1>
+            <p className="text-sm text-muted-foreground">
+              Lo que entra, lo que sale y cómo viene tu plata en el período.
+            </p>
+          </div>
         </div>
+        {editing && (
+          <div className="flex flex-wrap gap-2">
+            <>
+              <Button variant="outline" onClick={() => setAdding(true)}>
+                <Plus /> Agregar
+              </Button>
+              <Button variant="outline" onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}>
+                <RotateCcw /> Restablecer
+              </Button>
+              <Button variant="ghost" onClick={() => setDraft(null)}>
+                Cancelar
+              </Button>
+              <Button
+                disabled={save.isPending}
+                onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
+              >
+                Guardar
+              </Button>
+            </>
+          </div>
+        )}
       </div>
 
       {!layout ? (
@@ -203,6 +196,19 @@ export function DashboardPage() {
               range={range}
             />
           ))}
+        </div>
+      )}
+
+      {!editing && layout && layout.length > 0 && (
+        <div className="mt-10 flex justify-center">
+          <Button
+            variant="outline"
+            onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
+            data-tutorial="dashboard-edit"
+            disabled={!saved}
+          >
+            <Pencil /> Editar dashboard
+          </Button>
         </div>
       )}
 
