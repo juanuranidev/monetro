@@ -23,12 +23,16 @@ export function setAccessToken(token: string | null) {
  * mismo pedido, y el lock serializa entre pestañas: la API toma el reuso de un refresh token
  * como robo y cierra todas las sesiones.
  */
+const doRefresh = async () => {
+  const res = await fetch('/api/auth/refresh', { method: 'POST' });
+  return res.ok ? ((await res.json()) as AuthResponse) : null;
+};
+
 export function refreshSession() {
-  refreshing ??= navigator.locks
-    .request('monetro-refresh', async () => {
-      const res = await fetch('/api/auth/refresh', { method: 'POST' });
-      return res.ok ? ((await res.json()) as AuthResponse) : null;
-    })
+  // navigator.locks solo existe en contextos seguros (https o localhost). Por http en la red
+  // local (celular) no está: sin el lock, el refresh corre igual, sin el candado entre pestañas.
+  const run = navigator.locks ? navigator.locks.request('monetro-refresh', doRefresh) : doRefresh();
+  refreshing ??= run
     .then((session) => {
       accessToken = session?.accessToken ?? null;
       return session;
