@@ -34,30 +34,32 @@ export function AuthCard({
 }) {
   return (
     <div className="grid min-h-svh lg:grid-cols-[1fr_1.1fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-foreground lg:flex">
-        <div className="flex items-center gap-2 text-lg font-semibold">
-          <span className="grid size-9 place-items-center rounded-lg bg-white/15 font-bold">M</span>
+      <aside className="relative hidden flex-col justify-between border-r bg-sidebar p-12 lg:flex">
+        <div className="flex items-center gap-2.5 text-base font-semibold">
+          <span className="grid size-8 place-items-center rounded-lg bg-primary font-bold text-primary-foreground">
+            M
+          </span>
           Monetro
         </div>
-        <div className="relative grid gap-10">
-          <p className="max-w-md text-4xl leading-tight font-semibold tracking-tight">
+        <div className="grid gap-12">
+          <p className="max-w-md text-[34px] leading-[1.15] font-semibold tracking-[-0.02em]">
             Tus finanzas, ordenadas sin cargar cada gasto a mano.
           </p>
           <ul className="grid max-w-md gap-6">
             {FEATURES.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-4">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/15">
-                  <Icon className="size-5" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+                  <Icon className="size-[18px]" />
                 </span>
                 <span className="grid gap-0.5">
                   <span className="font-medium">{title}</span>
-                  <span className="text-sm text-primary-foreground/80">{text}</span>
+                  <span className="text-sm text-muted-foreground">{text}</span>
                 </span>
               </li>
             ))}
           </ul>
         </div>
-        <p className="text-sm text-primary-foreground/70">Código abierto, licencia MIT.</p>
+        <p className="text-sm text-muted-foreground">Código abierto, licencia MIT.</p>
       </aside>
 
       <main className="relative flex flex-col items-center justify-center p-6">
