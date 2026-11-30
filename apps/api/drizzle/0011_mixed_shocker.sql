@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "tutorials_seen" jsonb DEFAULT '[]'::jsonb NOT NULL;

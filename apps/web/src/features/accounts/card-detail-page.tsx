@@ -13,6 +13,7 @@ import { currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, cardsQuery } from '@/lib/queries';
 import { CardChip } from './card-row';
 import { CardMenu } from './card-menu';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Una tarjeta: sus consumos del mes (que se pagan con el resumen) y sus acciones. */
 export function CardDetailPage() {
@@ -43,6 +44,7 @@ export function CardDetailPage() {
 
   return (
     <>
+      <PageTutorial tutorial="tarjetas" />
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-4 text-muted-foreground">
         <Link to="/cuentas/$accountId" params={{ accountId }}>
           <ArrowLeft /> {account.name}

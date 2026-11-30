@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { categoriesQuery, useApiMutation } from '@/lib/queries';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function CategoriesPage() {
   const openDialog = useOpenDialog();
@@ -29,6 +30,7 @@ export function CategoriesPage() {
 
   return (
     <>
+      <PageTutorial tutorial="categorias" />
       <PageHeader
         title="Categorías"
         description="Agrupan tus movimientos para ver en qué se va la plata."

@@ -13,6 +13,7 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, transactionsQuery } from '@/lib/queries';
 import { MovementsPanel } from './movements-panel';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Todos los movimientos sin tarjeta: los consumos con tarjeta viven en la pestaña de cada tarjeta. */
 export function TransactionsPage() {
@@ -42,6 +43,7 @@ export function TransactionsPage() {
 
   return (
     <>
+      <PageTutorial tutorial="movimientos" />
       <PageHeader
         title="Movimientos"
         description="Todo lo que entra y sale de tus cuentas, mes a mes."

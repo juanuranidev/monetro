@@ -1,0 +1,69 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../../app.module.js';
+import { setupApp } from '../../app.setup.js';
+
+// Integración contra el Postgres de docker compose (DATABASE_URL de .env).
+describe('tutoriales por usuario', () => {
+  let app: INestApplication;
+  let auth: { Authorization: string };
+  const http = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    setupApp(app);
+    await app.init();
+    const res = await http()
+      .post('/api/auth/register')
+      .send({
+        name: 'Tutoriales',
+        email: `tutoriales-${Date.now()}@monetro.test`,
+        password: 'clave-segura-123',
+      })
+      .expect(201);
+    auth = { Authorization: `Bearer ${res.body.accessToken}` };
+  });
+  afterAll(() => app.close());
+
+  it('arranca sin tutoriales vistos y acumula las claves marcadas', async () => {
+    await http().get('/api/users/me/tutorials').set(auth).expect(200, { seen: [] });
+
+    await http()
+      .post('/api/users/me/tutorials/seen')
+      .set(auth)
+      .send({ keys: ['dashboard'] })
+      .expect(201, { seen: ['dashboard'] });
+
+    // Marcar de nuevo no duplica y no borra lo anterior.
+    await http()
+      .post('/api/users/me/tutorials/seen')
+      .set(auth)
+      .send({ keys: ['dashboard', 'cuentas'] })
+      .expect(201, { seen: ['dashboard', 'cuentas'] });
+
+    await http()
+      .get('/api/users/me/tutorials')
+      .set(auth)
+      .expect(200, { seen: ['dashboard', 'cuentas'] });
+  });
+
+  it('rechaza claves que no existen', async () => {
+    await http()
+      .post('/api/users/me/tutorials/seen')
+      .set(auth)
+      .send({ keys: ['no-existe'] })
+      .expect(400);
+    await http().post('/api/users/me/tutorials/seen').set(auth).send({ keys: [] }).expect(400);
+  });
+
+  it('reinicia todos los tutoriales', async () => {
+    await http().delete('/api/users/me/tutorials').set(auth).expect(200, { seen: [] });
+    await http().get('/api/users/me/tutorials').set(auth).expect(200, { seen: [] });
+  });
+
+  it('pide sesión', async () => {
+    await http().get('/api/users/me/tutorials').expect(401);
+  });
+});

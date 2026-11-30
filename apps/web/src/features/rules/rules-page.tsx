@@ -36,6 +36,7 @@ import {
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { describeRule } from './describe';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function RulesPage() {
   const openDialog = useOpenDialog();
@@ -63,6 +64,7 @@ export function RulesPage() {
 
   return (
     <>
+      <PageTutorial tutorial="reglas" />
       <PageHeader
         title="Reglas"
         description="Ordenan tus movimientos solas: se aplican a lo que cargás y a lo que llega por mail."

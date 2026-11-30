@@ -12,6 +12,7 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function AccountsPage() {
   const openDialog = useOpenDialog();
@@ -30,6 +31,7 @@ export function AccountsPage() {
 
   return (
     <>
+      <PageTutorial tutorial="cuentas" />
       <PageHeader
         title="Cuentas"
         description="Tus cuentas, billeteras y tarjetas, con el saldo de cada una."

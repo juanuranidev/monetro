@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import {
   type DashboardLayout,
   DEFAULT_DASHBOARD_LAYOUT,
+  type MarkTutorialsSeenInput,
   type RegisterInput,
+  type TutorialsState,
   type UserProfile,
   type UpdateProfileInput,
   type UserSettings,
@@ -86,6 +88,35 @@ export class UsersApi {
       .set({ ...input, updatedAt: new Date() })
       .where(eq(users.id, id));
     return this.getProfile(id);
+  }
+
+  async getTutorials(id: string): Promise<TutorialsState> {
+    const [row] = await this.db
+      .select({ seen: users.tutorialsSeen })
+      .from(users)
+      .where(eq(users.id, id));
+    if (!row) throw new DomainError('NOT_FOUND', 'Usuario no encontrado');
+    return { seen: row.seen };
+  }
+
+  /** Suma las claves a las ya vistas; no quita ninguna. */
+  async markTutorialsSeen(id: string, input: MarkTutorialsSeenInput): Promise<TutorialsState> {
+    const { seen } = await this.getTutorials(id);
+    const next = [...new Set([...seen, ...input.keys])];
+    await this.db
+      .update(users)
+      .set({ tutorialsSeen: next, updatedAt: new Date() })
+      .where(eq(users.id, id));
+    return { seen: next };
+  }
+
+  /** Vuelve a mostrar todos los tutoriales. */
+  async resetTutorials(id: string): Promise<TutorialsState> {
+    await this.db
+      .update(users)
+      .set({ tutorialsSeen: [], updatedAt: new Date() })
+      .where(eq(users.id, id));
+    return { seen: [] };
   }
 
   async getProfile(id: string): Promise<UserProfile> {

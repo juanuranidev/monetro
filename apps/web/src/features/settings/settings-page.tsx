@@ -6,6 +6,8 @@ import { accountsQuery, importsQuery, mailboxesQuery } from '@/lib/queries';
 import { toast } from 'sonner';
 import { MailImportTab, type SyncBaseline } from './mail-import-tab';
 import { ProfileTab } from './profile-tab';
+import { TutorialsCard } from '@/features/tutorial/tutorials-card';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 // Una revisión que no termina en dos minutos sigue en cola: se avisa y se libera el botón.
 const SYNC_TIMEOUT_MS = 2 * 60_000;
@@ -52,6 +54,7 @@ export function SettingsPage() {
 
   return (
     <>
+      <PageTutorial tutorial="configuracion" />
       <PageHeader
         title="Configuración"
         description="Tu perfil y cómo Monetro carga los movimientos que llegan por mail."
@@ -62,7 +65,10 @@ export function SettingsPage() {
           <TabsTrigger value="importacion">Importación por mail</TabsTrigger>
         </TabsList>
         <TabsContent value="perfil">
-          <ProfileTab />
+          <div className="grid gap-6">
+            <ProfileTab />
+            <TutorialsCard />
+          </div>
         </TabsContent>
         <TabsContent value="importacion">
           <MailImportTab

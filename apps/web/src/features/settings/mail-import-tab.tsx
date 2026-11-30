@@ -29,6 +29,7 @@ import { formatAgo, formatShortDate } from '@/lib/format';
 import { settingsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { ConnectMailboxForm } from './connect-mailbox-form';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export type SyncBaseline = { lastSyncAt: string | null; lastError: string | null; since: number };
 
@@ -72,6 +73,7 @@ export function MailImportTab({
 
   return (
     <div className="grid gap-4">
+      <PageTutorial tutorial="importacion" />
       <Card>
         <CardHeader>
           <CardTitle>Importación por mail</CardTitle>

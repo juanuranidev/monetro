@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Patch, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Post, Put } from '@nestjs/common';
 import {
   type DashboardLayout,
   dashboardLayoutSchema,
+  type MarkTutorialsSeenInput,
+  markTutorialsSeenSchema,
   type UpdateProfileInput,
   type UserSettings,
   updateProfileSchema,
@@ -51,5 +53,23 @@ export class UsersController {
     @Body({ schema: dashboardLayoutSchema }) body: DashboardLayout,
   ) {
     return this.users.updateDashboardLayout(userId, body);
+  }
+
+  @Get('me/tutorials')
+  tutorials(@UserId() userId: string) {
+    return this.users.getTutorials(userId);
+  }
+
+  @Post('me/tutorials/seen')
+  markTutorialsSeen(
+    @UserId() userId: string,
+    @Body({ schema: markTutorialsSeenSchema }) body: MarkTutorialsSeenInput,
+  ) {
+    return this.users.markTutorialsSeen(userId, body);
+  }
+
+  @Delete('me/tutorials')
+  resetTutorials(@UserId() userId: string) {
+    return this.users.resetTutorials(userId);
   }
 }

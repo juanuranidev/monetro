@@ -11,3 +11,4 @@ export * from './money.js';
 export * from './rules.js';
 export * from './transaction-type.js';
 export * from './transactions.js';
+export * from './tutorials.js';

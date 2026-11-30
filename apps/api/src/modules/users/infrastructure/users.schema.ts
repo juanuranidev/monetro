@@ -1,4 +1,4 @@
-import { type DashboardLayout, IMPORT_MODES } from '@monetro/shared';
+import { type DashboardLayout, IMPORT_MODES, type TutorialKey } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
 import { jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
@@ -14,6 +14,11 @@ export const users = pgTable(
     importMode: text({ enum: IMPORT_MODES }).notNull().default('pending_review'),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),
+    // Tutoriales de pantalla ya vistos o salteados.
+    tutorialsSeen: jsonb()
+      .$type<TutorialKey[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),

@@ -47,6 +47,7 @@ import {
   RANGE_PRESETS,
   type RangePreset,
 } from './range';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function DashboardPage() {
   const openDialog = useOpenDialog();
@@ -70,6 +71,7 @@ export function DashboardPage() {
   if (!loadingAccounts && accounts.length === 0) {
     return (
       <>
+        <PageTutorial tutorial="dashboard" />
         <PageHeader title="Resumen" />
         <EmptyState
           icon={<WalletCards />}
@@ -100,6 +102,7 @@ export function DashboardPage() {
 
   return (
     <>
+      <PageTutorial tutorial="dashboard" />
       <PageHeader
         title="Resumen"
         description="Lo que entra, lo que sale y cómo viene tu plata en el período."

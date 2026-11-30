@@ -78,6 +78,13 @@
       "when": 1796015434960,
       "tag": "0010_glorious_praxagora",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796060647150,
+      "tag": "0011_mixed_shocker",
+      "breakpoints": true
     }
   ]
 }
