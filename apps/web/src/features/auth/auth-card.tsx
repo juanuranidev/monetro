@@ -35,10 +35,6 @@ export function AuthCard({
   return (
     <div className="grid min-h-svh lg:grid-cols-[1fr_1.1fr]">
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-foreground lg:flex">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-32 -right-32 size-[28rem] rounded-full bg-white/10 blur-3xl"
-        />
         <div className="flex items-center gap-2 text-lg font-semibold">
           <span className="grid size-9 place-items-center rounded-lg bg-white/15 font-bold">M</span>
           Monetro
