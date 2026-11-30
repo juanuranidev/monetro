@@ -95,12 +95,7 @@ export function FixedDepositsPage() {
                 <span className="text-sm text-muted-foreground">
                   Valor a hoy en {LABELS.currency[t.currency].toLowerCase()}
                 </span>
-                <Money
-                  amount={t.value}
-                  currency={t.currency}
-                  animate="always"
-                  className="text-3xl font-semibold"
-                />
+                <Money amount={t.value} currency={t.currency} className="text-3xl font-semibold" />
                 <span className="text-xs text-muted-foreground tabular-nums">
                   Capital colocado:{' '}
                   {t.capital.toLocaleString('es-AR', { maximumFractionDigits: 2 })} · {t.count}{' '}

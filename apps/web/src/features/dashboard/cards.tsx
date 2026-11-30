@@ -234,7 +234,7 @@ function Summary({ data, currency, vs }: CardContext) {
           label="Gastos"
           selected={metric === 'expense'}
           onSelect={() => setMetric('expense')}
-          value={<Money amount={expense} currency={currency} animate="always" />}
+          value={<Money amount={expense} currency={currency} />}
           delta={
             <Delta current={expense} previous={Number(t.prevExpense)} vs={vs} invert format={fmt} />
           }
@@ -244,13 +244,13 @@ function Summary({ data, currency, vs }: CardContext) {
           label="Ingresos"
           selected={metric === 'income'}
           onSelect={() => setMetric('income')}
-          value={<Money amount={income} currency={currency} animate="always" />}
+          value={<Money amount={income} currency={currency} />}
           delta={<Delta current={income} previous={Number(t.prevIncome)} vs={vs} format={fmt} />}
           hint="Ingresos confirmados del período, contra el mismo tramo del período anterior."
         />
         <KpiTile
           label="Neto"
-          value={<Money amount={income - expense} currency={currency} signed animate="always" />}
+          value={<Money amount={income - expense} currency={currency} signed />}
           delta={
             <Delta
               current={income - expense}
