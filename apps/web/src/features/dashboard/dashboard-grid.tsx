@@ -1,6 +1,7 @@
 import {
   DASHBOARD_CARDS,
   DASHBOARD_COLS,
+  DASHBOARD_MAX_H,
   type DashboardCardKey,
   type DashboardLayout,
 } from '@monetro/shared';
@@ -171,6 +172,8 @@ export function DashboardGrid({
             h: c.h,
             minW: DASHBOARD_CARDS[c.cardKey].minW,
             minH: DASHBOARD_CARDS[c.cardKey].minH,
+            maxW: DASHBOARD_COLS,
+            maxH: DASHBOARD_MAX_H,
           }))}
           gridConfig={{
             cols: DASHBOARD_COLS,

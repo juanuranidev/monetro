@@ -824,9 +824,24 @@ function CardsVsLimit({ data, currency }: CardContext) {
 
 // --- Solo ingresos / solo gastos
 
-function OnlyType({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
+function OnlyType({
+  type,
+  ctx,
+  chart = true,
+}: {
+  type: TransactionType;
+  ctx: CardContext;
+  chart?: boolean;
+}) {
   const { data, currency, vs } = ctx;
-  const title = DASHBOARD_CARDS[type === 'income' ? 'income_only' : 'expense_only'].title;
+  const titleKey = chart
+    ? type === 'income'
+      ? 'income_only'
+      : 'expense_only'
+    : type === 'income'
+      ? 'income_total'
+      : 'expense_total';
+  const title = DASHBOARD_CARDS[titleKey].title;
   if (!data)
     return (
       <CardFrame title={title}>
@@ -851,31 +866,33 @@ function OnlyType({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
         </span>
         <Delta current={total} previous={prev} vs={vs} invert={type === 'expense'} format={fmt} />
       </div>
-      <ChartArea>
-        <ChartContainer config={config} className="aspect-auto h-full w-full">
-          <AreaChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
-            <defs>
-              <linearGradient id={`fill-only-${type}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-amount)" stopOpacity={0.18} />
-                <stop offset="100%" stopColor="var(--color-amount)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <XAxis {...xAxisProps} />
-            <ChartTooltip
-              cursor={{ strokeDasharray: '3 3' }}
-              content={moneyTooltip(config, currency)}
-            />
-            <Area
-              dataKey="amount"
-              type="monotone"
-              stroke="var(--color-amount)"
-              strokeWidth={2}
-              fill={`url(#fill-only-${type})`}
-              dot={false}
-            />
-          </AreaChart>
-        </ChartContainer>
-      </ChartArea>
+      {chart && (
+        <ChartArea>
+          <ChartContainer config={config} className="aspect-auto h-full w-full">
+            <AreaChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+              <defs>
+                <linearGradient id={`fill-only-${type}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--color-amount)" stopOpacity={0.18} />
+                  <stop offset="100%" stopColor="var(--color-amount)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis {...xAxisProps} />
+              <ChartTooltip
+                cursor={{ strokeDasharray: '3 3' }}
+                content={moneyTooltip(config, currency)}
+              />
+              <Area
+                dataKey="amount"
+                type="monotone"
+                stroke="var(--color-amount)"
+                strokeWidth={2}
+                fill={`url(#fill-only-${type})`}
+                dot={false}
+              />
+            </AreaChart>
+          </ChartContainer>
+        </ChartArea>
+      )}
     </CardFrame>
   );
 }
@@ -1562,6 +1579,10 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       return <OnlyType type="income" ctx={ctx} />;
     case 'expense_only':
       return <OnlyType type="expense" ctx={ctx} />;
+    case 'income_total':
+      return <OnlyType type="income" ctx={ctx} chart={false} />;
+    case 'expense_total':
+      return <OnlyType type="expense" ctx={ctx} chart={false} />;
     case 'income_donut':
       return <Donut type="income" ctx={ctx} />;
     case 'expense_donut':

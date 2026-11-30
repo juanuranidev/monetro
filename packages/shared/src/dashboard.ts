@@ -3,6 +3,8 @@ import { type Currency, currencySchema } from './catalogs.js';
 
 /** Grilla de 12 columnas; `h` en filas de la grilla. */
 export const DASHBOARD_COLS = 12;
+/** Alto máximo de una card en filas: más que esto no aporta y la grilla lo corta al redimensionar. */
+export const DASHBOARD_MAX_H = 12;
 
 export const DASHBOARD_GROUPS = {
   summary: 'Resumen',
@@ -19,16 +21,18 @@ export const DASHBOARD_CARDS = {
   fixed_deposits_total: {
     group: 'fixed',
     title: 'Plazos fijos',
-    description: 'Lo que valen hoy tus plazos fijos vigentes y vencidos sin cobrar, y cuánto interés llevan.',
+    description:
+      'Lo que valen hoy tus plazos fijos vigentes y vencidos sin cobrar, y cuánto interés llevan.',
     w: 6,
-    h: 6,
+    h: 3,
     minW: 4,
-    minH: 5,
+    minH: 3,
   },
   fixed_deposits_upcoming: {
     group: 'fixed',
     title: 'Próximos vencimientos',
-    description: 'Los plazos fijos que vencen primero, con cuántos días faltan y su valor al vencimiento.',
+    description:
+      'Los plazos fijos que vencen primero, con cuántos días faltan y su valor al vencimiento.',
     w: 6,
     h: 8,
     minW: 4,
@@ -60,6 +64,24 @@ export const DASHBOARD_CARDS = {
     h: 6,
     minW: 3,
     minH: 4,
+  },
+  income_total: {
+    group: 'summary',
+    title: 'Ingresos del período',
+    description: 'Solo el número de ingresos del período, contra el período anterior. Sin gráfico.',
+    w: 3,
+    h: 3,
+    minW: 2,
+    minH: 2,
+  },
+  expense_total: {
+    group: 'summary',
+    title: 'Gastos del período',
+    description: 'Solo el número de gastos del período, contra el período anterior. Sin gráfico.',
+    w: 3,
+    h: 3,
+    minW: 2,
+    minH: 2,
   },
   summary: {
     group: 'summary',

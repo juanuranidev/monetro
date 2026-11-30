@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 type PreviewKind =
   | 'kpis'
   | 'kpi'
+  | 'number'
   | 'bars'
   | 'signed'
   | 'area'
@@ -42,6 +43,8 @@ const KIND: Record<DashboardCardKey, PreviewKind> = {
   cards_vs_limit: 'progress',
   income_only: 'kpi',
   expense_only: 'kpi',
+  income_total: 'number',
+  expense_total: 'number',
   expense_donut: 'donut',
   income_donut: 'donut',
   category_evolution: 'bars',
@@ -153,6 +156,20 @@ function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
             />
           </svg>
         </>
+      )}
+      {kind === 'number' && (
+        <div className="grid content-center gap-1">
+          <Tag>{cardKey === 'expense_total' ? 'Total de gastos' : 'Total de ingresos'}</Tag>
+          <span
+            className={cn(
+              'text-2xl font-semibold tabular-nums',
+              cardKey === 'expense_total' ? 'text-negative' : 'text-primary',
+            )}
+          >
+            {cardKey === 'expense_total' ? '$ 1,2 M' : '$ 1,8 M'}
+          </span>
+          <Tag>▲ 12% vs. período anterior</Tag>
+        </div>
       )}
       {kind === 'bars' && (
         <>
