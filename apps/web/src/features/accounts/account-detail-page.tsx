@@ -94,6 +94,7 @@ export function AccountDetailPage() {
             <Skeleton className="h-11 w-48" />
           ) : (
             <Money
+              animate="change"
               amount={balance}
               currency={account.currency}
               className="text-5xl font-semibold tracking-tight"

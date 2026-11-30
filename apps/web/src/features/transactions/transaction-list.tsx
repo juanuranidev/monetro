@@ -1,5 +1,6 @@
 import type { TransactionListItem } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
+import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -51,7 +52,8 @@ export function TransactionList({
                 {dayTotal(items)}
                 {balance != null && (
                   <span className="ml-2 text-foreground/80">
-                    · Saldo {formatMoney(balance, items[0]!.currency)}
+                    · Saldo{' '}
+                    <Money amount={balance} currency={items[0]!.currency} animate="change" />
                   </span>
                 )}
               </span>

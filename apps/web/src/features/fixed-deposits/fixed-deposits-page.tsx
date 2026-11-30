@@ -73,7 +73,10 @@ export function FixedDepositsPage() {
         actions={
           deposits.length > 0 && (
             <>
-              <Button variant="outline" onClick={() => openDialog({ kind: 'fixed-deposit-import' })}>
+              <Button
+                variant="outline"
+                onClick={() => openDialog({ kind: 'fixed-deposit-import' })}
+              >
                 <Upload /> Importar
               </Button>
               <Button onClick={() => openDialog({ kind: 'fixed-deposit' })}>
@@ -92,10 +95,16 @@ export function FixedDepositsPage() {
                 <span className="text-sm text-muted-foreground">
                   Valor a hoy en {LABELS.currency[t.currency].toLowerCase()}
                 </span>
-                <Money amount={t.value} currency={t.currency} className="text-3xl font-semibold" />
+                <Money
+                  amount={t.value}
+                  currency={t.currency}
+                  animate="always"
+                  className="text-3xl font-semibold"
+                />
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  Capital colocado: {t.capital.toLocaleString('es-AR', { maximumFractionDigits: 2 })}{' '}
-                  · {t.count} {t.count === 1 ? 'plazo' : 'plazos'}
+                  Capital colocado:{' '}
+                  {t.capital.toLocaleString('es-AR', { maximumFractionDigits: 2 })} · {t.count}{' '}
+                  {t.count === 1 ? 'plazo' : 'plazos'}
                 </span>
               </CardContent>
             </Card>
@@ -112,7 +121,10 @@ export function FixedDepositsPage() {
           description="Cargá uno a mano o importá la tenencia de tu banco. Sale de una cuenta bancaria y no cuenta en las estadísticas."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button variant="outline" onClick={() => openDialog({ kind: 'fixed-deposit-import' })}>
+              <Button
+                variant="outline"
+                onClick={() => openDialog({ kind: 'fixed-deposit-import' })}
+              >
                 <Upload /> Importar
               </Button>
               <Button onClick={() => openDialog({ kind: 'fixed-deposit' })}>

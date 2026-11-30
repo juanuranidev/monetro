@@ -234,7 +234,7 @@ function Summary({ data, currency, vs }: CardContext) {
           label="Gastos"
           selected={metric === 'expense'}
           onSelect={() => setMetric('expense')}
-          value={<Money amount={expense} currency={currency} />}
+          value={<Money amount={expense} currency={currency} animate="always" />}
           delta={
             <Delta current={expense} previous={Number(t.prevExpense)} vs={vs} invert format={fmt} />
           }
@@ -244,13 +244,13 @@ function Summary({ data, currency, vs }: CardContext) {
           label="Ingresos"
           selected={metric === 'income'}
           onSelect={() => setMetric('income')}
-          value={<Money amount={income} currency={currency} />}
+          value={<Money amount={income} currency={currency} animate="always" />}
           delta={<Delta current={income} previous={Number(t.prevIncome)} vs={vs} format={fmt} />}
           hint="Ingresos confirmados del período, contra el mismo tramo del período anterior."
         />
         <KpiTile
           label="Neto"
-          value={<Money amount={income - expense} currency={currency} signed />}
+          value={<Money amount={income - expense} currency={currency} signed animate="always" />}
           delta={
             <Delta
               current={income - expense}
@@ -1049,7 +1049,9 @@ function YearPicker({
 
 function useYear(ctx: CardContext, categoryId?: string) {
   const [year, setYear] = useState(() => Number(ctx.to.slice(0, 4)));
-  const query = useQuery(yearlyDataQuery({ currency: ctx.currency, year, categoryId, convert: 'false' }));
+  const query = useQuery(
+    yearlyDataQuery({ currency: ctx.currency, year, categoryId, convert: 'false' }),
+  );
   return { year, setYear, query, data: query.data };
 }
 
