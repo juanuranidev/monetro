@@ -146,27 +146,6 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Al editar, las acciones quedan debajo del encabezado, a la derecha. */}
-      {editing && (
-        <div className="-mt-4 mb-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setAdding(true)}>
-            <Plus /> Agregar
-          </Button>
-          <Button variant="outline" onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}>
-            <RotateCcw /> Restablecer
-          </Button>
-          <Button variant="ghost" onClick={() => setDraft(null)}>
-            Cancelar
-          </Button>
-          <Button
-            disabled={save.isPending}
-            onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
-          >
-            Guardar
-          </Button>
-        </div>
-      )}
-
       {!layout ? (
         <Skeleton className="h-96" />
       ) : layout.length === 0 ? (
@@ -197,16 +176,37 @@ export function DashboardPage() {
         </div>
       )}
 
-      {!editing && layout && layout.length > 0 && (
-        <div className="mt-10 flex justify-center">
-          <Button
-            variant="outline"
-            onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
-            data-tutorial="dashboard-edit"
-            disabled={!saved}
-          >
-            <Pencil /> Editar dashboard
-          </Button>
+      {/* Abajo de todas las cards: "Editar" y, al editar, las acciones de edición. */}
+      {layout && (layout.length > 0 || editing) && (
+        <div className="mt-10 flex flex-wrap justify-center gap-2">
+          {editing ? (
+            <>
+              <Button variant="outline" onClick={() => setAdding(true)}>
+                <Plus /> Agregar
+              </Button>
+              <Button variant="outline" onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}>
+                <RotateCcw /> Restablecer
+              </Button>
+              <Button variant="ghost" onClick={() => setDraft(null)}>
+                Cancelar
+              </Button>
+              <Button
+                disabled={save.isPending}
+                onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
+              >
+                Guardar
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
+              data-tutorial="dashboard-edit"
+              disabled={!saved}
+            >
+              <Pencil /> Editar dashboard
+            </Button>
+          )}
         </div>
       )}
 
