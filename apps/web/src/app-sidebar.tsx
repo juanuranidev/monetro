@@ -48,7 +48,12 @@ import { logout, sessionQuery } from '@/features/auth/session';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatDate, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { accountsQuery, balancesQuery, fixedDepositsQuery } from '@/lib/queries';
+import {
+  accountsQuery,
+  balancesQuery,
+  dollarRateQuery,
+  fixedDepositsQuery,
+} from '@/lib/queries';
 
 const NAV = [
   {
@@ -77,7 +82,6 @@ const initials = (name: string) =>
 
 export function AppSidebar() {
   const openCommand = useOpenCommandMenu();
-  const openDialog = useOpenDialog();
   const { isMobile, setOpenMobile } = useSidebar();
   const matchRoute = useMatchRoute();
   const closeMobile = () => isMobile && setOpenMobile(false);
@@ -107,19 +111,6 @@ export function AppSidebar() {
               <kbd className="ml-auto rounded border bg-muted px-1.5 font-mono text-[10px] group-data-[collapsible=icon]:hidden">
                 Ctrl K
               </kbd>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem className="mt-2">
-            <SidebarMenuButton
-              tooltip="Nuevo movimiento"
-              onClick={() => {
-                closeMobile();
-                openDialog({ kind: 'transaction' });
-              }}
-              className="bg-primary/15 font-medium text-primary hover:bg-primary/25 hover:text-primary active:bg-primary/25 active:text-primary"
-            >
-              <Plus />
-              <span>Nuevo movimiento</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -158,6 +149,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        <DollarRate />
         <UserMenu />
       </SidebarFooter>
       <SidebarRail />
@@ -231,14 +223,6 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
           </SidebarMenuButton>
         </SidebarMenuItem>
       )}
-      {open && accounts.length > 0 && (
-        <SidebarMenuItem>
-          <SidebarMenuButton className="pl-8 text-muted-foreground" onClick={() => openDialog({ kind: 'account' })}>
-            <Plus />
-            <span>Nueva cuenta</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      )}
     </>
   );
 }
@@ -303,15 +287,6 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
           <SidebarMenuItem>
             <SidebarMenuButton
               className="pl-8 text-muted-foreground"
-              onClick={() => openDialog({ kind: 'fixed-deposit' })}
-            >
-              <Plus />
-              <span>Nuevo plazo fijo</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              className="pl-8 text-muted-foreground"
               onClick={() => openDialog({ kind: 'fixed-deposit-import' })}
             >
               <Upload />
@@ -321,6 +296,24 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
         </>
       )}
     </>
+  );
+}
+
+/** Cotización del dólar encima del usuario. Si no hay dato, se avisa en vez de ocultarla. */
+function DollarRate() {
+  const { data: rate, isPending } = useQuery(dollarRateQuery);
+  return (
+    <div className="px-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+      {isPending ? (
+        '—'
+      ) : rate ? (
+        <span className="tabular-nums">
+          Dólar Nación: {formatMoney(rate.sell, 'ARS')}
+        </span>
+      ) : (
+        <span className="text-warning">Sin cotización del dólar</span>
+      )}
+    </div>
   );
 }
 

@@ -8,12 +8,11 @@ import {
   type Currency,
   DASHBOARD_CARDS,
   type DashboardCardKey,
-  type DashboardData,
   type DashboardLayout,
   DEFAULT_DASHBOARD_LAYOUT,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, LayoutGrid, Pencil, Plus, RotateCcw, WalletCards } from 'lucide-react';
+import { LayoutGrid, Pencil, Plus, RotateCcw, WalletCards } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -27,17 +26,14 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
-import { formatMoney } from '@/lib/format';
 import {
   accountsQuery,
   dashboardDataQuery,
   dashboardLayoutQuery,
   useApiMutation,
 } from '@/lib/queries';
-import { cn } from '@/lib/utils';
 import { AddCardDialog } from './add-card-dialog';
 import { DashboardGrid } from './dashboard-grid';
 import {
@@ -156,7 +152,6 @@ export function DashboardPage() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <RateBadge data={data} currency={currency} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {preset === 'custom' && (
             <div className="flex items-center gap-1.5">
@@ -231,33 +226,3 @@ export function DashboardPage() {
   );
 }
 
-/** Cotización usada para convertir; si falta, avisa que lo de la otra moneda no suma. */
-function RateBadge({ data, currency }: { data: DashboardData | undefined; currency: Currency }) {
-  if (!data) return null;
-  const other = currency === 'ARS' ? 'USD' : 'ARS';
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs',
-            data.rate ? 'text-muted-foreground tabular-nums' : 'border-warning/40 text-warning',
-          )}
-        >
-          {data.rate ? (
-            `US$ 1 = ${formatMoney(data.rate.sell, 'ARS')}`
-          ) : (
-            <>
-              <CircleAlert className="size-3.5" /> Sin cotización
-            </>
-          )}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>
-        {data.rate
-          ? `Dólar Nación (venta, Ámbito). Todo lo que está en ${other} se convierte a ${currency} con esta cotización.`
-          : `No se pudo obtener el dólar. Solo se cuentan los movimientos en ${currency}.`}
-      </TooltipContent>
-    </Tooltip>
-  );
-}

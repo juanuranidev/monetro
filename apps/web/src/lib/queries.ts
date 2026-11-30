@@ -7,6 +7,7 @@ import type {
   DashboardData,
   DashboardLayout,
   DashboardQuery,
+  DollarRate,
   FixedDeposit,
   ImportedEmail,
   Mailbox,
@@ -114,6 +115,13 @@ export const rulesQuery = queryOptions({
 export const dashboardLayoutQuery = queryOptions({
   queryKey: ['dashboard-layout'],
   queryFn: () => api<DashboardLayout>('/users/me/dashboard'),
+});
+
+/** Cotización del dólar Nación (venta, Ámbito). Cambia una vez por día, así que no se refresca seguido. */
+export const dollarRateQuery = queryOptions({
+  queryKey: ['dollar-rate'],
+  queryFn: () => api<DollarRate | null>('/currencies/dollar'),
+  staleTime: 60 * 60 * 1000,
 });
 
 export const dashboardDataQuery = (query: DashboardQuery) =>
