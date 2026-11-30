@@ -864,7 +864,9 @@ function OnlyType({
         <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
           <Money amount={total} currency={currency} />
         </span>
-        <Delta current={total} previous={prev} vs={vs} invert={type === 'expense'} format={fmt} />
+        {(chart || prev !== 0) && (
+          <Delta current={total} previous={prev} vs={vs} invert={type === 'expense'} format={fmt} />
+        )}
       </div>
       {chart && (
         <ChartArea>
