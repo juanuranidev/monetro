@@ -130,6 +130,7 @@ export function DashboardPage() {
               <Button
                 variant="outline"
                 onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
+                data-tutorial="dashboard-edit"
                 disabled={!saved}
               >
                 <Pencil /> Editar
@@ -146,6 +147,7 @@ export function DashboardPage() {
           value={currency}
           onValueChange={(v) => v && setCurrency(v as Currency)}
           aria-label="Moneda"
+          data-tutorial="dashboard-currency"
           className="rounded-full"
         >
           {CURRENCIES.map((c) => (
@@ -177,7 +179,11 @@ export function DashboardPage() {
             </div>
           )}
           <Select value={preset} onValueChange={(v) => pickPreset(v as RangePreset)}>
-            <SelectTrigger aria-label="Período" className="w-44 rounded-full">
+            <SelectTrigger
+              data-tutorial="dashboard-period"
+              aria-label="Período"
+              className="w-44 rounded-full"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -205,12 +211,14 @@ export function DashboardPage() {
           }
         />
       ) : (
-        <DashboardGrid
-          layout={layout}
-          editing={editing}
-          onChange={setDraft}
-          ctx={{ data, currency, vs: comparisonLabel(range), ...range }}
-        />
+        <div data-tutorial="dashboard-cards">
+          <DashboardGrid
+            layout={layout}
+            editing={editing}
+            onChange={setDraft}
+            ctx={{ data, currency, vs: comparisonLabel(range), ...range }}
+          />
+        </div>
       )}
 
       <AddCardDialog

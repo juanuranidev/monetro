@@ -1,7 +1,10 @@
 import type { TutorialKey } from '@monetro/shared';
 
 export interface TutorialStep {
+  /** Elemento de la pantalla que señala el paso: `data-tutorial` del elemento. */
+  target: string;
   title: string;
+  /** Qué es y para qué sirve. */
   body: string;
   /** Caso concreto para entender el paso. */
   example?: string;
@@ -19,24 +22,27 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Dashboard',
     steps: [
       {
-        title: 'Tu resumen del período',
-        body: 'Arriba ves ingresos, gastos y neto del rango que elijas. Cada número se compara con el período anterior.',
-        example: 'Si cobras $1.000.000 y gastas $350.000, el neto del mes es $650.000.',
+        target: 'dashboard-cards',
+        title: 'Las cards son tu resumen',
+        body: 'Cada card muestra un número o un gráfico: ingresos, gastos, neto, evolución del saldo o gastos por categoría.',
+        example: 'La card de gastos por categoría te dice en qué se va la plata del período.',
       },
       {
-        title: 'Elige período y moneda',
-        body: 'Los filtros cambian todas las cards a la vez. Si eliges USD, todo se convierte con el dólar de Ámbito.',
-        example: 'Elige "Este mes" y USD para ver el mes entero en dólares.',
+        target: 'dashboard-currency',
+        title: 'Moneda',
+        body: 'ARS y USD cambian la moneda de todo el resumen. Lo que está en USD se convierte con el dólar de Ámbito.',
+        example: 'Con USD ves el mes en dólares, aunque cobres en pesos.',
       },
       {
-        title: 'Los colores tienen un significado',
-        body: 'El verde es dinero que entra. El rosa es dinero que sale o empeora. El ámbar es lo pendiente de revisar.',
-        example:
-          'Una comparación de gastos en rosa indica que gastaste más que en el período anterior.',
+        target: 'dashboard-period',
+        title: 'Período',
+        body: 'Elige el rango que se analiza. Cada número se compara con el tramo anterior y la flecha te muestra si subió o bajó.',
+        example: 'Con "Este mes" ves si gastaste más o menos que el mes pasado.',
       },
       {
-        title: 'Ordena tu dashboard',
-        body: 'Pulsa Editar para mover, cambiar de tamaño, quitar o agregar cards. Guarda para aplicar los cambios.',
+        target: 'dashboard-edit',
+        title: 'Editar el dashboard',
+        body: 'Pulsa Editar para mover, cambiar de tamaño, quitar o agregar cards. Después guarda o cancela.',
         example: 'Arrastra "Transacciones recientes" arriba de todo y guarda.',
       },
     ],
@@ -45,24 +51,28 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Movimientos',
     steps: [
       {
-        title: 'Un movimiento es un ingreso o un gasto',
-        body: 'Cada plata que entra o sale queda registrada con su monto, fecha, cuenta y categoría.',
+        target: 'tx-list',
+        title: 'Tus movimientos',
+        body: 'Cada fila es un ingreso o un gasto, con su monto, cuenta, categoría y fecha.',
         example: 'Pagaste el súper: gasto de $25.000 en Supermercado.',
       },
       {
-        title: 'Carga uno nuevo',
-        body: 'Pulsa Nuevo movimiento. El monto siempre es positivo: el tipo (ingreso o gasto) indica la dirección.',
-        example: 'Gasto de $4.500 en Transporte, desde la cuenta Banco, con fecha de hoy.',
+        target: 'tx-new',
+        title: 'Nuevo movimiento',
+        body: 'Carga un gasto o un ingreso a mano. El monto siempre es positivo: el tipo indica si el dinero entra o sale.',
+        example: 'Gasto de $4.500 en Transporte, desde la cuenta Banco.',
       },
       {
-        title: 'Revisa los pendientes',
-        body: 'Los avisos que llegan por mail quedan en ámbar hasta que los revisas. Guardarlos desde el formulario los confirma.',
-        example: 'Llegó un aviso de compra con tarjeta: ábrelo, revisa la categoría y guárdalo.',
+        target: 'tx-filters',
+        title: 'Buscar y filtrar',
+        body: 'Busca por descripción y filtra por tipo, cuenta o mes. Los filtros se combinan.',
+        example: 'Escribe "Mercado" y elige la cuenta Banco para ver solo esas compras.',
       },
       {
-        title: 'Busca lo que necesitas',
-        body: 'Usa el buscador por descripción y los filtros de cuenta y período.',
-        example: 'Escribe "Mercado" para ver todas las compras del súper.',
+        target: 'tx-list',
+        title: 'Pendientes',
+        body: 'Los pendientes son avisos que llegaron por mail y esperan tu revisión. Ábrelos, revisa y guarda para confirmarlos.',
+        example: 'Un aviso de compra con tarjeta: abre, revisa la categoría y guarda.',
       },
     ],
   },
@@ -70,23 +80,21 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Cuentas',
     steps: [
       {
-        title: 'Cuentas: dónde tienes tu plata',
-        body: 'Una cuenta puede ser un banco, una billetera o efectivo. Cada una tiene una moneda fija y un saldo inicial.',
-        example: 'Banco Santander en pesos, con saldo inicial de $200.000.',
+        target: 'accounts-list',
+        title: 'Tus cuentas y saldos',
+        body: 'Cada cuenta muestra su saldo actual. Las tarjetas aparecen dentro de la cuenta a la que pertenecen.',
+        example: 'Banco Santander con $900.000 y, adentro, la Visa 4242.',
       },
       {
-        title: 'Así se calcula el saldo',
-        body: 'Es el saldo inicial, más ingresos, menos gastos confirmados. Los consumos con tarjeta no mueven el saldo hasta que se paga el resumen.',
-        example: '$200.000 + $1.000.000 de sueldo − $300.000 de gastos = $900.000.',
+        target: 'accounts-new',
+        title: 'Nueva cuenta',
+        body: 'Crea una cuenta por cada banco, billetera o caja de efectivo. La moneda se elige al crearla y no se puede cambiar después.',
+        example: 'Efectivo en ARS con saldo inicial de $20.000.',
       },
       {
-        title: 'Crea una cuenta',
-        body: 'Pulsa Nueva cuenta. La moneda no se puede cambiar después, así que elígela con cuidado.',
-        example: 'Crea "Efectivo" en ARS para lo que pagas en mano.',
-      },
-      {
-        title: 'Agrega tus tarjetas',
-        body: 'Cada tarjeta pertenece a una cuenta. Entra a la cuenta y pulsa Agregar tarjeta.',
+        target: 'accounts-card',
+        title: 'Nueva tarjeta',
+        body: 'Agrega una tarjeta de crédito a una cuenta. Sus consumos no mueven el saldo hasta que pagas el resumen.',
         example: 'Visa terminada en 4242, colgada de Banco Santander.',
       },
     ],
@@ -95,24 +103,16 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Tarjeta',
     steps: [
       {
-        title: 'Los consumos de la tarjeta',
-        body: 'Aquí ves los gastos cargados a esta tarjeta y el total del período.',
-        example: 'Compras del mes en la Visa 4242: $180.000.',
+        target: 'card-summary',
+        title: 'Datos de la tarjeta',
+        body: 'Aquí ves la marca, el nivel y los últimos cuatro números de la tarjeta, junto con el consumo del mes.',
+        example: 'Visa · terminada en 4242.',
       },
       {
-        title: 'Los consumos no mueven la cuenta todavía',
-        body: 'El saldo de la cuenta cambia cuando se paga el resumen, no con cada compra.',
-        example: 'Compras de $180.000 este mes: el saldo de la cuenta baja al pagar el resumen.',
-      },
-      {
-        title: 'Carga un consumo',
-        body: 'Pulsa Nuevo movimiento y elige la tarjeta en el formulario.',
-        example: 'Compra de $12.000 en Restaurantes con la Visa 4242.',
-      },
-      {
-        title: 'Vigila el límite',
-        body: 'La card de consumo por tarjeta compara lo gastado con el límite que cargaste.',
-        example: 'Límite de $500.000 con $180.000 usados: vas por el 36 %.',
+        target: 'card-new',
+        title: 'Cargar un consumo',
+        body: 'Agrega una compra hecha con esta tarjeta. Se suma a los consumos del mes, pero no mueve el saldo de la cuenta hasta pagar el resumen.',
+        example: 'Compra de $12.000 en Restaurantes.',
       },
     ],
   },
@@ -120,24 +120,22 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Categorías',
     steps: [
       {
-        title: 'Las categorías agrupan tus movimientos',
-        body: 'Sirven para saber en qué se va la plata. Cada persona arranca con categorías por defecto.',
-        example: 'Supermercado, Transporte y Restaurantes.',
+        target: 'categories-list',
+        title: 'Tus categorías',
+        body: 'Sirven para agrupar movimientos y ver en qué se va la plata. Cada una tiene un emoji para reconocerla de un vistazo.',
+        example: '🛒 Supermercado y 🚌 Transporte.',
       },
       {
-        title: 'Crea una categoría',
-        body: 'Pulsa Nueva categoría, ponle un nombre y elige un emoji para reconocerla de un vistazo.',
-        example: '🛒 Supermercado',
+        target: 'categories-new',
+        title: 'Nueva categoría',
+        body: 'Crea una categoría con su nombre y su emoji. Después la eliges al cargar cada movimiento.',
+        example: '🍕 Delivery.',
       },
       {
-        title: 'Edita las que ya existen',
-        body: 'Usa Editar para cambiar el nombre o el emoji. Los movimientos que la usan se actualizan solos.',
-        example: 'Renombra "Comida" a "Restaurantes" y todos sus movimientos cambian de nombre.',
-      },
-      {
-        title: 'Dónde se ven',
-        body: 'El dashboard muestra gastos e ingresos por categoría, para ver en qué se concentra el mes.',
-        example: 'Si Restaurantes encabeza el mes, aparece arriba en la card por categoría.',
+        target: 'categories-list',
+        title: 'Editar',
+        body: 'Pulsa una categoría para cambiar su nombre o su emoji. Los movimientos que la usan se actualizan solos.',
+        example: 'Renombra "Comida" a "Restaurantes".',
       },
     ],
   },
@@ -145,24 +143,22 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Reglas',
     steps: [
       {
-        title: 'Una regla hace el trabajo por ti',
-        body: 'Tiene condiciones (cuándo se cumple) y acciones (qué hace). Se aplica sola a los movimientos nuevos.',
+        target: 'rules-list',
+        title: 'Tus reglas',
+        body: 'Cada regla tiene condiciones (cuándo se cumple) y acciones (qué hace). Se aplica sola a los movimientos nuevos y a lo que llega por mail.',
         example: 'Si la descripción contiene "uber", asigna la categoría Transporte.',
       },
       {
-        title: 'Arma las condiciones',
-        body: 'Puedes combinarlas con "todas" o "alguna". Las comparaciones no distinguen mayúsculas ni tildes.',
-        example: 'La condición "cafe" también coincide con "Café".',
-      },
-      {
+        target: 'rules-list',
         title: 'El orden importa',
-        body: 'Las reglas se evalúan de arriba hacia abajo. Para cada acción gana la primera que coincide. Sube o baja prioridad con las flechas.',
-        example: 'Si "Uber → Transporte" está arriba de "Uber → Viajes", gana Transporte.',
+        body: 'Se evalúan de arriba hacia abajo y, para cada acción, gana la primera que coincide. Usa las flechas para subir o bajar prioridad.',
+        example: '"Uber → Transporte" arriba gana sobre "Uber → Viajes".',
       },
       {
-        title: 'Aplicar a existentes',
-        body: 'Puedes aplicar una regla a movimientos que ya cargaste. Solo toca los confirmados y reemplaza la categoría que tengan.',
-        example: 'Corrige de una sola vez los 30 viajes viejos de Uber.',
+        target: 'rules-new',
+        title: 'Nueva regla',
+        body: 'Crea una regla con sus condiciones y acciones. También puedes aplicarla a movimientos que ya cargaste.',
+        example: 'Corrige de una vez los 30 viajes viejos de Uber.',
       },
     ],
   },
@@ -170,18 +166,15 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Configuración',
     steps: [
       {
-        title: 'Tu perfil',
-        body: 'Cambia tu nombre y tu foto. Así te ven en Monetro, también si la familia comparte la instalación.',
-        example: 'Pon tu nombre completo y una foto de hasta 2 MB.',
+        target: 'settings-tabs',
+        title: 'Perfil e importación',
+        body: 'Perfil tiene tu nombre y tu foto. Importación por mail configura cómo entran los avisos del banco.',
+        example: 'Cambia tu nombre o sube una foto de hasta 2 MB.',
       },
       {
-        title: 'Importación por mail',
-        body: 'En la pestaña Importación por mail conectas tu casilla y eliges cómo entran los movimientos que llegan.',
-        example: 'Con "Pendiente" revisas cada aviso antes de que cuente.',
-      },
-      {
+        target: 'settings-tutorials',
         title: 'Volver a ver los tutoriales',
-        body: 'Al final de Perfil está la sección Tutoriales. Si la reinicias, las guías vuelven a aparecer al entrar a cada pantalla.',
+        body: 'Reinicia las guías: vuelven a aparecer al entrar a cada pantalla. Está al final de Perfil.',
       },
     ],
   },
@@ -189,23 +182,22 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     screen: 'Importación por mail',
     steps: [
       {
+        target: 'mail-card',
         title: 'Qué hace',
-        body: 'Monetro revisa tu casilla de Gmail cada 5 minutos y busca los avisos de Banco Santander: consumos con tarjeta y transferencias.',
-        example: 'Un aviso de compra con tu tarjeta se convierte en un movimiento.',
-      },
-      {
-        title: 'Conecta tu casilla',
-        body: 'Usa una contraseña de aplicación de Gmail, no tu clave normal. Necesitas la verificación en dos pasos activa.',
+        body: 'Revisa tu casilla de Gmail cada 5 minutos y busca los avisos de Banco Santander: consumos con tarjeta y transferencias. Se conecta con una contraseña de aplicación de Gmail, no con tu clave normal.',
         example: 'Genera la clave en myaccount.google.com/apppasswords y pégala en el formulario.',
       },
       {
-        title: 'Elige qué pasa con lo importado',
-        body: 'Pendiente: lo revisas antes de que cuente. Confirmado: entra directo al saldo.',
-        example: 'Para empezar, deja Pendiente y revisa los primeros avisos.',
+        target: 'mail-mode',
+        title: 'Qué pasa con lo importado',
+        body: 'Pendiente: queda para que lo revises antes de que cuente. Confirmado: entra directo al saldo.',
+        example: 'Para empezar, deja Pendiente.',
       },
       {
+        target: 'mail-sync',
         title: 'Revisar ahora',
-        body: 'La revisión automática corre cada 5 minutos. Si acabas de pagar algo y quieres verlo ya, pulsa Revisar ahora.',
+        body: 'Pide una revisión en el momento, sin esperar los 5 minutos.',
+        example: 'Acabas de pagar algo y quieres verlo ya.',
       },
     ],
   },

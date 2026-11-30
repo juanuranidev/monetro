@@ -69,7 +69,7 @@ export function RulesPage() {
         title="Reglas"
         description="Ordenan tus movimientos solas: se aplican a lo que cargás y a lo que llega por mail."
         actions={
-          <Button onClick={() => openDialog({ kind: 'rule' })}>
+          <Button data-tutorial="rules-new" onClick={() => openDialog({ kind: 'rule' })}>
             <Plus /> Nueva regla
           </Button>
         }
@@ -90,7 +90,7 @@ export function RulesPage() {
         />
       ) : (
         <>
-          <Card className="max-w-3xl gap-0 divide-y py-0">
+          <Card data-tutorial="rules-list" className="max-w-3xl gap-0 divide-y py-0">
             {rules.map((rule, i) => (
               <RuleRow
                 key={rule.id}

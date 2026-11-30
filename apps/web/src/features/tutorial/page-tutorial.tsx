@@ -1,23 +1,19 @@
 import { TUTORIAL_KEYS, type TutorialKey } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Lightbulb } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Lightbulb, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { TUTORIALS } from './tutorial-content';
+import { TUTORIALS, type TutorialStep } from './tutorial-content';
 import { tutorialsQuery, useMarkTutorialsSeen } from './tutorial-queries';
 
+const GAP = 12;
+const EDGE = 12;
+
 /**
- * Tutorial de una pantalla. Se abre solo la primera vez que el usuario entra a ella.
- * Cerrarlo (X, Escape o clic afuera) la marca como vista; "Saltar tutorial" marca todos.
+ * Tutorial de una pantalla: un globo anclado sobre el elemento que explica, sin bloquear
+ * la pantalla. Se abre solo la primera vez que el usuario entra a la pantalla.
+ * Cerrarlo (X, Escape) marca esa pantalla como vista; "Saltar tutorial" marca todas.
  */
 export function PageTutorial({ tutorial }: { tutorial: TutorialKey }) {
   const { data } = useQuery(tutorialsQuery);
@@ -33,61 +29,176 @@ export function PageTutorial({ tutorial }: { tutorial: TutorialKey }) {
     if (!data.seen.includes(tutorial)) setOpen(true);
   }, [data, tutorial]);
 
-  const { screen, steps } = TUTORIALS[tutorial];
-  const current = steps[step];
-  const isLast = step === steps.length - 1;
-
   const finish = (keys: TutorialKey[]) => {
     setOpen(false);
     markSeen.mutate(keys);
   };
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && finish([tutorial]);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, tutorial]);
+
+  if (!open) return null;
+
+  const { screen, steps } = TUTORIALS[tutorial];
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && finish([tutorial])}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader className="pr-8">
-          <DialogDescription className="flex items-center gap-1.5">
+    <TutorialCallout
+      screen={screen}
+      steps={steps}
+      step={step}
+      onStep={setStep}
+      onClose={() => finish([tutorial])}
+      onSkipAll={() => finish([...TUTORIAL_KEYS])}
+    />
+  );
+}
+
+function findTarget(name: string) {
+  return document.querySelector<HTMLElement>(`[data-tutorial="${name}"]`);
+}
+
+function TutorialCallout({
+  screen,
+  steps,
+  step,
+  onStep,
+  onClose,
+  onSkipAll,
+}: {
+  screen: string;
+  steps: TutorialStep[];
+  step: number;
+  onStep: (n: number) => void;
+  onClose: () => void;
+  onSkipAll: () => void;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; arrow?: number; below?: boolean }>();
+  const current = steps[step];
+  const isLast = step === steps.length - 1;
+
+  // Marca el elemento que se explica, con el mismo contorno de foco de la app.
+  useEffect(() => {
+    const el = findTarget(current.target);
+    if (!el) return;
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const prev = el.style.outline;
+    const prevOffset = el.style.outlineOffset;
+    el.style.outline = '2px solid var(--primary)';
+    el.style.outlineOffset = '4px';
+    return () => {
+      el.style.outline = prev;
+      el.style.outlineOffset = prevOffset;
+    };
+  }, [current.target]);
+
+  // Ubica el globo arriba del elemento (o debajo si no hay lugar) y lo vuelve a ubicar al
+  // scrollear, redimensionar o cuando el elemento aparece después de cargar los datos.
+  useLayoutEffect(() => {
+    const place = () => {
+      const box = card.current;
+      if (!box) return;
+      const w = box.offsetWidth;
+      const h = box.offsetHeight;
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const el = findTarget(current.target);
+      if (!el) {
+        // Sin elemento: el globo queda abajo y centrado.
+        setPos({ top: Math.max(EDGE, vh - h - EDGE), left: Math.max(EDGE, (vw - w) / 2) });
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      const left = Math.min(Math.max(EDGE, r.left + r.width / 2 - w / 2), vw - w - EDGE);
+      const roomAbove = r.top - EDGE;
+      const below = roomAbove < h + GAP && vh - r.bottom > roomAbove;
+      const top = below ? r.bottom + GAP : r.top - h - GAP;
+      const arrow = Math.min(Math.max(16, r.left + r.width / 2 - left), w - 16);
+      setPos({ top: Math.min(Math.max(EDGE, top), vh - h - EDGE), left, arrow, below });
+    };
+    place();
+    const id = window.setInterval(place, 400);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [current.target, step]);
+
+  return (
+    <div
+      ref={card}
+      role="dialog"
+      aria-label={`Tutorial: ${screen}`}
+      className="fixed z-50 grid w-[min(22rem,calc(100vw-2rem))] gap-3 rounded-lg bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10"
+      style={{
+        top: pos?.top ?? 0,
+        left: pos?.left ?? 0,
+        visibility: pos ? 'visible' : 'hidden',
+      }}
+    >
+      {pos?.arrow !== undefined && (
+        <span
+          aria-hidden
+          className="absolute size-3 rotate-45 bg-popover"
+          style={{ left: pos.arrow - 6, ...(pos.below ? { top: -6 } : { bottom: -6 }) }}
+        />
+      )}
+
+      <Progress value={((step + 1) / steps.length) * 100} />
+
+      <div className="flex items-start gap-2">
+        <div className="grid min-w-0 flex-1 gap-1">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Lightbulb className="size-3.5" />
-            Tutorial · {screen} · Paso {step + 1} de {steps.length}
-          </DialogDescription>
-          <DialogTitle className="text-lg">{current.title}</DialogTitle>
-        </DialogHeader>
+            {screen} · Paso {step + 1} de {steps.length}
+          </span>
+          <span className="text-base leading-snug font-medium">{current.title}</span>
+        </div>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Cerrar tutorial">
+          <X />
+        </Button>
+      </div>
 
-        <Progress value={((step + 1) / steps.length) * 100} />
+      <p className="leading-relaxed text-muted-foreground">{current.body}</p>
 
-        <p className="text-sm leading-relaxed text-muted-foreground">{current.body}</p>
+      {current.example && (
+        <div className="grid gap-0.5 rounded-lg border bg-muted/40 p-2.5">
+          <span className="text-xs font-medium text-muted-foreground">Ejemplo</span>
+          <span>{current.example}</span>
+        </div>
+      )}
 
-        {current.example && (
-          <div className="grid gap-1 rounded-lg border bg-muted/40 p-3 text-sm">
-            <span className="text-xs font-medium text-muted-foreground">Ejemplo</span>
-            <span>{current.example}</span>
-          </div>
-        )}
-
-        <DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 sm:justify-between">
-          <Button variant="ghost" size="sm" onClick={() => finish(TUTORIAL_KEYS.slice())}>
-            Saltar tutorial
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" onClick={onSkipAll}>
+          Saltar tutorial
+        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onStep(Math.max(0, step - 1))}
+            disabled={step === 0}
+          >
+            <ChevronLeft /> Atrás
           </Button>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
-              disabled={step === 0}
-            >
-              <ChevronLeft /> Atrás
+          {isLast ? (
+            <Button size="sm" onClick={onClose}>
+              <Check /> Listo
             </Button>
-            {isLast ? (
-              <Button onClick={() => finish([tutorial])}>
-                <Check /> Listo
-              </Button>
-            ) : (
-              <Button onClick={() => setStep((s) => s + 1)}>
-                Siguiente <ChevronRight />
-              </Button>
-            )}
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          ) : (
+            <Button size="sm" onClick={() => onStep(step + 1)}>
+              Siguiente <ChevronRight />
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

@@ -48,13 +48,20 @@ export function TransactionsPage() {
         title="Movimientos"
         description="Todo lo que entra y sale de tus cuentas, mes a mes."
         actions={
-          <Button onClick={() => openDialog({ kind: 'transaction' })} disabled={!accounts.length}>
+          <Button
+            data-tutorial="tx-new"
+            onClick={() => openDialog({ kind: 'transaction' })}
+            disabled={!accounts.length}
+          >
             <Plus /> Nuevo movimiento
           </Button>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tutorial="tx-filters"
+        className="mb-4 flex flex-wrap items-center justify-between gap-3"
+      >
         <MonthPicker value={month} onChange={setMonth} />
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
@@ -101,36 +108,40 @@ export function TransactionsPage() {
         </div>
       </div>
 
-      <MovementsPanel
-        filters={filters}
-        empty={
-          accounts.length === 0 ? (
-            <EmptyState
-              icon={<ListOrdered />}
-              title="Primero creá una cuenta"
-              description="Cada movimiento pertenece a una cuenta: tu caja de ahorro, una billetera virtual o el efectivo."
-              action={<Button onClick={() => openDialog({ kind: 'account' })}>Crear cuenta</Button>}
-            />
-          ) : (
-            <EmptyState
-              icon={<ListOrdered />}
-              title={filtering ? 'Nada coincide con el filtro' : 'Sin movimientos este mes'}
-              description={
-                filtering
-                  ? 'Probá con otro texto, tipo o cuenta.'
-                  : 'Cargá un gasto o un ingreso. Cuando conectes tu mail, los avisos del banco aparecen acá solos.'
-              }
-              action={
-                !filtering && (
-                  <Button onClick={() => openDialog({ kind: 'transaction' })}>
-                    <Plus /> Nuevo movimiento
-                  </Button>
-                )
-              }
-            />
-          )
-        }
-      />
+      <div data-tutorial="tx-list">
+        <MovementsPanel
+          filters={filters}
+          empty={
+            accounts.length === 0 ? (
+              <EmptyState
+                icon={<ListOrdered />}
+                title="Primero creá una cuenta"
+                description="Cada movimiento pertenece a una cuenta: tu caja de ahorro, una billetera virtual o el efectivo."
+                action={
+                  <Button onClick={() => openDialog({ kind: 'account' })}>Crear cuenta</Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<ListOrdered />}
+                title={filtering ? 'Nada coincide con el filtro' : 'Sin movimientos este mes'}
+                description={
+                  filtering
+                    ? 'Probá con otro texto, tipo o cuenta.'
+                    : 'Cargá un gasto o un ingreso. Cuando conectes tu mail, los avisos del banco aparecen acá solos.'
+                }
+                action={
+                  !filtering && (
+                    <Button onClick={() => openDialog({ kind: 'transaction' })}>
+                      <Plus /> Nuevo movimiento
+                    </Button>
+                  )
+                }
+              />
+            )
+          }
+        />
+      </div>
     </>
   );
 }

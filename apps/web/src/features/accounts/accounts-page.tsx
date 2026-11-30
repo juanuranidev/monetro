@@ -38,11 +38,15 @@ export function AccountsPage() {
         actions={
           <>
             {accounts.length > 0 && (
-              <Button variant="outline" onClick={() => openDialog({ kind: 'card' })}>
+              <Button
+                variant="outline"
+                data-tutorial="accounts-card"
+                onClick={() => openDialog({ kind: 'card' })}
+              >
                 <CreditCard /> Nueva tarjeta
               </Button>
             )}
-            <Button onClick={() => openDialog({ kind: 'account' })}>
+            <Button data-tutorial="accounts-new" onClick={() => openDialog({ kind: 'account' })}>
               <Plus /> Nueva cuenta
             </Button>
           </>
@@ -82,15 +86,12 @@ export function AccountsPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div data-tutorial="accounts-list" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {accounts.map((account) => {
             const balance = balanceOf(account.id);
             const accountCards = cards.filter((c) => c.accountId === account.id);
             return (
-              <Card
-                key={account.id}
-                className="relative gap-4 transition-colors hover:bg-muted/30"
-              >
+              <Card key={account.id} className="relative gap-4 transition-colors hover:bg-muted/30">
                 <CardContent className="grid gap-4">
                   <div className="flex items-start gap-3">
                     <span

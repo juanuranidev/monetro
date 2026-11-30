@@ -74,7 +74,7 @@ export function MailImportTab({
   return (
     <div className="grid gap-4">
       <PageTutorial tutorial="importacion" />
-      <Card>
+      <Card data-tutorial="mail-card">
         <CardHeader>
           <CardTitle>Importación por mail</CardTitle>
           <CardDescription>
@@ -128,6 +128,7 @@ export function MailImportTab({
               type="single"
               variant="outline"
               value={settings?.importMode}
+              data-tutorial="mail-mode"
               onValueChange={(v) =>
                 v && saveSettings.mutate({ importMode: v as UserSettings['importMode'] })
               }
@@ -204,9 +205,7 @@ export function MailImportTab({
           <CardContent className="grid divide-y">
             {imports.map((i) => {
               const box = mailboxes.find((m) => m.id === i.mailboxId);
-              return (
-                <ImportRow key={i.id} item={i} label={box?.email} />
-              );
+              return <ImportRow key={i.id} item={i} label={box?.email} />;
             })}
           </CardContent>
         </Card>
@@ -229,10 +228,7 @@ function ImportRow({ item, label }: { item: ImportedEmail; label?: string }) {
   const retryable = (item.status === 'ignored' || item.status === 'failed') && !item.transactionId;
   return (
     <div className="flex items-center gap-3 py-2.5 text-sm">
-      <Badge
-        variant="outline"
-        className={cn('w-20 justify-center', STATUS[item.status].className)}
-      >
+      <Badge variant="outline" className={cn('w-20 justify-center', STATUS[item.status].className)}>
         {STATUS[item.status].label}
       </Badge>
       <span className="grid min-w-0 flex-1">
@@ -322,7 +318,7 @@ function MailboxRow({
           </span>
         )}
       </span>
-      <Button variant="outline" size="sm" onClick={runSync} disabled={busy}>
+      <Button data-tutorial="mail-sync" variant="outline" size="sm" onClick={runSync} disabled={busy}>
         <RefreshCw className={cn(busy && 'animate-spin')} /> Revisar ahora
       </Button>
       <DropdownMenu>

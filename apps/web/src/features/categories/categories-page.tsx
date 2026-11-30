@@ -35,7 +35,7 @@ export function CategoriesPage() {
         title="Categorías"
         description="Agrupan tus movimientos para ver en qué se va la plata."
         actions={
-          <Button onClick={() => openDialog({ kind: 'category' })}>
+          <Button data-tutorial="categories-new" onClick={() => openDialog({ kind: 'category' })}>
             <Plus /> Nueva categoría
           </Button>
         }
@@ -59,7 +59,7 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card data-tutorial="categories-list" className="gap-0 overflow-hidden py-0">
           {categories.map((category) => (
             <div
               key={category.id}

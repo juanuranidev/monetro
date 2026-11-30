@@ -60,7 +60,7 @@ export function SettingsPage() {
         description="Tu perfil y cómo Monetro carga los movimientos que llegan por mail."
       />
       <Tabs defaultValue="perfil" className="max-w-3xl gap-6">
-        <TabsList>
+        <TabsList data-tutorial="settings-tabs">
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
           <TabsTrigger value="importacion">Importación por mail</TabsTrigger>
         </TabsList>

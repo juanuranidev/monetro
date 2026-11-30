@@ -7,7 +7,7 @@ import { useResetTutorials } from './tutorial-queries';
 export function TutorialsCard() {
   const reset = useResetTutorials();
   return (
-    <Card>
+    <Card data-tutorial="settings-tutorials">
       <CardHeader>
         <CardTitle>Tutoriales</CardTitle>
         <CardDescription>
