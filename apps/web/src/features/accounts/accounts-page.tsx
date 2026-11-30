@@ -87,7 +87,7 @@ export function AccountsPage() {
             return (
               <Card
                 key={account.id}
-                className="relative gap-4 transition-shadow hover:shadow-md"
+                className="relative gap-4 transition-colors hover:bg-muted/30"
               >
                 <CardContent className="grid gap-4">
                   <div className="flex items-start gap-3">
