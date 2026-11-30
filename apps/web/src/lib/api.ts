@@ -69,5 +69,7 @@ export async function api<T>(
       body ?? { error: { code: 'INTERNAL_ERROR', message: 'Error inesperado. Probá de nuevo.' } },
     );
   }
-  return (res.status === 204 ? undefined : await res.json()) as T;
+  // 202 y 204 pueden volver sin cuerpo: sin texto no hay nada que parsear.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
