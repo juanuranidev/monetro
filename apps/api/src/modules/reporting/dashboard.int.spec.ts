@@ -149,6 +149,65 @@ describe('dashboard', () => {
     expect(inUsd.cards[0].limit).toBe('100.00');
   });
 
+  it('una cuenta excluida o borrada no aparece en cards ni estadísticas', async () => {
+    const mk = async (body: object) =>
+      (await http().post('/api/accounts').set(auth).send(body).expect(201)).body;
+    const card = (accountId: string, name: string) =>
+      http()
+        .post('/api/credit-cards')
+        .set(auth)
+        .send({ accountId, name, brand: 'visa', level: 'gold', limit: '100000' })
+        .expect(201)
+        .then((r) => r.body);
+    const tx = (accountId: string, o: object) =>
+      http()
+        .post('/api/transactions')
+        .set(auth)
+        .send({ currency: 'ARS', description: 'x', accountId, ...o })
+        .expect(201);
+
+    const normal = await mk({ name: 'Normal sep', currency: 'ARS' });
+    const excluded = await mk({ name: 'Excluida sep', currency: 'ARS', excludeFromStats: true });
+    const borrada = await mk({ name: 'Borrada sep', currency: 'ARS' });
+    const cardNormal = await card(normal.id, 'Visa normal');
+    const cardExcluded = await card(excluded.id, 'Visa excluida');
+
+    // Septiembre (período aislado de los otros tests).
+    await tx(normal.id, {
+      type: 'expense',
+      amount: '3000',
+      creditCardId: cardNormal.id,
+      occurredAt: '2026-09-04T12:00:00-03:00',
+    });
+    await tx(excluded.id, {
+      type: 'expense',
+      amount: '500',
+      creditCardId: cardExcluded.id,
+      occurredAt: '2026-09-04T12:00:00-03:00',
+    });
+    await tx(borrada.id, { type: 'expense', amount: '700', occurredAt: '2026-09-05T12:00:00-03:00' });
+
+    const sep = () =>
+      http()
+        .get('/api/reporting/dashboard?currency=ARS&from=2026-09-01&to=2026-09-30')
+        .set(auth)
+        .expect(200)
+        .then((r) => r.body);
+
+    const antes = await sep();
+    expect(antes.totals).toMatchObject({ expense: '700.00' });
+    expect(antes.cards).toEqual(
+      expect.arrayContaining([{ creditCardId: cardNormal.id, spent: '3000.00', limit: '100000.00' }]),
+    );
+    expect(antes.cards.map((c: { creditCardId: string }) => c.creditCardId)).not.toContain(
+      cardExcluded.id,
+    );
+
+    await http().delete(`/api/accounts/${borrada.id}`).set(auth).expect(204);
+    const despues = await sep();
+    expect(despues.totals).toMatchObject({ expense: '0.00' });
+  });
+
   it('sin cotización cuenta solo la moneda pedida', async () => {
     app.get(CurrenciesApi).setDollarRate(null);
     const res = await http()

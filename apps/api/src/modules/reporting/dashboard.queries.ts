@@ -49,7 +49,7 @@ export async function dashboardData(
     from transactions t join accounts a on a.id = t.account_id
     where t.user_id = ${userId} and t.deleted_at is null and t.status = 'confirmed'
       and t.credit_card_id is null
-      and not t.exclude_from_stats and not a.exclude_from_stats
+      and not t.exclude_from_stats and not a.exclude_from_stats and a.deleted_at is null
       and ${convertible(sql`t.currency`)}
       and ${day} between ${prevFrom}::date and ${until}::date
   )`;
@@ -116,6 +116,7 @@ export async function dashboardData(
         and t.status = 'confirmed' and ${convertible(sql`t.currency`)}
         and ${day} between ${from}::date and ${until}::date
       where c.user_id = ${userId} and c.deleted_at is null and a.deleted_at is null
+        and not a.exclude_from_stats
       group by c.id, c."limit", a.currency, c.created_at
       order by c.created_at`),
   ]);

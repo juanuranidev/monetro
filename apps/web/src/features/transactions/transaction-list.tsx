@@ -1,4 +1,4 @@
-import type { Transaction } from '@monetro/shared';
+import type { TransactionListItem } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -9,7 +9,7 @@ import { accountsQuery, cardsQuery, categoriesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { totalsByCurrency } from './summary';
 
-type Row = Transaction & { balanceAfter?: string | null };
+type Row = TransactionListItem;
 
 /**
  * Movimientos agrupados por día. Cada fila abre el formulario de edición. Con `balanceAfter`
@@ -112,7 +112,7 @@ export function TransactionList({
 }
 
 /** Neto del día por moneda ("−$ 12.000"), solo de lo confirmado que no es de tarjeta. */
-function dayTotal(items: Transaction[]) {
+function dayTotal(items: Row[]) {
   return totalsByCurrency(items)
     .map(
       (t) =>

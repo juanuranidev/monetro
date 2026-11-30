@@ -72,7 +72,6 @@ export function TransactionForm({
           creditCardId: null,
           categoryId: null,
           date: todayInput(),
-          excludeFromStats: false,
         },
   });
   const pending = transaction?.status === 'pending_review';
@@ -293,7 +292,7 @@ export function TransactionForm({
           <div className="flex items-start gap-2">
             <Checkbox
               id="exclude-transaction"
-              checked={field.value}
+              checked={field.value === true}
               onCheckedChange={(v) => field.onChange(v === true)}
               className="mt-0.5"
             />

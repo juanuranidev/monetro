@@ -78,13 +78,21 @@ export class TransactionsRepository {
 
   async list(userId: string, query: ListTransactionsQuery) {
     const rows = await this.db
-      .select({ ...getTableColumns(transactions), balanceAfter: this.balanceAfter(query) })
+      .select({
+        ...getTableColumns(transactions),
+        balanceAfter: this.balanceAfter(query),
+        accountExcluded: this.accountExcluded,
+      })
       .from(transactions)
       .where(this.filter(userId, query))
       .orderBy(desc(transactions.occurredAt), desc(transactions.id))
       .limit(query.limit ?? LIST_LIMIT)
       .offset(query.offset ?? 0);
-    return rows.map(({ balanceAfter, ...row }) => ({ tx: toEntity(row), balanceAfter }));
+    return rows.map(({ balanceAfter, accountExcluded, ...row }) => ({
+      tx: toEntity(row),
+      balanceAfter,
+      accountExcluded,
+    }));
   }
 
   async count(userId: string, query: ListTransactionsQuery) {
@@ -94,6 +102,12 @@ export class TransactionsRepository {
       .where(this.filter(userId, query));
     return row?.total ?? 0;
   }
+
+  /** Si la cuenta del movimiento está excluida de estadísticas (la tabla de cuentas es de otro módulo). */
+  private readonly accountExcluded = sql<boolean>`exists (
+    select 1 from accounts a
+    where a.id = ${transactions.accountId} and a.exclude_from_stats
+  )`;
 
   /** Totales de lo confirmado que cuenta para estadísticas, por moneda, de todo el filtro. */
   async totals(userId: string, query: ListTransactionsQuery) {
@@ -109,6 +123,7 @@ export class TransactionsRepository {
           this.filter(userId, query),
           eq(transactions.status, 'confirmed'),
           eq(transactions.excludeFromStats, false),
+          sql`not ${this.accountExcluded}`,
         ),
       )
       .groupBy(transactions.currency);

@@ -114,7 +114,10 @@ Desarrollo:
 - La **prioridad** la define el usuario (`PUT /rules/order`): se evalúan en orden y, para cada tipo de acción, gana la primera regla que coincide.
 - **Importados**: reciben todas las acciones. **Altas manuales**: las reglas solo completan lo vacío (no pisan la categoría elegida). **Ediciones**: no se reaplican.
 - **Aplicar a existentes** (`POST /transactions/apply-rule/:ruleId`) vive en transactions para no crear un ciclo rules ↔ transactions. Ahí sí pisa categoría y descripción.
-- `excludeFromStats` lo respeta el dashboard.
+- `excludeFromStats` lo respeta el dashboard. Una cuenta excluida no aparece en ninguna card del dashboard ni en totales que se toman en cuenta (el strip y el neto diario del listado tampoco). Un movimiento excluido no suma en las cards de totales de todas las transacciones, pero sí en los saldos por cuenta.
+- **Aplicar a existentes** solo toca movimientos confirmados. No marca la exclusión en movimientos con tarjeta (esos no se excluyen: solo se borran). La exclusión aplicada no se revierte al borrar o desactivar la regla.
+- En el detalle de una tarjeta, la franja de totales mide consumos de tarjeta, y el neto de cada día mide la cuenta: son cosas distintas y pueden no coincidir.
+- Saldos: el dashboard excluye las cuentas excluidas de su saldo histórico; el listado de saldos por cuenta (sidebar y pantalla de cuentas) las sigue mostrando.
 
 ## Importación por mail
 

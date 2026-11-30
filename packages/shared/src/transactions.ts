@@ -28,7 +28,8 @@ export const createTransactionSchema = z.object({
   ...transactionFields,
   creditCardId: transactionFields.creditCardId.default(null),
   categoryId: transactionFields.categoryId.default(null),
-  excludeFromStats: transactionFields.excludeFromStats.default(false),
+  // Sin valor = el usuario no eligió: las reglas pueden completarlo. Con valor, manda el usuario.
+  excludeFromStats: transactionFields.excludeFromStats.optional(),
 });
 export type CreateTransactionInput = z.input<typeof createTransactionSchema>;
 
@@ -81,6 +82,8 @@ export interface TransactionTotals {
 /** Movimiento listado. `balanceAfter`: saldo de la cuenta después de este movimiento (solo listados de una cuenta). */
 export interface TransactionListItem extends Transaction {
   balanceAfter: string | null;
+  /** La cuenta del movimiento está excluida de estadísticas: no suma en totales ni en el neto del día. */
+  accountExcludedFromStats: boolean;
 }
 
 export interface TransactionPage {

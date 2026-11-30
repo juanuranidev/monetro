@@ -46,7 +46,11 @@ export class TransactionsApi {
       this.repo.totals(userId, query),
     ]);
     return {
-      items: rows.map(({ tx, balanceAfter }) => ({ ...toDto(tx), balanceAfter })),
+      items: rows.map(({ tx, balanceAfter, accountExcluded }) => ({
+        ...toDto(tx),
+        balanceAfter,
+        accountExcludedFromStats: accountExcluded,
+      })),
       total,
       totals: totals.map((t) => ({ ...t, currency: t.currency as Currency })),
     };
@@ -62,7 +66,8 @@ export class TransactionsApi {
       {
         ...data,
         categoryId: data.categoryId ?? (await this.ownedCategory(userId, effects.categoryId)),
-        excludeFromStats: data.excludeFromStats || !!effects.excludeFromStats,
+        // Un consumo con tarjeta no se puede excluir de estadísticas: solo se borra.
+        excludeFromStats: !data.creditCardId && (data.excludeFromStats ?? !!effects.excludeFromStats),
         userId,
         occurredAt: new Date(data.occurredAt),
         status: 'confirmed',
@@ -96,7 +101,7 @@ export class TransactionsApi {
         ...input,
         description: effects.description ?? input.description,
         categoryId: await this.ownedCategory(userId, effects.categoryId),
-        excludeFromStats: !!effects.excludeFromStats,
+        excludeFromStats: !input.creditCardId && !!effects.excludeFromStats,
         userId,
         status,
         source: 'email',
@@ -122,7 +127,15 @@ export class TransactionsApi {
     const account = await this.accounts.getPostableAccount(userId, { accountId, creditCardId });
     if (input.categoryId) await this.categories.assertOwned(userId, input.categoryId);
     const { occurredAt, accountId: _a, creditCardId: _c, ...changes } = input;
-    tx.update({ ...changes, ...(occurredAt && { occurredAt: new Date(occurredAt) }) }, account);
+    tx.update(
+      {
+        ...changes,
+        ...(occurredAt && { occurredAt: new Date(occurredAt) }),
+        // Un consumo con tarjeta no se puede excluir de estadísticas: solo se borra.
+        ...(creditCardId && { excludeFromStats: false }),
+      },
+      account,
+    );
     await this.repo.update(tx);
     return toDto(tx);
   }
@@ -137,14 +150,17 @@ export class TransactionsApi {
     let updated = 0;
     for (const tx of await this.repo.listAll(userId)) {
       const s = tx.snapshot;
+      // Las reglas no tocan pendientes, y la exclusión no se marca en movimientos con tarjeta.
+      if (s.status !== 'confirmed') continue;
       const subject = { ...s, amount: s.money.toString() };
       if (!this.rules.matches(rule, subject)) continue;
       const change: { categoryId?: string; excludeFromStats?: boolean; description?: string } = {};
       for (const a of effects) {
         if (a.type === 'set_category') change.categoryId = a.categoryId;
-        if (a.type === 'exclude_from_stats') change.excludeFromStats = true;
+        if (a.type === 'exclude_from_stats' && !s.creditCardId) change.excludeFromStats = true;
         if (a.type === 'set_description') change.description = a.value;
       }
+      if (Object.keys(change).length === 0) continue;
       await this.repo.patch(userId, s.id, change);
       updated++;
     }

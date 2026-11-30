@@ -194,4 +194,75 @@ describe('reglas', () => {
     expect(encendida.body.updated).toBe(1);
     expect(await estado()).toMatchObject({ categoryId: salidas, excludeFromStats: true });
   });
+
+  it('exclusión: la regla solo completa lo que el usuario no eligió, las tarjetas no se excluyen y los totales respetan la cuenta excluida', async () => {
+    const mk = (body: object) =>
+      http()
+        .post('/api/accounts')
+        .set(auth)
+        .send(body)
+        .expect(201)
+        .then((r) => r.body);
+    const normal = await mk({ name: 'Cuenta ZZ', currency: 'ARS' });
+    const excluida = await mk({ name: 'Cuenta ZZ excl', currency: 'ARS', excludeFromStats: true });
+    const card = (
+      await http()
+        .post('/api/credit-cards')
+        .set(auth)
+        .send({
+          accountId: normal.id,
+          name: 'Visa ZZ',
+          brand: 'visa',
+          level: 'gold',
+          limit: '100000',
+        })
+        .expect(201)
+    ).body;
+    await http()
+      .post('/api/rules')
+      .set(auth)
+      .send({
+        name: 'Excluir ZZREG',
+        conditions: [{ field: 'description', operator: 'contains', value: 'ZZREG' }],
+        actions: [{ type: 'exclude_from_stats' }],
+      })
+      .expect(201);
+
+    const post = (o: object) =>
+      http()
+        .post('/api/transactions')
+        .set(auth)
+        .send({
+          type: 'expense',
+          amount: '100',
+          currency: 'ARS',
+          description: 'ZZREG',
+          occurredAt: '2026-08-10T12:00:00-03:00',
+          ...o,
+        })
+        .expect(201)
+        .then((r) => r.body);
+
+    // Sin elegir: la regla decide.
+    expect(await post({ accountId: normal.id })).toMatchObject({ excludeFromStats: true });
+    // Elegido a mano: manda el usuario, aunque la regla coincida.
+    expect(await post({ accountId: normal.id, excludeFromStats: false })).toMatchObject({
+      excludeFromStats: false,
+    });
+    // Consumo con tarjeta: nunca se excluye.
+    expect(
+      await post({ accountId: normal.id, creditCardId: card.id, description: 'ZZREG tarjeta' }),
+    ).toMatchObject({ excludeFromStats: false });
+    // Movimiento en cuenta excluida, no marcado: no suma en los totales del listado.
+    await post({ accountId: excluida.id, description: 'ZZOTRO', excludeFromStats: false });
+
+    const totals = (
+      await http()
+        .get('/api/transactions?from=2026-08-01T00:00:00-03:00&to=2026-08-31T23:59:59-03:00')
+        .set(auth)
+        .expect(200)
+    ).body.totals as { currency: string; expense: string }[];
+    // Solo cuentan el movimiento elegido a mano (100) y el consumo con tarjeta (100).
+    expect(Number(totals.find((t) => t.currency === 'ARS')?.expense)).toBe(200);
+  });
 });
