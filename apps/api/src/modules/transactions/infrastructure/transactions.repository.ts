@@ -129,6 +129,25 @@ export class TransactionsRepository {
       .groupBy(transactions.currency);
   }
 
+  /** Ingresos menos gastos confirmados sin tarjeta de la cuenta: lo que la cuenta movió desde su saldo inicial. */
+  async movedBy(userId: string, accountId: string) {
+    const [row] = await this.db
+      .select({
+        net: sql<string>`coalesce(sum(case when ${transactions.type} = 'income' then ${transactions.amount} else -${transactions.amount} end), 0)::text`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.accountId, accountId),
+          eq(transactions.status, 'confirmed'),
+          isNull(transactions.creditCardId),
+          isNull(transactions.deletedAt),
+        ),
+      );
+    return row?.net ?? '0';
+  }
+
   async listAll(userId: string) {
     const rows = await this.db
       .select()

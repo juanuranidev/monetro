@@ -8,7 +8,8 @@ export const TRANSACTION_STATUSES = ['confirmed', 'pending_review'] as const;
 export const transactionStatusSchema = z.enum(TRANSACTION_STATUSES);
 export type TransactionStatus = z.infer<typeof transactionStatusSchema>;
 
-export const TRANSACTION_SOURCES = ['manual', 'email'] as const;
+/** `adjustment`: lo creó "Nivelar" para igualar la cuenta con el saldo real del banco. */
+export const TRANSACTION_SOURCES = ['manual', 'email', 'adjustment'] as const;
 export type TransactionSource = (typeof TRANSACTION_SOURCES)[number];
 
 const transactionFields = {
@@ -40,6 +41,19 @@ export const updateTransactionSchema = z
   .object({ ...transactionFields, status: transactionStatusSchema })
   .partial();
 export type UpdateTransactionInput = z.input<typeof updateTransactionSchema>;
+
+/** Nivelar: el saldo real que informa el banco. La diferencia la calcula la API, no el cliente. */
+export const adjustBalanceSchema = z.object({
+  bankBalance: positiveAmountSchema,
+  currency: currencySchema,
+});
+export type AdjustBalanceInput = z.input<typeof adjustBalanceSchema>;
+
+export interface AdjustBalanceResult {
+  /** Saldo del banco menos saldo de Monetro, con signo. "0.0000": no se creó nada. */
+  difference: string;
+  transaction: Transaction | null;
+}
 
 /** Tamaños de página que ofrece el listado. */
 export const TRANSACTION_PAGE_SIZES = [10, 25, 50, 100] as const;

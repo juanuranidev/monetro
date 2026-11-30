@@ -227,4 +227,87 @@ describe('cuentas, categorías y movimientos', () => {
     await api.delete(`/api/transactions/${sent.id}`).expect(204);
     await api.delete(`/api/transactions/${outside.id}`).expect(204);
   });
+
+  it('nivela el saldo con el del banco, hacia arriba y hacia abajo', async () => {
+    const api = as(auth);
+    const account = (
+      await api
+        .post('/api/accounts', { name: 'Nivelar', currency: 'ARS', initialBalance: '1000' })
+        .expect(201)
+    ).body;
+    const balance = async () =>
+      Number(
+        (await api.get('/api/reporting/account-balances')).body.find(
+          (b: { accountId: string }) => b.accountId === account.id,
+        ).balance,
+      );
+    const adjust = (bankBalance: string, currency = 'ARS') =>
+      api.post(`/api/transactions/adjust-balance/${account.id}`, { bankBalance, currency });
+    await api.post('/api/transactions', {
+      type: 'expense',
+      amount: '200',
+      currency: 'ARS',
+      description: 'Compra',
+      occurredAt: '2026-11-20T12:00:00-03:00',
+      accountId: account.id,
+      excludeFromStats: false,
+    });
+    // Un consumo con tarjeta no mueve el saldo: la nivelación lo ignora.
+    const card = (
+      await api
+        .post('/api/credit-cards', {
+          accountId: account.id,
+          name: 'Visa nivelar',
+          brand: 'visa',
+          level: 'gold',
+          limit: '500000',
+        })
+        .expect(201)
+    ).body;
+    await api.post('/api/transactions', {
+      type: 'expense',
+      amount: '300',
+      currency: 'ARS',
+      description: 'Consumo tarjeta',
+      occurredAt: '2026-11-20T12:00:00-03:00',
+      accountId: account.id,
+      creditCardId: card.id,
+    });
+    expect(await balance()).toBe(800);
+
+    // Monetro arriba del banco: egreso por la diferencia, excluido de estadísticas.
+    const down = (await adjust('750').expect(200)).body;
+    expect(down).toMatchObject({ difference: '-50.0000' });
+    expect(down.transaction).toMatchObject({
+      type: 'expense',
+      amount: '50.0000',
+      source: 'adjustment',
+      status: 'confirmed',
+      excludeFromStats: true,
+      categoryId: null,
+    });
+    expect(await balance()).toBe(750);
+
+    // Monetro abajo del banco: ingreso por la diferencia.
+    const up = (await adjust('900').expect(200)).body;
+    expect(up).toMatchObject({ difference: '150.0000', transaction: { type: 'income' } });
+    expect(await balance()).toBe(900);
+
+    // Ya coincide: no crea nada.
+    const same = (await adjust('900').expect(200)).body;
+    expect(same).toEqual({ difference: '0.0000', transaction: null });
+    expect(await balance()).toBe(900);
+
+    // Otra moneda que la de la cuenta, o un saldo que no es positivo: no se nivela.
+    expect((await adjust('900', 'USD')).body.error.code).toBe('CURRENCY_MISMATCH');
+    await adjust('0').expect(400);
+
+    // Los ajustes no cuentan en las estadísticas.
+    // Sin tarjeta: solo la compra de 200 (los ajustes de 50 y 150 quedan fuera de los totales).
+    const totals = (await api.get(`/api/transactions?accountId=${account.id}&card=none`)).body
+      .totals;
+    expect(totals).toHaveLength(1);
+    expect(Number(totals[0].income)).toBe(0);
+    expect(Number(totals[0].expense)).toBe(200);
+  });
 });

@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Decimal } from 'decimal.js';
 import type {
+  AdjustBalanceInput,
+  AdjustBalanceResult,
   CreateTransactionInput,
   Currency,
   TransactionStatus,
@@ -9,7 +12,7 @@ import type {
   TransactionPage,
   UpdateTransactionInput,
 } from '@monetro/shared';
-import { createTransactionSchema } from '@monetro/shared';
+import { adjustBalanceSchema, createTransactionSchema } from '@monetro/shared';
 import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi, type PostableAccount } from '../accounts/index.js';
 import { CategoriesApi } from '../categories/index.js';
@@ -169,6 +172,52 @@ export class TransactionsApi {
       updated++;
     }
     return { updated };
+  }
+
+  /**
+   * Nivelar: iguala el saldo de la cuenta con el que informa el banco. Crea un movimiento por la
+   * diferencia (egreso si Monetro está arriba, ingreso si está abajo), confirmado y excluido de
+   * estadísticas: no es gasto ni ingreso real, pero sí cuenta en el saldo. Sin diferencia, no crea nada.
+   */
+  async adjustBalance(
+    userId: string,
+    accountId: string,
+    input: AdjustBalanceInput,
+  ): Promise<AdjustBalanceResult> {
+    const { bankBalance, currency } = adjustBalanceSchema.parse(input);
+    const account = await this.accounts.getPostableAccount(userId, {
+      accountId,
+      creditCardId: null,
+    });
+    if (currency !== account.currency) {
+      throw new DomainError(
+        'CURRENCY_MISMATCH',
+        `La cuenta es en ${account.currency}: el saldo del banco tiene que ser en esa moneda`,
+      );
+    }
+    // Los consumos con tarjeta no mueven el saldo hasta que se paga el resumen: no entran acá.
+    const current = new Decimal(await this.accounts.initialBalance(userId, accountId)).plus(
+      await this.repo.movedBy(userId, accountId),
+    );
+    const difference = new Decimal(bankBalance).minus(current);
+    if (difference.isZero()) return { difference: '0.0000', transaction: null };
+
+    const tx = Transaction.create(
+      {
+        userId,
+        type: difference.isNegative() ? 'expense' : 'income',
+        amount: difference.abs().toFixed(4),
+        currency: account.currency,
+        description: 'Ajuste de saldo',
+        occurredAt: new Date(),
+        categoryId: null,
+        status: 'confirmed',
+        source: 'adjustment',
+        excludeFromStats: true,
+      },
+      account,
+    );
+    return { difference: difference.toFixed(4), transaction: await this.save(tx, null) };
   }
 
   /**

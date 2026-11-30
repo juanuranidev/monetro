@@ -1,7 +1,7 @@
 import { LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, CreditCard, ListOrdered, Plus } from 'lucide-react';
+import { ArrowLeft, CreditCard, ListOrdered, Plus, Scale } from 'lucide-react';
 import { useState } from 'react';
 import { Money } from '@/components/money';
 import { MonthPicker } from '@/components/month-picker';
@@ -74,6 +74,9 @@ export function AccountDetailPage() {
           )}
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => openDialog({ kind: 'level-account', account })}>
+            <Scale /> Nivelar
+          </Button>
           <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
             <Plus /> Movimiento
           </Button>

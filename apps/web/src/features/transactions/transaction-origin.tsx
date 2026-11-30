@@ -1,6 +1,6 @@
 import type { Transaction, TransactionOrigin as Origin } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, Mail, PencilLine } from 'lucide-react';
+import { ExternalLink, Mail, PencilLine, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
@@ -16,6 +16,13 @@ export function TransactionOrigin({ transaction }: { transaction: Transaction })
     staleTime: Infinity,
   });
 
+  if (transaction.source === 'adjustment') {
+    return (
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Scale className="size-3.5" /> Ajuste para igualar la cuenta con el saldo del banco
+      </p>
+    );
+  }
   if (!fromMail) {
     return (
       <p className="flex items-center gap-2 text-xs text-muted-foreground">

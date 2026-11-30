@@ -10,6 +10,7 @@ import type {
 import { createContext, type ReactNode, use, useState } from 'react';
 import { FormDialog } from '@/components/form-dialog';
 import { AccountForm } from '@/features/accounts/account-form';
+import { LevelAccountForm } from '@/features/accounts/level-account-form';
 import { CardForm } from '@/features/accounts/card-form';
 import { CategoryForm } from '@/features/categories/category-form';
 import { FixedDepositDetail } from '@/features/fixed-deposits/fixed-deposit-detail';
@@ -21,6 +22,7 @@ import { TransactionForm } from '@/features/transactions/transaction-form';
 export type DialogRequest =
   | { kind: 'transaction'; transaction?: Transaction; type?: TransactionType; accountId?: string }
   | { kind: 'account'; account?: Account }
+  | { kind: 'level-account'; account: Account }
   | { kind: 'card'; card?: CreditCard; accountId?: string }
   | { kind: 'category'; category?: Category }
   | { kind: 'rule'; rule?: Rule }
@@ -43,6 +45,8 @@ function titleFor(r: DialogRequest) {
           : 'Nuevo gasto';
     case 'account':
       return r.account ? 'Editar cuenta' : 'Nueva cuenta';
+    case 'level-account':
+      return 'Nivelar con el banco';
     case 'card':
       return r.card ? 'Editar tarjeta' : 'Nueva tarjeta';
     case 'category':
@@ -61,6 +65,7 @@ function titleFor(r: DialogRequest) {
 const DESCRIPTIONS: Partial<Record<DialogRequest['kind'], string>> = {
   card: 'Los consumos con tarjeta no mueven el saldo de la cuenta hasta que se paga el resumen.',
   'fixed-deposit': 'Es una colocación propia: el monto sale de la cuenta bancaria y no cuenta en las estadísticas.',
+  'level-account': 'Igualá el saldo de Monetro con el que ves en tu banco.',
 };
 
 export function DialogsProvider({ children }: { children: ReactNode }) {
@@ -85,6 +90,9 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
           />
         )}
         {request?.kind === 'account' && <AccountForm account={request.account} onDone={close} />}
+        {request?.kind === 'level-account' && (
+          <LevelAccountForm account={request.account} onDone={close} />
+        )}
         {request?.kind === 'card' && (
           <CardForm card={request.card} defaultAccountId={request.accountId} onDone={close} />
         )}

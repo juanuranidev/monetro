@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import {
+  type AdjustBalanceInput,
+  adjustBalanceSchema,
   type CreateTransactionInput,
   createTransactionSchema,
   type ListTransactionsQuery,
@@ -31,6 +33,16 @@ export class TransactionsController {
     @Body({ schema: createTransactionSchema }) body: CreateTransactionInput,
   ) {
     return this.transactions.create(userId, body);
+  }
+
+  @Post('adjust-balance/:accountId')
+  @HttpCode(200)
+  adjustBalance(
+    @UserId() userId: string,
+    @Param('accountId', { schema: idSchema }) accountId: string,
+    @Body({ schema: adjustBalanceSchema }) body: AdjustBalanceInput,
+  ) {
+    return this.transactions.adjustBalance(userId, accountId, body);
   }
 
   @Post('apply-rule/:ruleId')

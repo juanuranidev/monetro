@@ -205,6 +205,11 @@ export class AccountsApi {
     return { accountId: account.id, currency: account.currency, creditCardId: ref.creditCardId };
   }
 
+  /** Saldo inicial de la cuenta, para calcular su saldo real al nivelarla. */
+  async initialBalance(userId: string, id: string) {
+    return (await this.findAccount(userId, id)).initialBalance;
+  }
+
   private async assertCbuFree(userId: string, cbu: string | null | undefined, exceptId?: string) {
     if (!cbu) return;
     const found = await this.findAccountByCbu(userId, cbu);

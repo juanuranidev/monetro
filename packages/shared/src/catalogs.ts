@@ -39,7 +39,7 @@ export const LABELS = {
   },
   transactionType: { income: 'Ingreso', expense: 'Gasto' },
   transactionStatus: { confirmed: 'Confirmada', pending_review: 'Pendiente' },
-  transactionSource: { manual: 'Manual', email: 'Mail' },
+  transactionSource: { manual: 'Manual', email: 'Mail', adjustment: 'Ajuste de saldo' },
 } as const;
 
 /** Categorías que recibe cada usuario al registrarse. */
