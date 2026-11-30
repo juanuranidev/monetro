@@ -97,15 +97,18 @@ export function AccountDetailPage() {
         </div>
       </header>
 
-      <Tabs defaultValue="movimientos">
-        <TabsList className="h-9">
-          <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
-          <TabsTrigger value="tarjetas">Tarjetas ({accountCards.length})</TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="movimientos" className="gap-6">
+        {/* Segunda fila: pestañas a la izquierda, mes a la derecha. Separada del encabezado. */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
+          <TabsList className="h-9">
+            <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
+            <TabsTrigger value="tarjetas">Tarjetas ({accountCards.length})</TabsTrigger>
+          </TabsList>
+          <MonthPicker value={month} onChange={setMonth} />
+        </div>
 
         {/* Sin tarjeta: lo que mueve el saldo de la cuenta, con el saldo corrido de cada día. */}
-        <TabsContent value="movimientos" className="mt-4 grid gap-6">
-          <MonthPicker value={month} onChange={setMonth} />
+        <TabsContent value="movimientos" className="grid gap-6">
           <MovementsPanel
             filters={{ ...monthRange(month), accountId, card: 'none' }}
             empty={
@@ -123,7 +126,7 @@ export function AccountDetailPage() {
           />
         </TabsContent>
 
-        <TabsContent value="tarjetas" className="mt-4 grid gap-6">
+        <TabsContent value="tarjetas" className="grid gap-6">
           {accountCards.length === 0 ? (
             <EmptyState
               icon={<CreditCard />}
@@ -144,7 +147,6 @@ export function AccountDetailPage() {
                   ))}
                 </CardContent>
               </Card>
-              <MonthPicker value={month} onChange={setMonth} />
               <MovementsPanel
                 filters={{ ...monthRange(month), accountId, card: 'some' }}
                 empty={
