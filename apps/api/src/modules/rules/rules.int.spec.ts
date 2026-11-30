@@ -131,4 +131,67 @@ describe('reglas', () => {
     };
     expect(list.find((t) => t.id === before.id)?.categoryId).toBe(transporte);
   });
+
+  it('aplicar a existentes ignora las reglas deshabilitadas', async () => {
+    const account = (
+      await http()
+        .post('/api/accounts')
+        .set(auth)
+        .send({ name: 'Efectivo', currency: 'ARS' })
+        .expect(201)
+    ).body;
+    const cats = (await http().get('/api/categories').set(auth)).body as {
+      id: string;
+      name: string;
+    }[];
+    const salidas = cats.find((c) => c.name === 'Restaurantes')!.id;
+    // Descripción única: el filtro de la regla solo alcanza a este movimiento.
+    const movimiento = (
+      await http()
+        .post('/api/transactions')
+        .set(auth)
+        .send({
+          type: 'expense',
+          amount: '800',
+          currency: 'ARS',
+          description: 'Kiosco ZZQX',
+          occurredAt: '2026-11-21T12:00:00-03:00',
+          accountId: account.id,
+        })
+        .expect(201)
+    ).body;
+    const regla = (
+      await http()
+        .post('/api/rules')
+        .set(auth)
+        .send({
+          name: 'ZZQX',
+          conditions: [{ field: 'description', operator: 'contains', value: 'zzqx' }],
+          actions: [{ type: 'set_category', categoryId: salidas }, { type: 'exclude_from_stats' }],
+        })
+        .expect(201)
+    ).body;
+    const estado = async () =>
+      (
+        (await http().get('/api/transactions').set(auth)).body as {
+          items: { id: string; categoryId: string | null; excludeFromStats: boolean }[];
+        }
+      ).items.find((t) => t.id === movimiento.id);
+
+    await http().patch(`/api/rules/${regla.id}`).set(auth).send({ enabled: false }).expect(200);
+    const apagada = await http()
+      .post(`/api/transactions/apply-rule/${regla.id}`)
+      .set(auth)
+      .expect(200);
+    expect(apagada.body.updated).toBe(0);
+    expect(await estado()).toMatchObject({ categoryId: null, excludeFromStats: false });
+
+    await http().patch(`/api/rules/${regla.id}`).set(auth).send({ enabled: true }).expect(200);
+    const encendida = await http()
+      .post(`/api/transactions/apply-rule/${regla.id}`)
+      .set(auth)
+      .expect(200);
+    expect(encendida.body.updated).toBe(1);
+    expect(await estado()).toMatchObject({ categoryId: salidas, excludeFromStats: true });
+  });
 });

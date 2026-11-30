@@ -108,8 +108,9 @@ export class RulesApi {
     return evaluateRules(await this.list(userId), subject);
   }
 
+  /** Una regla deshabilitada nunca coincide, tampoco al aplicarla a movimientos existentes. */
   matches(rule: Rule, subject: RuleSubject) {
-    return ruleMatches(rule, subject);
+    return rule.enabled && ruleMatches(rule, subject);
   }
 
   private async assertCategories(userId: string, actions: RuleAction[]) {
