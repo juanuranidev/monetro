@@ -40,6 +40,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
 import { logout, sessionQuery } from '@/features/auth/session';
@@ -78,8 +79,10 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="pb-0">
         <SidebarMenu className="gap-2">
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
+          <SidebarMenuItem className="flex items-center gap-1">
+            {/* Colapsar o mostrar el menú. Colapsado, es lo único que queda en esta fila. */}
+            <SidebarTrigger className="shrink-0 text-muted-foreground" />
+            <SidebarMenuButton size="lg" asChild className="group-data-[collapsible=icon]:hidden">
               <Link to="/" onClick={closeMobile}>
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-base font-bold text-primary-foreground">
                   M
