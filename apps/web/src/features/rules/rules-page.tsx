@@ -1,8 +1,8 @@
 import type { Rule } from '@monetro/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowDown,
-  ArrowUp,
+  ArrowUpDown,
+  Eye,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -17,6 +17,13 @@ import { EmptyState, PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -25,7 +32,16 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 import { api } from '@/lib/api';
 import {
   accountsQuery,
@@ -35,32 +51,17 @@ import {
   useApiMutation,
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
-import { describeRule } from './describe';
-import { PageTutorial } from '@/features/tutorial/page-tutorial';
+import { describeAction, describeCondition, describeRule, type Lookups } from './describe';
+import { RulePriorityDialog } from './rules-priority-dialog';
 
 export function RulesPage() {
   const openDialog = useOpenDialog();
-  const queryClient = useQueryClient();
+  const [priorityOpen, setPriorityOpen] = useState(false);
   const { data: rules = [], isPending } = useQuery(rulesQuery);
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
-  const lookups = { accounts, cards, categories };
-
-  const reorder = useApiMutation(
-    (ids: string[]) => api<Rule[]>('/rules/order', { method: 'PUT', body: { ids } }),
-    [['rules']],
-  );
-  const move = (index: number, delta: number) => {
-    const ids = rules.map((r) => r.id);
-    [ids[index], ids[index + delta]] = [ids[index + delta]!, ids[index]!];
-    // Se muestra el orden nuevo al instante; si falla, la próxima lectura lo corrige.
-    queryClient.setQueryData(
-      rulesQuery.queryKey,
-      ids.map((id) => rules.find((r) => r.id === id)!),
-    );
-    reorder.mutate(ids);
-  };
+  const lookups: Lookups = { accounts, cards, categories };
 
   return (
     <>
@@ -69,14 +70,21 @@ export function RulesPage() {
         title="Reglas"
         description="Ordenan tus movimientos solas: se aplican a lo que cargás y a lo que llega por mail."
         actions={
-          <Button data-tutorial="rules-new" onClick={() => openDialog({ kind: 'rule' })}>
-            <Plus /> Nueva regla
-          </Button>
+          <>
+            {rules.length > 1 && (
+              <Button variant="outline" onClick={() => setPriorityOpen(true)}>
+                <ArrowUpDown /> Ordenar prioridad
+              </Button>
+            )}
+            <Button data-tutorial="rules-new" onClick={() => openDialog({ kind: 'rule' })}>
+              <Plus /> Nueva regla
+            </Button>
+          </>
         }
       />
 
       {isPending ? (
-        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-64 rounded-xl" />
       ) : rules.length === 0 ? (
         <EmptyState
           icon={<Workflow />}
@@ -90,24 +98,39 @@ export function RulesPage() {
         />
       ) : (
         <>
-          <Card data-tutorial="rules-list" className="max-w-3xl gap-0 divide-y py-0">
-            {rules.map((rule, i) => (
-              <RuleRow
-                key={rule.id}
-                rule={rule}
-                position={i + 1}
-                summary={describeRule(rule, lookups)}
-                onUp={i > 0 ? () => move(i, -1) : undefined}
-                onDown={i < rules.length - 1 ? () => move(i, 1) : undefined}
-              />
-            ))}
+          <Card data-tutorial="rules-list" className="gap-0 overflow-hidden py-0">
+            <Table className="max-md:min-w-[760px]">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-5">Prioridad</TableHead>
+                  <TableHead>Regla</TableHead>
+                  <TableHead>Condiciones</TableHead>
+                  <TableHead>Acciones</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead className="w-12" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rules.map((rule, i) => (
+                  <RuleRow
+                    key={rule.id}
+                    rule={rule}
+                    position={i + 1}
+                    lookups={lookups}
+                    onPriority={() => setPriorityOpen(true)}
+                  />
+                ))}
+              </TableBody>
+            </Table>
           </Card>
-          <p className="mt-3 max-w-3xl text-xs text-muted-foreground">
+          <p className="mt-3 text-xs text-muted-foreground">
             Se evalúan de arriba hacia abajo: si dos reglas asignan una categoría, gana la de más
             arriba. En lo que cargás a mano solo completan lo que dejaste vacío.
           </p>
         </>
       )}
+
+      <RulePriorityDialog open={priorityOpen} onOpenChange={setPriorityOpen} />
     </>
   );
 }
@@ -115,18 +138,18 @@ export function RulesPage() {
 function RuleRow({
   rule,
   position,
-  summary,
-  onUp,
-  onDown,
+  lookups,
+  onPriority,
 }: {
   rule: Rule;
   position: number;
-  summary: { when: string; then: string };
-  onUp?: () => void;
-  onDown?: () => void;
+  lookups: Lookups;
+  onPriority: () => void;
 }) {
   const openDialog = useOpenDialog();
   const [confirm, setConfirm] = useState<'delete' | 'apply' | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const summary = describeRule(rule, lookups);
   const toggle = useApiMutation(
     (enabled: boolean) => api(`/rules/${rule.id}`, { method: 'PATCH', body: { enabled } }),
     [['rules']],
@@ -142,58 +165,93 @@ function RuleRow({
   );
 
   return (
-    <div className={cn('flex items-center gap-3 px-5 py-3', !rule.enabled && 'opacity-60')}>
-      <span className="w-5 text-center text-sm text-muted-foreground tabular-nums">{position}</span>
-      <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate font-medium">{rule.name}</span>
-        <span className="text-sm text-muted-foreground">
-          {summary.when} → <span className="text-foreground">{summary.then}</span>
-        </span>
-      </div>
-      <Switch
-        checked={rule.enabled}
-        onCheckedChange={(v) => toggle.mutate(v)}
-        aria-label={rule.enabled ? `Desactivar ${rule.name}` : `Activar ${rule.name}`}
-      />
-      <div className="flex">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Subir prioridad"
-          disabled={!onUp}
-          onClick={onUp}
-        >
-          <ArrowUp />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Bajar prioridad"
-          disabled={!onDown}
-          onClick={onDown}
-        >
-          <ArrowDown />
-        </Button>
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={`Acciones de ${rule.name}`}>
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => openDialog({ kind: 'rule', rule })}>
-            <Pencil /> Editar
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setConfirm('apply')}>
-            <Wand2 /> Aplicar a movimientos existentes
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm('delete')}>
-            <Trash2 /> Borrar
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <>
+      <TableRow className={cn(!rule.enabled && 'text-muted-foreground')}>
+        <TableCell className="pl-5">
+          <span className="flex items-center gap-2">
+            <span className="w-5 text-center tabular-nums">{position}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Ordenar la prioridad de ${rule.name}`}
+              onClick={onPriority}
+            >
+              <ArrowUpDown />
+            </Button>
+          </span>
+        </TableCell>
+        <TableCell className={cn('whitespace-normal font-medium', !rule.enabled && 'opacity-60')}>
+          {rule.name}
+        </TableCell>
+        <TableCell className="whitespace-normal text-muted-foreground">
+          {summary.when.replace(/^Si /, '')}
+        </TableCell>
+        <TableCell className="whitespace-normal">{summary.then}</TableCell>
+        <TableCell>
+          <span className="flex items-center gap-2">
+            <Switch
+              checked={rule.enabled}
+              onCheckedChange={(v) => toggle.mutate(v)}
+              aria-label={rule.enabled ? `Desactivar ${rule.name}` : `Activar ${rule.name}`}
+            />
+            <span className="text-sm">{rule.enabled ? 'Activa' : 'Apagada'}</span>
+          </span>
+        </TableCell>
+        <TableCell className="pr-3">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label={`Acciones de ${rule.name}`}>
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setDetailOpen(true)}>
+                <Eye /> Ver detalle
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openDialog({ kind: 'rule', rule })}>
+                <Pencil /> Editar
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setConfirm('apply')}>
+                <Wand2 /> Aplicar a movimientos existentes
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirm('delete')}>
+                <Trash2 /> Borrar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </TableCell>
+      </TableRow>
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{rule.name}</DialogTitle>
+            <DialogDescription>
+              {rule.enabled ? 'Activa' : 'Apagada'} · prioridad {position}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 text-sm">
+            <div className="grid gap-1.5">
+              <span className="font-medium">
+                Cuando {rule.match === 'all' ? 'se cumplen todas' : 'se cumple alguna'}
+              </span>
+              <ul className="grid list-disc gap-1 pl-5 text-muted-foreground">
+                {rule.conditions.map((c, i) => (
+                  <li key={i}>{describeCondition(c, lookups)}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="grid gap-1.5">
+              <span className="font-medium">Entonces</span>
+              <ul className="grid list-disc gap-1 pl-5 text-muted-foreground">
+                {rule.actions.map((a, i) => (
+                  <li key={i}>{describeAction(a, lookups)}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={confirm === 'delete'}
         onOpenChange={(o) => !o && setConfirm(null)}
@@ -214,6 +272,6 @@ function RuleRow({
           );
         }}
       />
-    </div>
+    </>
   );
 }
