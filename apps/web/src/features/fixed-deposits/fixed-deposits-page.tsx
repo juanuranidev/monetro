@@ -205,7 +205,7 @@ export function FixedDepositsPage() {
                             <MoreHorizontal />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        <DropdownMenuContent align="end" className="min-w-44 whitespace-nowrap">
                           {d.status !== 'cobrado' && (
                             <DropdownMenuItem
                               onSelect={() => openDialog({ kind: 'fixed-deposit-settle', deposit: d })}
