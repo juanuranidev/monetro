@@ -77,16 +77,23 @@ export class ExchangeRatesApi implements OnApplicationBootstrap, OnApplicationSh
   }
 
   /**
-   * Venta del dólar de cada fecha (la del día, o la última publicada antes si no hay). Null si
-   * no hay ninguna cotización previa. Usa la caché y pide a la API solo lo que falta.
+   * Venta del dólar de cada fecha: la del día, o la última publicada antes si ese día no tiene
+   * (fin de semana, feriado, o todavía no publicada). `date` dice de qué día es el dato. Null si
+   * no hay ninguna cotización. Usa la caché y pide a la API solo lo que falta.
    */
-  async sellRates(casa: ExchangeCasa, dates: string[]): Promise<Map<string, string | null>> {
+  async sellRates(
+    casa: ExchangeCasa,
+    dates: string[],
+  ): Promise<Map<string, { sell: string; date: string } | null>> {
     const unique = [...new Set(dates)];
-    const out = new Map<string, string | null>();
+    const out = new Map<string, { sell: string; date: string } | null>();
     for (let i = 0; i < unique.length; i += 5) {
       const chunk = unique.slice(i, i + 5);
       const results = await Promise.all(chunk.map((d) => this.lookup(casa, d)));
-      chunk.forEach((d, j) => out.set(d, results[j]?.rate?.sell ?? null));
+      for (const [j, d] of chunk.entries()) {
+        const r = results[j]?.rate ?? (await this.lastBefore(casa, d));
+        out.set(d, r ? { sell: r.sell, date: r.date } : null);
+      }
     }
     return out;
   }

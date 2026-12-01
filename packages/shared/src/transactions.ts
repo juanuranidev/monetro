@@ -106,6 +106,8 @@ export interface TransactionListItem extends Transaction {
   accountExcludedFromStats: boolean;
   /** Dólar oficial (venta) del día del movimiento. Null si no hay cotización guardada. */
   usdRate: string | null;
+  /** Día del dato de `usdRate`. Distinto de la fecha del movimiento si se usó el último publicado antes. */
+  usdRateDate: string | null;
   /** Monto del movimiento en USD al dólar de ese día. Null si no hay cotización. */
   usdAmount: string | null;
 }

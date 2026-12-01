@@ -49,12 +49,12 @@ function toUsd(amount: string, currency: Currency, rate: string | null): string 
 /** Ingresos y gastos de todo el filtro en USD. Null si falta alguna cotización del período. */
 function totalsUsd(
   rows: { amount: string; currency: Currency; type: TransactionType; occurredAt: Date }[],
-  rates: Map<string, string | null>,
+  rates: Map<string, { sell: string; date: string } | null>,
 ): { income: string; expense: string } | null {
   let income = new Decimal(0);
   let expense = new Decimal(0);
   for (const r of rows) {
-    const usd = toUsd(r.amount, r.currency, rates.get(dayOf(r.occurredAt)) ?? null);
+    const usd = toUsd(r.amount, r.currency, rates.get(dayOf(r.occurredAt))?.sell ?? null);
     if (usd === null) return null;
     if (r.type === 'income') income = income.plus(usd);
     else expense = expense.plus(usd);
@@ -88,13 +88,14 @@ export class TransactionsApi {
     return {
       items: rows.map(({ tx, balanceAfter, accountExcluded }) => {
         const dto = toDto(tx);
-        const usdRate = rates.get(dayOf(tx.snapshot.occurredAt)) ?? null;
+        const rate = rates.get(dayOf(tx.snapshot.occurredAt)) ?? null;
         return {
           ...dto,
           balanceAfter,
           accountExcludedFromStats: accountExcluded,
-          usdRate,
-          usdAmount: toUsd(dto.amount, dto.currency, usdRate),
+          usdRate: rate?.sell ?? null,
+          usdRateDate: rate?.date ?? null,
+          usdAmount: toUsd(dto.amount, dto.currency, rate?.sell ?? null),
         };
       }),
       total,
