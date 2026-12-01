@@ -66,6 +66,7 @@ export const MAIL_BANKS = [
     notices: [
       { kind: 'Consumo con tarjeta de crédito', supported: true },
       { kind: 'Anulación de consumo', supported: true },
+      { kind: 'Consumo con tarjeta de débito', supported: false },
       { kind: 'Transferencia enviada', supported: true },
       { kind: 'Transferencia recibida', supported: false },
       { kind: 'Pago de tarjeta', supported: false },
