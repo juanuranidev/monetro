@@ -28,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatDate, formatMoney, fromDateInput } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -65,30 +66,13 @@ const axisMoney = (v: number) =>
   }).format(v);
 
 /** KPIs y gráficos. Todo sale de la respuesta de la API. */
-export function CompoundSummary({ simulation }: { simulation: CompoundInterestSimulation }) {
+/** KPIs: se adaptan al ancho de la columna y los montos no se cortan. */
+export function CompoundKpis({ simulation }: { simulation: CompoundInterestSimulation }) {
   const { currency } = simulation;
-  const monthly = simulation.monthly.map((m) => ({
-    date: m.date,
-    label: shortDate(m.date),
-    value: Number(m.value),
-    valueWithoutReinvestment: Number(m.valueWithoutReinvestment),
-    principal: Number(simulation.principal),
-  }));
-
-  // Intereses por año y su acumulado, para el gráfico de barras y la línea.
-  const years = simulation.years.reduce<{ label: string; interest: number; cumulative: number }[]>(
-    (acc, y) => {
-      const previous = acc.at(-1)?.cumulative ?? 0;
-      const interest = Number(y.interest);
-      return [...acc, { label: `Año ${y.n}`, interest, cumulative: previous + interest }];
-    },
-    [],
-  );
-
   return (
     <>
       {/* 2 columnas en pantallas chicas; en pantallas grandes, 5 en fila. La última ocupa el ancho si queda sola. */}
-      <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 2xl:grid-cols-5">
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr))]">
         <Kpi
           label="Capital final"
           hint="Capital más intereses al final del plazo, con reinversión."
@@ -115,12 +99,37 @@ export function CompoundSummary({ simulation }: { simulation: CompoundInterestSi
           label="Ganancia por reinvertir"
           hint="Diferencia entre reinvertir y retirar el interés en cada período."
           tone="positive"
-          className="col-span-full 2xl:col-span-1"
         >
           <Money amount={simulation.reinvestmentGain} currency={currency} signed />
         </Kpi>
       </div>
+    </>
+  );
+}
 
+/** Gráficos a ancho completo: evolución, intereses por año y comparación con y sin reinversión. */
+export function CompoundCharts({ simulation }: { simulation: CompoundInterestSimulation }) {
+  const { currency } = simulation;
+  const monthly = simulation.monthly.map((m) => ({
+    date: m.date,
+    label: shortDate(m.date),
+    value: Number(m.value),
+    valueWithoutReinvestment: Number(m.valueWithoutReinvestment),
+    principal: Number(simulation.principal),
+  }));
+
+  // Intereses por año y su acumulado, para el gráfico de barras y la línea.
+  const years = simulation.years.reduce<{ label: string; interest: number; cumulative: number }[]>(
+    (acc, y) => {
+      const previous = acc.at(-1)?.cumulative ?? 0;
+      const interest = Number(y.interest);
+      return [...acc, { label: `Año ${y.n}`, interest, cumulative: previous + interest }];
+    },
+    [],
+  );
+
+  return (
+    <>
       <div className="grid gap-4 md:grid-cols-2">
         <ChartCard title="Evolución del capital" className="md:col-span-2">
           <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
@@ -231,6 +240,24 @@ export function CompoundSummary({ simulation }: { simulation: CompoundInterestSi
         </ChartCard>
       </div>
     </>
+  );
+}
+
+/** Pestañas debajo del formulario: gráficos o tablas, a ancho completo. */
+export function CompoundDetails({ simulation }: { simulation: CompoundInterestSimulation }) {
+  return (
+    <Tabs defaultValue="graficos">
+      <TabsList>
+        <TabsTrigger value="graficos">Gráficos</TabsTrigger>
+        <TabsTrigger value="tablas">Tablas</TabsTrigger>
+      </TabsList>
+      <TabsContent value="graficos" className="mt-4">
+        <CompoundCharts simulation={simulation} />
+      </TabsContent>
+      <TabsContent value="tablas" className="mt-4">
+        <CompoundTables simulation={simulation} />
+      </TabsContent>
+    </Tabs>
   );
 }
 

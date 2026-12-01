@@ -17,7 +17,7 @@ import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { amountInput, normalizeAmount, todayInput, withAmountFormat } from '@/lib/format';
 import { fixedDepositsQuery } from '@/lib/queries';
-import { CompoundSummary, CompoundTables } from './compound-results';
+import { CompoundDetails, CompoundKpis } from './compound-results';
 
 type Values = {
   currency: Currency;
@@ -187,7 +187,7 @@ function CompoundInterestCalculator() {
             <>
               <FormError error={simulation.error} />
               {simulation.data ? (
-                <CompoundSummary simulation={simulation.data} />
+                <CompoundKpis simulation={simulation.data} />
               ) : (
                 <Card>
                   <CardContent className="py-12 text-center text-sm text-muted-foreground">
@@ -207,7 +207,7 @@ function CompoundInterestCalculator() {
       </div>
       {simulation.data && (
         <div className="mt-6">
-          <CompoundTables simulation={simulation.data} />
+          <CompoundDetails simulation={simulation.data} />
         </div>
       )}
     </>
