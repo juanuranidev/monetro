@@ -10,11 +10,27 @@ import {
   ruleMatches,
   type TransactionType,
 } from '@monetro/shared';
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { GripVertical } from 'lucide-react';
 import { useState } from 'react';
 import { SelectField } from '@/components/select-field';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -54,9 +70,10 @@ const EMPTY_SAMPLE: Sample = {
 /** Dónde cae el movimiento de ejemplo en cada regla, en el orden actual. */
 function analyze(rules: Rule[], subject: RuleSubject) {
   const winners = new Map<RuleAction['type'], Rule>();
-  const rows = rules.map((rule) => {
+  return rules.map((rule) => {
     if (!rule.enabled) return { rule, status: 'off' as const, notes: [] as string[] };
-    if (!ruleMatches(rule, subject)) return { rule, status: 'miss' as const, notes: [] };
+    if (!ruleMatches(rule, subject))
+      return { rule, status: 'miss' as const, notes: [] as string[] };
     const notes = rule.actions.map((action) => {
       const winner = winners.get(action.type);
       if (winner) return `${RULE_ACTION_LABELS[action.type]}: la pisa «${winner.name}»`;
@@ -65,7 +82,6 @@ function analyze(rules: Rule[], subject: RuleSubject) {
     });
     return { rule, status: 'hit' as const, notes };
   });
-  return rows;
 }
 
 const STATUS_TEXT = {
@@ -92,15 +108,22 @@ export function RulePriorityDialog({
     (ids: string[]) => api<Rule[]>('/rules/order', { method: 'PUT', body: { ids } }),
     [['rules']],
   );
-  const move = (index: number, delta: number) => {
-    const ids = rules.map((r) => r.id);
-    [ids[index], ids[index + delta]] = [ids[index + delta]!, ids[index]!];
+
+  // Pointer para mouse y táctil; teclado para quien no usa el mouse.
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const from = rules.findIndex((r) => r.id === active.id);
+    const to = rules.findIndex((r) => r.id === over.id);
+    if (from < 0 || to < 0) return;
+    const ordered = arrayMove(rules, from, to);
     // Se muestra el orden nuevo al instante; si falla, la próxima lectura lo corrige.
-    queryClient.setQueryData(
-      rulesQuery.queryKey,
-      ids.map((id) => rules.find((r) => r.id === id)!),
-    );
-    reorder.mutate(ids);
+    queryClient.setQueryData(rulesQuery.queryKey, ordered);
+    reorder.mutate(ordered.map((r) => r.id));
   };
 
   const accountId = sample.accountId || accounts[0]?.id || '';
@@ -122,8 +145,8 @@ export function RulePriorityDialog({
         <DialogHeader>
           <DialogTitle>Prioridad de las reglas</DialogTitle>
           <DialogDescription>
-            Si dos reglas hacen lo mismo, gana la de arriba. Probá un movimiento para ver cómo
-            quedaría.
+            Si dos reglas hacen lo mismo, gana la de arriba. Arrastrá para reordenar; probá un
+            movimiento para ver cómo quedaría.
           </DialogDescription>
         </DialogHeader>
 
@@ -206,45 +229,75 @@ export function RulePriorityDialog({
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">Todavía no hay reglas para ordenar.</p>
           ) : (
-            <ol className="grid gap-2">
-              {rows.map(({ rule, status, notes }, i) => (
-                <li key={rule.id} className="flex items-center gap-3 rounded-lg border p-3">
-                  <span className="w-5 text-center text-sm text-muted-foreground tabular-nums">
-                    {i + 1}
-                  </span>
-                  <div className="grid min-w-0 flex-1 gap-0.5">
-                    <span className={cn('truncate font-medium', status === 'off' && 'opacity-60')}>
-                      {rule.name}
-                    </span>
-                    <span className={cn('text-xs', STATUS_TEXT[status].className)}>
-                      {STATUS_TEXT[status].label}
-                      {notes.length > 0 && ` · ${notes.join(' · ')}`}
-                    </span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Subir prioridad de ${rule.name}`}
-                    disabled={i === 0}
-                    onClick={() => move(i, -1)}
-                  >
-                    <ArrowUp />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Bajar prioridad de ${rule.name}`}
-                    disabled={i === rows.length - 1}
-                    onClick={() => move(i, 1)}
-                  >
-                    <ArrowDown />
-                  </Button>
-                </li>
-              ))}
-            </ol>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext
+                items={rules.map((r) => r.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <ol className="grid gap-2">
+                  {rows.map((row, i) => (
+                    <SortableRule key={row.rule.id} position={i + 1} {...row} />
+                  ))}
+                </ol>
+              </SortableContext>
+            </DndContext>
           )}
         </section>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SortableRule({
+  rule,
+  position,
+  status,
+  notes,
+}: {
+  rule: Rule;
+  position: number;
+  status: 'hit' | 'miss' | 'off';
+  notes: string[];
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: rule.id });
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        'flex items-center gap-3 rounded-lg border bg-card p-3',
+        isDragging && 'relative z-10 shadow-lg',
+      )}
+    >
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        aria-label={`Arrastrar ${rule.name} para cambiar su prioridad`}
+        className="grid size-8 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="size-4" />
+      </button>
+      <span className="w-5 text-center text-sm text-muted-foreground tabular-nums">{position}</span>
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <span className={cn('truncate font-medium', status === 'off' && 'opacity-60')}>
+          {rule.name}
+        </span>
+        <span className={cn('text-xs', STATUS_TEXT[status].className)}>
+          {STATUS_TEXT[status].label}
+          {notes.length > 0 && ` · ${notes.join(' · ')}`}
+        </span>
+      </div>
+    </li>
   );
 }
