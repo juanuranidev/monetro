@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router';
 import {
+  Calculator,
   ChevronDown,
   ChevronsUpDown,
   LayoutDashboard,
@@ -55,6 +56,12 @@ const MOVEMENTS = {
   to: '/movimientos',
   label: 'Movimientos',
   icon: ListOrdered,
+  exact: false,
+} as const;
+const TOOLS = {
+  to: '/herramientas',
+  label: 'Herramientas',
+  icon: Calculator,
   exact: false,
 } as const;
 const MORE = [
@@ -115,6 +122,7 @@ export function AppSidebar() {
               <AccountsMenu onNavigate={closeMobile} />
               <NavLink item={MOVEMENTS} onNavigate={closeMobile} />
               <FixedDepositsMenu onNavigate={closeMobile} />
+              <NavLink item={TOOLS} onNavigate={closeMobile} />
               {MORE.map((item) => (
                 <NavLink key={item.to} item={item} onNavigate={closeMobile} />
               ))}

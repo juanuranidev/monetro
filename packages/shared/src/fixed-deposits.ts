@@ -7,7 +7,7 @@ import { positiveAmountSchema } from './money.js';
 const dateSchema = z.iso.date({ error: 'Ingresá una fecha válida' });
 
 /** TNA en porcentaje anual, por ejemplo "25" o "25.5". */
-const tnaSchema = z
+export const tnaSchema = z
   .string()
   .trim()
   .regex(/^\d{1,3}(\.\d{1,4})?$/, 'Ingresá una TNA válida, por ejemplo 25')

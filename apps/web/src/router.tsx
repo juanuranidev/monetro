@@ -16,6 +16,7 @@ import { DashboardPage } from './features/dashboard/dashboard-page';
 import { RulesPage } from './features/rules/rules-page';
 import { SettingsPage } from './features/settings/settings-page';
 import { TransactionsPage } from './features/transactions/transactions-page';
+import { ToolsPage } from './features/tools/tools-page';
 import { LoginPage } from './features/auth/login-page';
 import { RegisterPage } from './features/auth/register-page';
 import { sessionQuery } from './features/auth/session';
@@ -88,6 +89,12 @@ const fixedDepositsRoute = createRoute({
   component: FixedDepositsPage,
 });
 
+const toolsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/herramientas',
+  component: ToolsPage,
+});
+
 const rulesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/reglas',
@@ -118,6 +125,7 @@ export function createAppRouter(queryClient: QueryClient) {
         accountDetailRoute,
         cardDetailRoute,
         fixedDepositsRoute,
+        toolsRoute,
         categoriesRoute,
         rulesRoute,
         settingsRoute,

@@ -1,0 +1,382 @@
+import type { Currency, FixedDepositSimulation } from '@monetro/shared';
+import { Info } from 'lucide-react';
+import { type ReactNode } from 'react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  LineChart,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Money } from '@/components/money';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from '@/components/ui/chart';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { formatDate, formatMoney, fromDateInput } from '@/lib/format';
+
+const TZ = 'America/Argentina/Buenos_Aires';
+
+const shortDate = (date: string) =>
+  new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', timeZone: TZ }).format(
+    new Date(fromDateInput(date)),
+  );
+
+/** Ejes: número entero hasta el millón (con rangos chicos, la forma compacta repite valores), compacto después. */
+const axisMoney = (v: number) =>
+  new Intl.NumberFormat('es-AR', {
+    notation: Math.abs(v) >= 1_000_000 ? 'compact' : 'standard',
+    maximumFractionDigits: Math.abs(v) >= 1_000_000 ? 1 : 0,
+  }).format(v);
+
+const config = {
+  value: { label: 'Con reinversión', color: 'var(--chart-1)' },
+  valueWithoutReinvestment: { label: 'Sin reinversión', color: 'var(--muted-foreground)' },
+  principal: { label: 'Capital', color: 'var(--muted-foreground)' },
+  interest: { label: 'Interés del plazo', color: 'var(--chart-1)' },
+  cumulative: { label: 'Acumulado', color: 'var(--chart-2)' },
+} satisfies ChartConfig;
+
+const axisProps = {
+  tickLine: false,
+  axisLine: false,
+  tickMargin: 8,
+  minTickGap: 24,
+} as const;
+
+/** Resultados del simulador: KPIs, gráficos y tablas. Todo sale de la respuesta de la API. */
+export function SimulationResults({ simulation }: { simulation: FixedDepositSimulation }) {
+  const { currency } = simulation;
+  const monthly = simulation.monthly.map((m) => ({
+    date: m.date,
+    label: shortDate(m.date),
+    value: Number(m.value),
+    valueWithoutReinvestment: Number(m.valueWithoutReinvestment),
+    principal: Number(simulation.principal),
+  }));
+
+  // Intereses por plazo y su acumulado, para el gráfico de barras y la línea.
+  const periods = simulation.periods.reduce<
+    { label: string; interest: number; cumulative: number }[]
+  >((acc, p) => {
+    const previous = acc.at(-1)?.cumulative ?? 0;
+    const interest = Number(p.interest);
+    return [...acc, { label: `Plazo ${p.n}`, interest, cumulative: previous + interest }];
+  }, []);
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Kpi
+          label="Capital final"
+          hint="Capital más intereses al último vencimiento, reinvirtiendo en cada plazo."
+          tone="primary"
+        >
+          <Money amount={simulation.finalValue} currency={currency} />
+        </Kpi>
+        <Kpi label="Intereses ganados" hint="Lo que suma el plazo con reinversión." tone="positive">
+          <Money amount={simulation.totalInterest} currency={currency} signed />
+        </Kpi>
+        <Kpi
+          label="Sin reinversión"
+          hint="Valor final si cada vencimiento se retira el interés y el capital queda igual."
+        >
+          <Money amount={simulation.withoutReinvestment.finalValue} currency={currency} />
+        </Kpi>
+        <Kpi
+          label="Ganancia por reinvertir"
+          hint="Diferencia entre reinvertir y retirar el interés en cada vencimiento."
+          tone="positive"
+        >
+          <Money amount={simulation.reinvestmentGain} currency={currency} signed />
+        </Kpi>
+      </div>
+
+      <Tabs defaultValue="graficos">
+        <TabsList>
+          <TabsTrigger value="graficos">Gráficos</TabsTrigger>
+          <TabsTrigger value="detalle">Detalle</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="graficos" className="mt-4 grid gap-4 md:grid-cols-2">
+          <ChartCard title="Evolución del capital" className="md:col-span-2">
+            <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
+              <AreaChart data={monthly} margin={{ left: 4, right: 4, top: 8 }}>
+                <defs>
+                  <linearGradient id="sim-fill-value" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="label" {...axisProps} />
+                <YAxis
+                  domain={['auto', 'auto']}
+                  tickLine={false}
+                  axisLine={false}
+                  width={56}
+                  tickCount={4}
+                  tickFormatter={axisMoney}
+                />
+                <ChartTooltip content={moneyTooltip(currency)} />
+                <Line
+                  dataKey="principal"
+                  type="monotone"
+                  stroke="var(--color-principal)"
+                  strokeWidth={1.5}
+                  strokeDasharray="4 4"
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Area
+                  dataKey="value"
+                  type="monotone"
+                  stroke="var(--color-value)"
+                  strokeWidth={2}
+                  fill="url(#sim-fill-value)"
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ChartContainer>
+          </ChartCard>
+
+          <ChartCard title="Intereses por plazo y acumulados">
+            <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
+              <ComposedChart data={periods} margin={{ left: 4, right: 4, top: 8 }}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="label" {...axisProps} />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={56}
+                  tickCount={4}
+                  tickFormatter={axisMoney}
+                />
+                <ChartTooltip content={moneyTooltip(currency)} />
+                <Bar
+                  dataKey="interest"
+                  fill="var(--color-interest)"
+                  radius={4}
+                  isAnimationActive={false}
+                />
+                <Line
+                  dataKey="cumulative"
+                  type="monotone"
+                  stroke="var(--color-cumulative)"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              </ComposedChart>
+            </ChartContainer>
+          </ChartCard>
+
+          <ChartCard title="Con y sin reinversión">
+            <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
+              <LineChart data={monthly} margin={{ left: 4, right: 4, top: 8 }}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="label" {...axisProps} />
+                <YAxis
+                  domain={['auto', 'auto']}
+                  tickLine={false}
+                  axisLine={false}
+                  width={56}
+                  tickCount={4}
+                  tickFormatter={axisMoney}
+                />
+                <ChartTooltip content={moneyTooltip(currency)} />
+                <Line
+                  dataKey="value"
+                  type="monotone"
+                  stroke="var(--color-value)"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  dataKey="valueWithoutReinvestment"
+                  type="monotone"
+                  stroke="var(--color-valueWithoutReinvestment)"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              </LineChart>
+            </ChartContainer>
+          </ChartCard>
+        </TabsContent>
+
+        <TabsContent value="detalle" className="mt-4 grid gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Por plazo</CardTitle>
+            </CardHeader>
+            <CardContent className="overflow-x-auto p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Plazo</TableHead>
+                    <TableHead>Desde</TableHead>
+                    <TableHead>Hasta</TableHead>
+                    <TableHead className="text-right">Capital inicial</TableHead>
+                    <TableHead className="text-right">Interés</TableHead>
+                    <TableHead className="text-right">Capital final</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {simulation.periods.map((p) => (
+                    <TableRow key={p.n}>
+                      <TableCell>{p.n}</TableCell>
+                      <TableCell>{formatDate(fromDateInput(p.startDate))}</TableCell>
+                      <TableCell>{formatDate(fromDateInput(p.endDate))}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMoney(p.startCapital, currency)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-positive">
+                        {formatMoney(p.interest, currency)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMoney(p.endCapital, currency)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Valor mes a mes</CardTitle>
+            </CardHeader>
+            <CardContent className="overflow-x-auto p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Fecha</TableHead>
+                    <TableHead className="text-right">Días</TableHead>
+                    <TableHead className="text-right">Con reinversión</TableHead>
+                    <TableHead className="text-right">Interés</TableHead>
+                    <TableHead className="text-right">Sin reinversión</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {simulation.monthly.map((m) => (
+                    <TableRow key={m.date}>
+                      <TableCell>{formatDate(fromDateInput(m.date))}</TableCell>
+                      <TableCell className="text-right tabular-nums">{m.days}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMoney(m.value, currency)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-positive">
+                        {formatMoney(m.interest, currency)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMoney(m.valueWithoutReinvestment, currency)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}
+
+function Kpi({
+  label,
+  hint,
+  tone,
+  children,
+}: {
+  label: string;
+  hint: string;
+  tone?: 'primary' | 'positive';
+  children: ReactNode;
+}) {
+  return (
+    <Card className="gap-2 py-4">
+      <CardContent className="grid gap-1.5">
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {label}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" aria-label={`Qué es ${label}`} className="inline-flex">
+                <Info className="size-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-56">{hint}</TooltipContent>
+          </Tooltip>
+        </div>
+        <div
+          className={
+            tone === 'primary' ? 'text-xl font-semibold text-primary' : 'text-xl font-semibold'
+          }
+        >
+          {children}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ChartCard({
+  title,
+  className,
+  children,
+}: {
+  title: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+
+/** Tooltip de montos: el nombre de la serie y el valor en la moneda de la simulación. */
+function moneyTooltip(currency: Currency) {
+  return (
+    <ChartTooltipContent
+      labelFormatter={(_, payload) => {
+        const date = payload?.[0]?.payload?.date as string | undefined;
+        return date ? formatDate(fromDateInput(date)) : '';
+      }}
+      formatter={(value, name) => (
+        <span className="flex w-full justify-between gap-4">
+          <span className="text-muted-foreground">
+            {config[name as keyof typeof config]?.label}
+          </span>
+          <span className="font-medium tabular-nums">{formatMoney(String(value), currency)}</span>
+        </span>
+      )}
+    />
+  );
+}

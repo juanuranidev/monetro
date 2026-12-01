@@ -5,6 +5,7 @@ export * from './catalogs.js';
 export * from './categories.js';
 export * from './dashboard.js';
 export * from './fixed-deposits.js';
+export * from './simulator.js';
 export * from './errors.js';
 export * from './mail.js';
 export * from './money.js';

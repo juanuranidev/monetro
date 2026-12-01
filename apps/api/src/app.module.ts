@@ -12,6 +12,7 @@ import { MailIngestionModule } from './modules/mail-ingestion/index.js';
 import { ReportingModule } from './modules/reporting/index.js';
 import { RulesModule } from './modules/rules/index.js';
 import { TransactionsModule } from './modules/transactions/index.js';
+import { ToolsModule } from './modules/tools/index.js';
 import { UsersModule } from './modules/users/index.js';
 
 @Module({
@@ -29,6 +30,7 @@ import { UsersModule } from './modules/users/index.js';
     FixedDepositsModule,
     ReportingModule,
     MailIngestionModule,
+    ToolsModule,
   ],
   controllers: [HealthController],
 })
