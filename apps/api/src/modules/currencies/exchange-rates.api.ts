@@ -76,6 +76,21 @@ export class ExchangeRatesApi implements OnApplicationBootstrap, OnApplicationSh
     }
   }
 
+  /**
+   * Venta del dólar de cada fecha (la del día, o la última publicada antes si no hay). Null si
+   * no hay ninguna cotización previa. Usa la caché y pide a la API solo lo que falta.
+   */
+  async sellRates(casa: ExchangeCasa, dates: string[]): Promise<Map<string, string | null>> {
+    const unique = [...new Set(dates)];
+    const out = new Map<string, string | null>();
+    for (let i = 0; i < unique.length; i += 5) {
+      const chunk = unique.slice(i, i + 5);
+      const results = await Promise.all(chunk.map((d) => this.lookup(casa, d)));
+      chunk.forEach((d, j) => out.set(d, results[j]?.rate?.sell ?? null));
+    }
+    return out;
+  }
+
   /** Carga en la caché los días del rango que todavía no están guardados. */
   async loadRange(casa: ExchangeCasa, from: string, to: string): Promise<LoadRangeResult> {
     const dates = listDates(from, to);

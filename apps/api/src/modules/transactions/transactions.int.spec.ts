@@ -135,18 +135,11 @@ describe('cuentas, categorías y movimientos', () => {
   it('un CBU identifica una sola cuenta por usuario', async () => {
     const api = as(auth);
     const cbu = '1234123412341234123412';
-    const a = (
-      await api
-        .post('/api/accounts', { name: 'CBU A', currency: 'ARS', cbu })
-        .expect(201)
-    ).body;
+    const a = (await api.post('/api/accounts', { name: 'CBU A', currency: 'ARS', cbu }).expect(201))
+      .body;
     expect(a.cbu).toBe(cbu);
-    await api
-      .post('/api/accounts', { name: 'CBU repetido', currency: 'ARS', cbu })
-      .expect(409);
-    await api
-      .post('/api/accounts', { name: 'CBU corto', currency: 'ARS', cbu: '123' })
-      .expect(400);
+    await api.post('/api/accounts', { name: 'CBU repetido', currency: 'ARS', cbu }).expect(409);
+    await api.post('/api/accounts', { name: 'CBU corto', currency: 'ARS', cbu: '123' }).expect(400);
     // Otro usuario puede tener el mismo CBU.
     await as(otherAuth).post('/api/accounts', { name: 'Ajena', currency: 'ARS', cbu }).expect(201);
     await api.delete(`/api/accounts/${a.id}`).expect(204);
@@ -184,9 +177,7 @@ describe('cuentas, categorías y movimientos', () => {
     };
 
     const sent = (
-      await api
-        .post('/api/transactions', { ...base, destinationCbu: target.cbu })
-        .expect(201)
+      await api.post('/api/transactions', { ...base, destinationCbu: target.cbu }).expect(201)
     ).body;
     expect(sent).toMatchObject({ type: 'expense', excludeFromStats: true });
 

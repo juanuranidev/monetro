@@ -124,7 +124,16 @@ export function TransactionForm({
   const { errors } = form.formState;
   const income = type === 'income';
   // Errores de campos sin mensaje visible: sin esto, Guardar no hace nada y no se entiende por qué.
-  const shownErrors = ['amount', 'description', 'date', 'accountId', 'categoryId', 'creditCardId', 'status', 'destinationCbu'];
+  const shownErrors = [
+    'amount',
+    'description',
+    'date',
+    'accountId',
+    'categoryId',
+    'creditCardId',
+    'status',
+    'destinationCbu',
+  ];
   const hiddenErrors = Object.keys(errors).filter((k) => !shownErrors.includes(k));
 
   return (

@@ -109,6 +109,29 @@ export class TransactionsRepository {
     where a.id = ${transactions.accountId} and a.exclude_from_stats
   )`;
 
+  /**
+   * Movimientos que suman a los totales (mismos criterios que `totals`), sin paginar. Se usan para
+   * pasarlos a USD: el dólar de cada día sale de la fecha de cada uno.
+   */
+  async countedRows(userId: string, query: ListTransactionsQuery) {
+    return this.db
+      .select({
+        amount: transactions.amount,
+        currency: transactions.currency,
+        type: transactions.type,
+        occurredAt: transactions.occurredAt,
+      })
+      .from(transactions)
+      .where(
+        and(
+          this.filter(userId, query),
+          eq(transactions.status, 'confirmed'),
+          eq(transactions.excludeFromStats, false),
+          sql`not ${this.accountExcluded}`,
+        ),
+      );
+  }
+
   /** Totales de lo confirmado que cuenta para estadísticas, por moneda, de todo el filtro. */
   async totals(userId: string, query: ListTransactionsQuery) {
     return this.db

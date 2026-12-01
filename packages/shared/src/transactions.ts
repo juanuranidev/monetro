@@ -104,6 +104,16 @@ export interface TransactionListItem extends Transaction {
   balanceAfter: string | null;
   /** La cuenta del movimiento está excluida de estadísticas: no suma en totales ni en el neto del día. */
   accountExcludedFromStats: boolean;
+  /** Dólar oficial (venta) del día del movimiento. Null si no hay cotización guardada. */
+  usdRate: string | null;
+  /** Monto del movimiento en USD al dólar de ese día. Null si no hay cotización. */
+  usdAmount: string | null;
+}
+
+/** Ingresos y gastos en USD de todo el filtro (cada movimiento al dólar de su día). */
+export interface TransactionTotalsUsd {
+  income: string;
+  expense: string;
 }
 
 export interface TransactionPage {
@@ -112,4 +122,6 @@ export interface TransactionPage {
   total: number;
   /** Ingresos y gastos confirmados que cuentan para estadísticas, por moneda, de todo el filtro. */
   totals: TransactionTotals[];
+  /** Mismos totales en USD. Null si falta alguna cotización del período. */
+  totalsUsd: TransactionTotalsUsd | null;
 }

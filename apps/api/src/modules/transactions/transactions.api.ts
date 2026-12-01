@@ -12,7 +12,8 @@ import type {
   TransactionPage,
   UpdateTransactionInput,
 } from '@monetro/shared';
-import { adjustBalanceSchema, createTransactionSchema } from '@monetro/shared';
+import { adjustBalanceSchema, createTransactionSchema, todayInBuenosAires } from '@monetro/shared';
+import { ExchangeRatesApi } from '../currencies/index.js';
 import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi, type PostableAccount } from '../accounts/index.js';
 import { CategoriesApi } from '../categories/index.js';
@@ -32,6 +33,35 @@ const toDto = (tx: Transaction): TransactionDto => {
   };
 };
 
+/** Dólar con el que se pasan los movimientos a USD: oficial, venta. */
+const USD_CASA = 'oficial';
+
+/** Fecha del movimiento en Buenos Aires, AAAA-MM-DD. */
+const dayOf = (d: Date) => todayInBuenosAires(d);
+
+/** Monto en USD al dólar de ese día. USD queda igual. Null si no hay cotización. */
+function toUsd(amount: string, currency: Currency, rate: string | null): string | null {
+  if (currency === 'USD') return new Decimal(amount).toDecimalPlaces(2).toFixed(2);
+  if (!rate) return null;
+  return new Decimal(amount).div(rate).toDecimalPlaces(2).toFixed(2);
+}
+
+/** Ingresos y gastos de todo el filtro en USD. Null si falta alguna cotización del período. */
+function totalsUsd(
+  rows: { amount: string; currency: Currency; type: TransactionType; occurredAt: Date }[],
+  rates: Map<string, string | null>,
+): { income: string; expense: string } | null {
+  let income = new Decimal(0);
+  let expense = new Decimal(0);
+  for (const r of rows) {
+    const usd = toUsd(r.amount, r.currency, rates.get(dayOf(r.occurredAt)) ?? null);
+    if (usd === null) return null;
+    if (r.type === 'income') income = income.plus(usd);
+    else expense = expense.plus(usd);
+  }
+  return { income: income.toFixed(2), expense: expense.toFixed(2) };
+}
+
 @Injectable()
 export class TransactionsApi {
   constructor(
@@ -39,23 +69,37 @@ export class TransactionsApi {
     private readonly accounts: AccountsApi,
     private readonly categories: CategoriesApi,
     private readonly rules: RulesApi,
+    private readonly exchangeRates: ExchangeRatesApi,
   ) {}
 
   /** Una página del listado, con el total del filtro y los totales por moneda. */
   async list(userId: string, query: ListTransactionsQuery): Promise<TransactionPage> {
-    const [rows, total, totals] = await Promise.all([
+    const [rows, total, totals, counted] = await Promise.all([
       this.repo.list(userId, query),
       this.repo.count(userId, query),
       this.repo.totals(userId, query),
+      this.repo.countedRows(userId, query),
+    ]);
+    // Cada movimiento se pasa a USD con el dólar oficial (venta) de su día.
+    const rates = await this.exchangeRates.sellRates(USD_CASA, [
+      ...rows.map((r) => dayOf(r.tx.snapshot.occurredAt)),
+      ...counted.map((r) => dayOf(r.occurredAt)),
     ]);
     return {
-      items: rows.map(({ tx, balanceAfter, accountExcluded }) => ({
-        ...toDto(tx),
-        balanceAfter,
-        accountExcludedFromStats: accountExcluded,
-      })),
+      items: rows.map(({ tx, balanceAfter, accountExcluded }) => {
+        const dto = toDto(tx);
+        const usdRate = rates.get(dayOf(tx.snapshot.occurredAt)) ?? null;
+        return {
+          ...dto,
+          balanceAfter,
+          accountExcludedFromStats: accountExcluded,
+          usdRate,
+          usdAmount: toUsd(dto.amount, dto.currency, usdRate),
+        };
+      }),
       total,
       totals: totals.map((t) => ({ ...t, currency: t.currency as Currency })),
+      totalsUsd: totalsUsd(counted, rates),
     };
   }
 
@@ -72,8 +116,7 @@ export class TransactionsApi {
         categoryId: data.categoryId ?? (await this.ownedCategory(userId, effects.categoryId)),
         // Un consumo con tarjeta no se puede excluir de estadísticas: solo se borra.
         excludeFromStats:
-          !data.creditCardId &&
-          (!!target || (data.excludeFromStats ?? !!effects.excludeFromStats)),
+          !data.creditCardId && (!!target || (data.excludeFromStats ?? !!effects.excludeFromStats)),
         userId,
         occurredAt: new Date(data.occurredAt),
         status: 'confirmed',
