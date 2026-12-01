@@ -66,8 +66,8 @@ export function TransactionList({
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-5">Fecha</TableHead>
-                <TableHead className="text-right">Monto</TableHead>
                 <TableHead>Descripción</TableHead>
+                <TableHead className="text-center">Monto</TableHead>
                 <TableHead>Categoría</TableHead>
                 <TableHead>Cuenta</TableHead>
                 {showBalance && <TableHead className="text-right">Saldo</TableHead>}
@@ -88,15 +88,6 @@ export function TransactionList({
                     <TableCell className="pl-5 tabular-nums text-muted-foreground">
                       {formatDate(day)}
                     </TableCell>
-                    <TableCell
-                      className={cn(
-                        'text-right font-semibold tabular-nums',
-                        t.type === 'income' ? 'text-positive' : 'text-foreground',
-                      )}
-                    >
-                      {t.type === 'income' ? '+' : '−'}
-                      {formatMoney(t.amount, t.currency)}
-                    </TableCell>
                     <TableCell className="max-w-[300px]">
                       <span className="flex items-center gap-2">
                         <span className="truncate font-medium">{t.description}</span>
@@ -115,6 +106,15 @@ export function TransactionList({
                           </Badge>
                         )}
                       </span>
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        'text-center font-semibold tabular-nums',
+                        t.type === 'income' ? 'text-positive' : 'text-foreground',
+                      )}
+                    >
+                      {t.type === 'income' ? '+' : '−'}
+                      {formatMoney(t.amount, t.currency)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
