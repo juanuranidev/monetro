@@ -91,6 +91,7 @@ export function FixedDepositSettle({
             max={today}
             onChange={(e) => setDate(e.target.value)}
           />
+          <p className="text-xs text-muted-foreground">Entre el inicio y hoy.</p>
         </div>
       </div>
 
