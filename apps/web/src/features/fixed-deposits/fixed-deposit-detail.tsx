@@ -1,11 +1,9 @@
-import { type FixedDeposit, type FixedDepositStatus, todayInBuenosAires } from '@monetro/shared';
+import type { FixedDeposit, FixedDepositStatus } from '@monetro/shared';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { DialogFooter } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney, normalizeAmount } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { useApiMutation } from '@/lib/queries';
 
 const STATUS: Record<FixedDepositStatus, { label: string; className: string }> = {
@@ -23,21 +21,7 @@ export function FixedDepositDetail({
   deposit: FixedDeposit;
   onDone: () => void;
 }) {
-  const today = todayInBuenosAires();
-  // Lo calculado es solo una referencia: se cobra la ganancia que informa el banco.
-  const [earnings, setEarnings] = useState(Number(deposit.interest).toFixed(2));
-  const [date, setDate] = useState(deposit.status === 'vencido' ? deposit.maturityDate : today);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  const settle = useApiMutation(
-    () =>
-      api(`/fixed-deposits/${deposit.id}/settle`, {
-        method: 'POST',
-        body: { earnings: normalizeAmount(earnings), date },
-      }),
-    REFRESH,
-    'Cobro registrado',
-  );
   const remove = useApiMutation(
     () => api(`/fixed-deposits/${deposit.id}`, { method: 'DELETE' }),
     REFRESH,
@@ -71,55 +55,9 @@ export function FixedDepositDetail({
         />
       </dl>
 
-      {deposit.status !== 'cobrado' && (
-        <form
-          className="grid gap-4 rounded-lg border p-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            settle.mutate(undefined, { onSuccess: onDone });
-          }}
-        >
-          <p className="text-sm font-medium">
-            {deposit.status === 'vencido' ? 'Cobrar el vencimiento' : 'Cobrar con rescate anticipado'}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Entran dos movimientos a la cuenta de origen: el capital, que no cuenta en estadísticas, y
-            la ganancia, que sí cuenta. Cargá la ganancia que informó el banco.
-          </p>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="settle-earnings">Ganancia cobrada</Label>
-              <Input
-                id="settle-earnings"
-                inputMode="decimal"
-                value={earnings}
-                onChange={(e) => setEarnings(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="settle-date">Fecha de cobro</Label>
-              <Input
-                id="settle-date"
-                type="date"
-                value={date}
-                min={deposit.startDate}
-                max={today}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
-          </div>
-          {settle.error && <p className="text-sm text-destructive">{settle.error.message}</p>}
-          <Button type="submit" disabled={settle.isPending} className="justify-self-end">
-            {settle.isPending ? 'Cobrando…' : 'Registrar cobro'}
-          </Button>
-        </form>
-      )}
-
       <DialogFooter className="items-center sm:justify-between">
         {confirmingDelete ? (
-          <p className="text-sm text-muted-foreground">
-            Se borran el plazo fijo y sus movimientos.
-          </p>
+          <p className="text-sm text-muted-foreground">Se borran el plazo fijo y sus movimientos.</p>
         ) : (
           <span />
         )}
@@ -138,7 +76,7 @@ export function FixedDepositDetail({
               </Button>
             </>
           ) : (
-            <Button variant="outline" onClick={() => setConfirmingDelete(true)}>
+            <Button variant="destructive" onClick={() => setConfirmingDelete(true)}>
               Eliminar
             </Button>
           )}

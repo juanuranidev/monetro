@@ -1,16 +1,34 @@
 import type { FixedDeposit, FixedDepositStatus } from '@monetro/shared';
 import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { PiggyBank, Plus, Upload } from 'lucide-react';
-import { useMemo } from 'react';
+import { Coins, Eye, MoreHorizontal, PiggyBank, Plus, Trash2, Upload } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Money } from '@/components/money';
 import { EmptyState, PageHeader } from '@/components/page-header';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
-import { fixedDepositsQuery } from '@/lib/queries';
+import { fixedDepositsQuery, useApiMutation } from '@/lib/queries';
 
 /** Mismos colores que el detalle: vigente en esmeralda, vencido (pendiente de cobro) en ámbar. */
 const STATUS: Record<FixedDepositStatus, { label: string; className: string }> = {
@@ -19,39 +37,29 @@ const STATUS: Record<FixedDepositStatus, { label: string; className: string }> =
   cobrado: { label: 'Cobrado', className: 'bg-muted text-muted-foreground' },
 };
 
-const SIN_BANCO = 'sin-banco';
-
-interface BankGroup {
-  key: string;
-  name: string;
-  emoji: string;
-  items: FixedDeposit[];
-}
+const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard']];
 
 export function FixedDepositsPage() {
   const openDialog = useOpenDialog();
   const { data: deposits = [], isPending } = useQuery(fixedDepositsQuery);
+  const [toDelete, setToDelete] = useState<FixedDeposit | null>(null);
+  const remove = useApiMutation(
+    (id: string) => api(`/fixed-deposits/${id}`, { method: 'DELETE' }),
+    REFRESH,
+    'Plazo fijo eliminado',
+  );
 
-  // Un grupo por banco. Las cuentas sin banco quedan al final.
-  const groups = useMemo(() => {
-    const byBank = new Map<string, BankGroup>();
-    for (const d of deposits) {
-      const key = d.bankId ?? SIN_BANCO;
-      const group = byBank.get(key) ?? {
-        key,
-        name: d.bankName ?? 'Sin banco',
-        emoji: d.bankEmoji ?? '🏦',
-        items: [],
-      };
-      group.items.push(d);
-      byBank.set(key, group);
-    }
-    return [...byBank.values()].sort((a, b) => {
-      if (a.key === SIN_BANCO) return 1;
-      if (b.key === SIN_BANCO) return -1;
-      return a.name.localeCompare(b.name, 'es');
-    });
-  }, [deposits]);
+  // Una sola tabla, ordenada por banco (sin banco al final) y después por vencimiento.
+  const sorted = useMemo(
+    () =>
+      [...deposits].sort((a, b) => {
+        const bankA = a.bankName ?? '￿';
+        const bankB = b.bankName ?? '￿';
+        if (bankA !== bankB) return bankA.localeCompare(bankB, 'es');
+        return a.maturityDate.localeCompare(b.maturityDate);
+      }),
+    [deposits],
+  );
 
   // Lo que sigue colocado (sin cobrar), por moneda. Lo cobrado ya no suma.
   const open = deposits.filter((d) => d.status !== 'cobrado');
@@ -69,7 +77,7 @@ export function FixedDepositsPage() {
     <>
       <PageHeader
         title="Plazos fijos"
-        description="Lo que tenés colocado, agrupado por banco y con la cuenta de la que sale."
+        description="Lo que tenés colocado, con el banco y la cuenta de la que sale."
         actions={
           deposits.length > 0 && (
             <>
@@ -129,80 +137,125 @@ export function FixedDepositsPage() {
           }
         />
       ) : (
-        <div className="grid gap-5">
-          {groups.map((group) => (
-            <Card key={group.key} className="gap-0 py-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                <p className="font-medium">
-                  <span aria-hidden className="mr-2">
-                    {group.emoji}
-                  </span>
-                  {group.name}
-                </p>
-                <span className="text-xs text-muted-foreground">
-                  {group.items.length} {group.items.length === 1 ? 'plazo' : 'plazos'}
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full whitespace-nowrap text-sm sm:min-w-[720px]">
-                  <thead className="text-left text-xs text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2 font-medium">Cuenta asignada</th>
-                      <th className="hidden px-4 py-2 font-medium sm:table-cell">Inicio</th>
-                      <th className="px-4 py-2 font-medium">Vence</th>
-                      <th className="px-4 py-2 text-right font-medium">TNA</th>
-                      <th className="px-4 py-2 text-right font-medium">Capital</th>
-                      <th className="px-4 py-2 text-right font-medium">Valor a hoy</th>
-                      <th className="px-4 py-2 font-medium">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.items.map((d) => (
-                      <tr
-                        key={d.id}
-                        className="cursor-pointer border-t transition-colors hover:bg-muted/40"
-                        onClick={() => openDialog({ kind: 'fixed-deposit-detail', deposit: d })}
+        <Card className="gap-0 py-0">
+          <div className="overflow-x-auto">
+            <table className="w-full whitespace-nowrap text-sm sm:min-w-[860px]">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Banco</th>
+                  <th className="px-4 py-2 font-medium">Cuenta asignada</th>
+                  <th className="hidden px-4 py-2 font-medium md:table-cell">Inicio</th>
+                  <th className="px-4 py-2 font-medium">Vence</th>
+                  <th className="px-4 py-2 text-right font-medium">TNA</th>
+                  <th className="px-4 py-2 text-right font-medium">Capital</th>
+                  <th className="px-4 py-2 text-right font-medium">Valor a hoy</th>
+                  <th className="px-4 py-2 font-medium">Estado</th>
+                  <th className="w-12 px-2 py-2" aria-label="Acciones" />
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((d) => (
+                  <tr
+                    key={d.id}
+                    className="cursor-pointer border-t transition-colors hover:bg-muted/40"
+                    onClick={() => openDialog({ kind: 'fixed-deposit-detail', deposit: d })}
+                  >
+                    <td className="px-4 py-3">
+                      <span className="mr-1.5" aria-hidden>
+                        {d.bankEmoji ?? '🏦'}
+                      </span>
+                      {d.bankName ?? 'Sin banco'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="mr-1.5" aria-hidden>
+                        {d.accountEmoji}
+                      </span>
+                      {d.accountName}
+                      {d.label && (
+                        <span className="ml-2 text-xs text-muted-foreground">{d.label}</span>
+                      )}
+                    </td>
+                    <td className="hidden px-4 py-3 tabular-nums md:table-cell">
+                      {formatDate(d.startDate)}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{formatDate(d.maturityDate)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{Number(d.tna)}%</td>
+                    <td className="px-4 py-3 text-right">
+                      <Money amount={d.principal} currency={d.currency} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {d.status === 'cobrado' ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <Money amount={d.value} currency={d.currency} />
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-xs font-medium ${STATUS[d.status].className}`}
                       >
-                        <td className="px-4 py-3">
-                          <span className="mr-1.5" aria-hidden>
-                            {d.accountEmoji}
-                          </span>
-                          {d.accountName}
-                          {d.label && (
-                            <span className="ml-2 text-xs text-muted-foreground">{d.label}</span>
+                        {STATUS[d.status].label}
+                      </span>
+                    </td>
+                    {/* El menú vive dentro de la fila: sus clics no abren el detalle. */}
+                    <td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label="Acciones del plazo fijo">
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {d.status !== 'cobrado' && (
+                            <DropdownMenuItem
+                              onSelect={() => openDialog({ kind: 'fixed-deposit-settle', deposit: d })}
+                            >
+                              <Coins /> Cobrar ganancias
+                            </DropdownMenuItem>
                           )}
-                        </td>
-                        <td className="hidden px-4 py-3 tabular-nums sm:table-cell">
-                          {formatDate(d.startDate)}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums">{formatDate(d.maturityDate)}</td>
-                        <td className="px-4 py-3 text-right tabular-nums">{Number(d.tna)}%</td>
-                        <td className="px-4 py-3 text-right">
-                          <Money amount={d.principal} currency={d.currency} />
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          {d.status === 'cobrado' ? (
-                            <span className="text-muted-foreground">—</span>
-                          ) : (
-                            <Money amount={d.value} currency={d.currency} />
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-xs font-medium ${STATUS[d.status].className}`}
+                          <DropdownMenuItem
+                            onSelect={() => openDialog({ kind: 'fixed-deposit-detail', deposit: d })}
                           >
-                            {STATUS[d.status].label}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          ))}
-        </div>
+                            <Eye /> Ver detalle
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem variant="destructive" onSelect={() => setToDelete(d)}>
+                            <Trash2 /> Eliminar
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
+
+      <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar el plazo fijo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se borran el plazo fijo y sus movimientos. No se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>No, volver</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (toDelete) remove.mutate(toDelete.id);
+                setToDelete(null);
+              }}
+            >
+              Sí, eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -16,6 +16,7 @@ import { CategoryForm } from '@/features/categories/category-form';
 import { FixedDepositDetail } from '@/features/fixed-deposits/fixed-deposit-detail';
 import { FixedDepositForm } from '@/features/fixed-deposits/fixed-deposit-form';
 import { FixedDepositImport } from '@/features/fixed-deposits/fixed-deposit-import';
+import { FixedDepositSettle } from '@/features/fixed-deposits/fixed-deposit-settle';
 import { RuleForm } from '@/features/rules/rule-form';
 import { TransactionForm } from '@/features/transactions/transaction-form';
 
@@ -28,6 +29,7 @@ export type DialogRequest =
   | { kind: 'rule'; rule?: Rule }
   | { kind: 'fixed-deposit'; accountId?: string }
   | { kind: 'fixed-deposit-detail'; deposit: FixedDeposit }
+  | { kind: 'fixed-deposit-settle'; deposit: FixedDeposit }
   | { kind: 'fixed-deposit-import' };
 
 const DialogsContext = createContext<(request: DialogRequest) => void>(() => {});
@@ -57,6 +59,8 @@ function titleFor(r: DialogRequest) {
       return 'Nuevo plazo fijo';
     case 'fixed-deposit-detail':
       return 'Plazo fijo';
+    case 'fixed-deposit-settle':
+      return 'Cobrar ganancias';
     case 'fixed-deposit-import':
       return 'Importar plazos fijos';
   }
@@ -105,6 +109,9 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
         )}
         {request?.kind === 'fixed-deposit-detail' && (
           <FixedDepositDetail deposit={request.deposit} onDone={close} />
+        )}
+        {request?.kind === 'fixed-deposit-settle' && (
+          <FixedDepositSettle deposit={request.deposit} onDone={close} />
         )}
         {request?.kind === 'fixed-deposit-import' && <FixedDepositImport onDone={close} />}
       </FormDialog>
