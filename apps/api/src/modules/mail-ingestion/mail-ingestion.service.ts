@@ -332,6 +332,8 @@ export class MailIngestionService implements OnApplicationBootstrap {
         ? await this.accounts.findCardByLastFour(mailbox.userId, parsed.cardLastFour)
         : null;
       const { importMode } = await this.users.getSettings(mailbox.userId);
+      // Consumo de tarjeta sin tarjeta conocida: no mueve el saldo; queda pendiente hasta asignarla.
+      const missingCard = parsed.cardLastFour !== null && !card;
       const tx = await this.transactions.createFromImport(
         mailbox.userId,
         {
@@ -339,13 +341,11 @@ export class MailIngestionService implements OnApplicationBootstrap {
           accountId: card?.accountId ?? mailbox.defaultAccountId,
           creditCardId: card?.id ?? null,
         },
-        importMode,
+        missingCard ? 'pending_review' : importMode,
       );
       return record(
         'imported',
-        parsed.cardLastFour && !card
-          ? `No hay una tarjeta terminada en ${parsed.cardLastFour}`
-          : null,
+        missingCard ? `Falta asignar la tarjeta terminada en ${parsed.cardLastFour}` : null,
         tx.id,
       );
     } catch (e) {

@@ -130,10 +130,11 @@ describe('importación por mail', () => {
       source: 'email',
       creditCardId: card.id,
     });
-    // Tarjeta desconocida: va a la cuenta por defecto, sin tarjeta.
+    // Tarjeta desconocida: va a la cuenta por defecto, sin tarjeta, y queda pendiente hasta asignarla.
     expect(txs.find((t: { amount: string }) => t.amount === '99.0000')).toMatchObject({
       accountId: account.id,
       creditCardId: null,
+      status: 'pending_review',
     });
 
     const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body;
