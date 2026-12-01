@@ -16,6 +16,7 @@ import { DashboardPage } from './features/dashboard/dashboard-page';
 import { RulesPage } from './features/rules/rules-page';
 import { SettingsPage } from './features/settings/settings-page';
 import { TransactionsPage } from './features/transactions/transactions-page';
+import { FixedDepositSimulatorPage } from './features/tools/fixed-deposit-simulator-page';
 import { ToolsPage } from './features/tools/tools-page';
 import { LoginPage } from './features/auth/login-page';
 import { RegisterPage } from './features/auth/register-page';
@@ -95,6 +96,12 @@ const toolsRoute = createRoute({
   component: ToolsPage,
 });
 
+const fixedDepositSimulatorRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/herramientas/plazo-fijo',
+  component: FixedDepositSimulatorPage,
+});
+
 const rulesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/reglas',
@@ -126,6 +133,7 @@ export function createAppRouter(queryClient: QueryClient) {
         cardDetailRoute,
         fixedDepositsRoute,
         toolsRoute,
+        fixedDepositSimulatorRoute,
         categoriesRoute,
         rulesRoute,
         settingsRoute,

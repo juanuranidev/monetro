@@ -20,6 +20,7 @@ import {
 import { useState } from 'react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
+import { TOOLS } from '@/features/tools/catalog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -56,12 +57,6 @@ const MOVEMENTS = {
   to: '/movimientos',
   label: 'Movimientos',
   icon: ListOrdered,
-  exact: false,
-} as const;
-const TOOLS = {
-  to: '/herramientas',
-  label: 'Herramientas',
-  icon: Calculator,
   exact: false,
 } as const;
 const MORE = [
@@ -122,7 +117,7 @@ export function AppSidebar() {
               <AccountsMenu onNavigate={closeMobile} />
               <NavLink item={MOVEMENTS} onNavigate={closeMobile} />
               <FixedDepositsMenu onNavigate={closeMobile} />
-              <NavLink item={TOOLS} onNavigate={closeMobile} />
+              <ToolsMenu onNavigate={closeMobile} />
               {MORE.map((item) => (
                 <NavLink key={item.to} item={item} onNavigate={closeMobile} />
               ))}
@@ -265,6 +260,52 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
+  );
+}
+
+/** Herramientas: el ítem lleva a la lista; debajo, un subitem por herramienta. La flecha las colapsa. */
+function ToolsMenu({ onNavigate }: { onNavigate: () => void }) {
+  const matchRoute = useMatchRoute();
+  const [open, setOpen] = useState(true);
+
+  return (
+    <>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          asChild
+          isActive={!!matchRoute({ to: '/herramientas' })}
+          tooltip="Herramientas"
+        >
+          <Link to="/herramientas" onClick={onNavigate}>
+            <Calculator />
+            <span className="flex-1">Herramientas</span>
+          </Link>
+        </SidebarMenuButton>
+        <SidebarMenuAction
+          showOnHover={false}
+          aria-expanded={open}
+          title={open ? 'Colapsar herramientas' : 'Mostrar herramientas'}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <ChevronDown className={cn('transition-transform', !open && '-rotate-90')} />
+          <span className="sr-only">{open ? 'Colapsar herramientas' : 'Mostrar herramientas'}</span>
+        </SidebarMenuAction>
+      </SidebarMenuItem>
+      {open &&
+        TOOLS.map((tool) => (
+          <SidebarMenuItem key={tool.to}>
+            <SidebarMenuButton
+              asChild
+              className="h-auto py-1.5 pl-8"
+              isActive={!!matchRoute({ to: tool.to })}
+            >
+              <Link to={tool.to} onClick={onNavigate}>
+                <span className="truncate">{tool.label}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+    </>
   );
 }
 
