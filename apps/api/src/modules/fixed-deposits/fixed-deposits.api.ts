@@ -27,6 +27,7 @@ import { todayInBuenosAires } from '@monetro/shared';
 type Row = typeof fixedDeposits.$inferSelect;
 
 const notFound = () => new DomainError('NOT_FOUND', 'Plazo fijo no encontrado');
+const alreadySettled = () => new DomainError('VALIDATION_ERROR', 'Este plazo fijo ya está cobrado');
 
 const fingerprintOf = (
   f: Pick<Row, 'accountId' | 'startDate' | 'maturityDate'> & { principal: string; tna: string },
@@ -153,43 +154,85 @@ export class FixedDepositsApi {
     }
   }
 
-  /** Cobro del vencimiento: entra el capital e intereses a la cuenta de origen, fuera de estadísticas. */
+  /**
+   * Cobro (al vencer o con rescate anticipado) con la ganancia real que informó el banco.
+   * Entran dos movimientos a la cuenta de origen: el capital, fuera de estadísticas, y la ganancia,
+   * que sí cuenta. El cobro se reserva antes de crear los movimientos: no se puede cobrar dos veces.
+   */
   async settle(userId: string, id: string, input: SettleFixedDepositInput): Promise<FixedDeposit> {
     const data = settleFixedDepositSchema.parse(input);
     const row = await this.findRow(userId, id);
+    if (row.settledAt) throw alreadySettled();
     const today = todayInBuenosAires();
-    if (row.settledAt) throw new DomainError('VALIDATION_ERROR', 'Este plazo fijo ya está cobrado');
-    if (row.maturityDate > today) {
-      throw new DomainError('VALIDATION_ERROR', 'Todavía no venció: se puede cobrar desde su vencimiento');
+    const settledAt = data.date ?? today;
+    if (settledAt < row.startDate || settledAt > today) {
+      throw new DomainError('VALIDATION_ERROR', 'La fecha de cobro tiene que estar entre el inicio y hoy');
     }
-    const settledAt = data.date ?? row.maturityDate;
-    if (settledAt < row.maturityDate || settledAt > today) {
-      throw new DomainError('VALIDATION_ERROR', 'La fecha de cobro tiene que estar entre el vencimiento y hoy');
-    }
+    const earnings = new Decimal(data.earnings);
 
-    const inflow = await this.transactions.create(userId, {
-      type: 'income',
-      amount: data.amount,
-      currency: row.currency,
-      description: `Cobro plazo fijo${row.label ? ` ${row.label}` : ''}`,
-      occurredAt: atBuenosAires(settledAt),
-      accountId: row.accountId,
-      creditCardId: null,
-      categoryId: null,
-      excludeFromStats: true,
-    });
-
-    const [saved] = await this.db
+    const [claimed] = await this.db
       .update(fixedDeposits)
       .set({
-        inflowTransactionId: inflow.id,
-        settledAmount: new Decimal(data.amount).toFixed(4),
         settledAt,
+        settledAmount: new Decimal(row.principal).plus(earnings).toFixed(4),
         updatedAt: new Date(),
       })
-      .where(eq(fixedDeposits.id, id))
+      .where(
+        and(
+          eq(fixedDeposits.id, id),
+          eq(fixedDeposits.userId, userId),
+          isNull(fixedDeposits.settledAt),
+          isNull(fixedDeposits.deletedAt),
+        ),
+      )
       .returning();
-    return this.toDto(saved!, await this.context(userId));
+    if (!claimed) throw alreadySettled();
+
+    const created: string[] = [];
+    try {
+      const base = {
+        type: 'income' as const,
+        currency: row.currency,
+        occurredAt: atBuenosAires(settledAt),
+        accountId: row.accountId,
+        creditCardId: null,
+        categoryId: null,
+      };
+      const capital = await this.transactions.create(userId, {
+        ...base,
+        amount: row.principal,
+        description: `Cobro plazo fijo${row.label ? ` ${row.label}` : ''}`,
+        excludeFromStats: true,
+      });
+      created.push(capital.id);
+
+      let earningsId: string | null = null;
+      if (earnings.gt(0)) {
+        const gain = await this.transactions.create(userId, {
+          ...base,
+          amount: earnings.toFixed(4),
+          description: `Ganancia plazo fijo${row.label ? ` ${row.label}` : ''}`,
+          excludeFromStats: false,
+        });
+        earningsId = gain.id;
+        created.push(gain.id);
+      }
+
+      const [saved] = await this.db
+        .update(fixedDeposits)
+        .set({ inflowTransactionId: capital.id, earningsTransactionId: earningsId, updatedAt: new Date() })
+        .where(eq(fixedDeposits.id, id))
+        .returning();
+      return this.toDto(saved!, await this.context(userId));
+    } catch (error) {
+      // Si algo falla, no queda ningún movimiento huérfano ni el cobro reservado.
+      for (const txId of created) await this.transactions.remove(userId, txId);
+      await this.db
+        .update(fixedDeposits)
+        .set({ settledAt: null, settledAmount: null, updatedAt: new Date() })
+        .where(eq(fixedDeposits.id, id));
+      throw error;
+    }
   }
 
   /** Borra el plazo fijo y sus movimientos (soft delete). */
@@ -197,6 +240,7 @@ export class FixedDepositsApi {
     const row = await this.findRow(userId, id);
     await this.transactions.remove(userId, row.outflowTransactionId);
     if (row.inflowTransactionId) await this.transactions.remove(userId, row.inflowTransactionId);
+    if (row.earningsTransactionId) await this.transactions.remove(userId, row.earningsTransactionId);
     await this.db
       .update(fixedDeposits)
       .set({ deletedAt: new Date() })

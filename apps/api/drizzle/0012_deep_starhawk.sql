@@ -1,0 +1,1 @@
+ALTER TABLE "fixed_deposits" ADD COLUMN "earnings_transaction_id" uuid;

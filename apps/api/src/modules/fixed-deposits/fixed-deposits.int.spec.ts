@@ -100,7 +100,7 @@ describe('plazos fijos', () => {
     expect(dup.body.error.code).toBe('NAME_TAKEN');
   });
 
-  it('no cobra antes del vencimiento y sí cobra después, con la entrada fuera de estadísticas', async () => {
+  it('cobra con rescate anticipado: el capital queda fuera de estadísticas, la ganancia cuenta y el saldo sube', async () => {
     const account = await newAccount('0', santanderId);
     const today = todayInBuenosAires();
     const vigente = (
@@ -114,13 +114,34 @@ describe('plazos fijos', () => {
         })
         .expect(201)
     ).body;
-    const early = await as(auth)
-      .post(`/api/fixed-deposits/${vigente.id}/settle`, { amount: '1010' })
-      .expect(400);
-    expect(early.body.error.code).toBe('VALIDATION_ERROR');
     // El plazo fijo lleva el banco de su cuenta de origen.
     expect(vigente).toMatchObject({ bankId: santanderId, bankName: 'Banco Santander' });
 
+    const cobrado = (
+      await as(auth)
+        .post(`/api/fixed-deposits/${vigente.id}/settle`, { earnings: '12.5' })
+        .expect(201)
+    ).body;
+    expect(cobrado).toMatchObject({
+      status: 'cobrado',
+      value: '0.0000',
+      settledAmount: '1012.5000',
+      interest: '12.5000',
+    });
+    expect(await balanceOf(auth, account.id)).toBe(12.5);
+
+    const { body: page } = await as(auth).get(`/api/transactions?accountId=${account.id}`).expect(200);
+    const capital = page.items.find((t: { description: string }) => t.description === 'Cobro plazo fijo');
+    const gain = page.items.find((t: { description: string }) => t.description === 'Ganancia plazo fijo');
+    expect(Number(capital.amount)).toBe(1000);
+    expect(capital).toMatchObject({ type: 'income', excludeFromStats: true });
+    expect(Number(gain.amount)).toBe(12.5);
+    expect(gain).toMatchObject({ type: 'income', excludeFromStats: false });
+  });
+
+  it('no cobra dos veces, no acepta una fecha fuera del rango y, con ganancia 0, solo entra el capital', async () => {
+    const account = await newAccount('0', santanderId);
+    const today = todayInBuenosAires();
     const vencido = (
       await as(auth)
         .post('/api/fixed-deposits', {
@@ -134,18 +155,23 @@ describe('plazos fijos', () => {
     ).body;
     expect(vencido.status).toBe('vencido');
 
+    const fueraDeRango = await as(auth)
+      .post(`/api/fixed-deposits/${vencido.id}/settle`, { earnings: '16', date: addDays(today, -90) })
+      .expect(400);
+    expect(fueraDeRango.body.error.code).toBe('VALIDATION_ERROR');
+
     const cobrado = (
-      await as(auth)
-        .post(`/api/fixed-deposits/${vencido.id}/settle`, { amount: '1016.4384' })
-        .expect(201)
+      await as(auth).post(`/api/fixed-deposits/${vencido.id}/settle`, { earnings: '0' }).expect(201)
     ).body;
-    expect(cobrado).toMatchObject({ status: 'cobrado', value: '0.0000', settledAmount: '1016.4384' });
-    // Entra el cobro como ingreso de la cuenta, fuera de estadísticas.
-    const { body: page } = await as(auth)
-      .get(`/api/transactions?accountId=${account.id}`)
-      .expect(200);
-    const income = page.items.find((t: { type: string }) => t.type === 'income');
-    expect(income).toMatchObject({ amount: '1016.4384', excludeFromStats: true });
+    expect(cobrado).toMatchObject({ status: 'cobrado', settledAmount: '1000.0000', interest: '0.0000' });
+    const again = await as(auth).post(`/api/fixed-deposits/${vencido.id}/settle`, { earnings: '5' }).expect(400);
+    expect(again.body.error.code).toBe('VALIDATION_ERROR');
+
+    const { body: page } = await as(auth).get(`/api/transactions?accountId=${account.id}`).expect(200);
+    const incomes = page.items.filter((t: { type: string }) => t.type === 'income');
+    expect(incomes).toHaveLength(1);
+    expect(incomes[0]).toMatchObject({ description: 'Cobro plazo fijo', excludeFromStats: true });
+    expect(await balanceOf(auth, account.id)).toBe(0);
   });
 
   it('borrar el plazo fijo borra sus movimientos y devuelve el saldo', async () => {
@@ -250,7 +276,7 @@ describe('plazos fijos', () => {
         })
         .expect(201)
     ).body;
-    await as(otherAuth).post(`/api/fixed-deposits/${fd.id}/settle`, { amount: '101' }).expect(404);
+    await as(otherAuth).post(`/api/fixed-deposits/${fd.id}/settle`, { earnings: '101' }).expect(404);
     await as(otherAuth).delete(`/api/fixed-deposits/${fd.id}`).expect(404);
   });
 });

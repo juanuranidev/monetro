@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type Currency } from './catalogs.js';
-import { positiveAmountSchema } from './money.js';
+import { amountSchema, positiveAmountSchema } from './money.js';
 
 /** Plazos fijos: colocados desde una cuenta bancaria, con su movimiento de salida y, al cobrar, el de entrada. */
 
@@ -29,9 +29,12 @@ export const createFixedDepositSchema = z
   });
 export type CreateFixedDepositInput = z.input<typeof createFixedDepositSchema>;
 
-/** Cobro al vencer: capital + intereses (o lo que haya cobrado el banco). */
+/**
+ * Cobro (al vencer o con rescate anticipado): la ganancia real que informó el banco. Puede ser 0.
+ * Entran dos movimientos: el capital (fuera de estadísticas) y la ganancia (cuenta en estadísticas).
+ */
 export const settleFixedDepositSchema = z.object({
-  amount: positiveAmountSchema,
+  earnings: amountSchema,
   date: dateSchema.optional(),
 });
 export type SettleFixedDepositInput = z.input<typeof settleFixedDepositSchema>;

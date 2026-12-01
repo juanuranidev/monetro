@@ -6,13 +6,14 @@ const TZ = 'America/Argentina/Buenos_Aires';
 export const formatMoney = (amount: string, currency: Currency) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency }).format(Number(amount));
 
+/** Fechas YYYY-MM-DD sin hora: al mediodía UTC, para que no caigan al día anterior en Argentina. */
 export const formatDate = (iso: string) =>
   new Intl.DateTimeFormat('es-AR', {
     timeZone: TZ,
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-  }).format(new Date(iso));
+  }).format(new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso));
 
 /** ISO → "AAAA-MM-DD" en hora de Argentina, para un `<input type="date">`. */
 export const toDateInput = (iso: string) =>

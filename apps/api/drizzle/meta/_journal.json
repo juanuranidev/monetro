@@ -85,6 +85,13 @@
       "when": 1796060647150,
       "tag": "0011_mixed_shocker",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796090845682,
+      "tag": "0012_deep_starhawk",
+      "breakpoints": true
     }
   ]
 }

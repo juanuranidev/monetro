@@ -24,7 +24,10 @@ export const fixedDeposits = pgTable(
     /** Cuenta, fechas, capital y TNA: evita cargar dos veces el mismo plazo fijo. */
     fingerprint: text().notNull(),
     outflowTransactionId: uuid().notNull(),
+    /** Capital que vuelve a la cuenta: fuera de estadísticas. */
     inflowTransactionId: uuid(),
+    /** Ganancia cobrada: cuenta en estadísticas. Null si el cobro fue sin ganancia. */
+    earningsTransactionId: uuid(),
     settledAmount: numeric({ precision: 20, scale: 4 }),
     settledAt: date({ mode: 'string' }),
     ...timestamps,

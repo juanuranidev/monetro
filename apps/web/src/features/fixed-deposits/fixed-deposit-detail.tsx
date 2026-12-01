@@ -1,4 +1,4 @@
-import type { FixedDeposit, FixedDepositStatus } from '@monetro/shared';
+import { type FixedDeposit, type FixedDepositStatus, todayInBuenosAires } from '@monetro/shared';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,16 +23,17 @@ export function FixedDepositDetail({
   deposit: FixedDeposit;
   onDone: () => void;
 }) {
-  const expected = (Number(deposit.principal) + Number(deposit.interest)).toFixed(2);
-  const [amount, setAmount] = useState(expected);
-  const [date, setDate] = useState(deposit.maturityDate);
+  const today = todayInBuenosAires();
+  // Lo calculado es solo una referencia: se cobra la ganancia que informa el banco.
+  const [earnings, setEarnings] = useState(Number(deposit.interest).toFixed(2));
+  const [date, setDate] = useState(deposit.status === 'vencido' ? deposit.maturityDate : today);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const settle = useApiMutation(
     () =>
       api(`/fixed-deposits/${deposit.id}/settle`, {
         method: 'POST',
-        body: { amount: normalizeAmount(amount), date },
+        body: { earnings: normalizeAmount(earnings), date },
       }),
     REFRESH,
     'Cobro registrado',
@@ -70,7 +71,7 @@ export function FixedDepositDetail({
         />
       </dl>
 
-      {deposit.status === 'vencido' && (
+      {deposit.status !== 'cobrado' && (
         <form
           className="grid gap-4 rounded-lg border p-4"
           onSubmit={(e) => {
@@ -78,18 +79,21 @@ export function FixedDepositDetail({
             settle.mutate(undefined, { onSuccess: onDone });
           }}
         >
-          <p className="text-sm font-medium">Cobrar el vencimiento</p>
+          <p className="text-sm font-medium">
+            {deposit.status === 'vencido' ? 'Cobrar el vencimiento' : 'Cobrar con rescate anticipado'}
+          </p>
           <p className="text-xs text-muted-foreground">
-            Entra capital + intereses a la cuenta de origen. No cuenta en las estadísticas.
+            Entran dos movimientos a la cuenta de origen: el capital, que no cuenta en estadísticas, y
+            la ganancia, que sí cuenta. Cargá la ganancia que informó el banco.
           </p>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="settle-amount">Monto cobrado</Label>
+              <Label htmlFor="settle-earnings">Ganancia cobrada</Label>
               <Input
-                id="settle-amount"
+                id="settle-earnings"
                 inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                value={earnings}
+                onChange={(e) => setEarnings(e.target.value)}
               />
             </div>
             <div className="grid gap-2">
@@ -98,7 +102,8 @@ export function FixedDepositDetail({
                 id="settle-date"
                 type="date"
                 value={date}
-                min={deposit.maturityDate}
+                min={deposit.startDate}
+                max={today}
                 onChange={(e) => setDate(e.target.value)}
               />
             </div>
