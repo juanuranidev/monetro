@@ -1,6 +1,6 @@
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Coins, Pencil, Trash2 } from 'lucide-react';
+import { Coins, Eye, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -8,6 +8,13 @@ import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -22,13 +29,14 @@ import { api } from '@/lib/api';
 import { formatDate, formatMoney, toDateInput, todayInput } from '@/lib/format';
 import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { TransactionDetailDialog } from './transaction-detail-dialog';
 
 type Row = TransactionListItem;
 
 /**
- * Movimientos en tabla. Cada fila muestra el dólar oficial (venta) de su día y su monto en USD.
- * Acciones: editar (abre el formulario con todos los datos), cargar la cotización del día si
- * falta (fechas pasadas) y eliminar. Con `balanceAfter` (listado de una cuenta) hay columna de saldo.
+ * Movimientos en tabla, en pesos. Cada fila tiene un menú de opciones: ver detalles (incluye el
+ * dólar del día y las reglas), editar, cargar el dólar del día si falta (fechas pasadas) y eliminar.
+ * Con `balanceAfter` (listado de una cuenta) hay columna de saldo.
  */
 export function TransactionList({
   transactions,
@@ -43,6 +51,7 @@ export function TransactionList({
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
   const openDialog = useOpenDialog();
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   if (loading) return <ListSkeleton />;
   if (transactions.length === 0) return <>{empty}</>;
@@ -50,116 +59,102 @@ export function TransactionList({
   const showBalance = transactions.some((t) => t.balanceAfter != null);
 
   return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-5">Fecha</TableHead>
-              <TableHead>Descripción</TableHead>
-              <TableHead>Categoría</TableHead>
-              <TableHead>Cuenta</TableHead>
-              <TableHead className="text-right">Monto</TableHead>
-              <TableHead className="text-right">Dólar oficial</TableHead>
-              <TableHead className="text-right">USD</TableHead>
-              {showBalance && <TableHead className="text-right">Saldo</TableHead>}
-              <TableHead className="pr-5 text-right">
-                <span className="sr-only">Acciones</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {transactions.map((t) => {
-              const day = toDateInput(t.occurredAt);
-              const category = categories.find((c) => c.id === t.categoryId);
-              const account = accounts.find((a) => a.id === t.accountId);
-              const card = cards.find((c) => c.id === t.creditCardId);
-              const pending = t.status === 'pending_review';
-              return (
-                <TableRow key={t.id} className={cn(pending && 'bg-warning/[0.04]')}>
-                  <TableCell className="pl-5 tabular-nums text-muted-foreground">
-                    {formatDate(day)}
-                  </TableCell>
-                  <TableCell className="max-w-[260px]">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate font-medium">{t.description}</span>
-                      {pending && (
-                        <Badge variant="outline" className="border-warning/50 text-warning">
-                          Pendiente
-                        </Badge>
-                      )}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {[card?.name ?? account?.name].filter(Boolean).join(' · ')}
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      'text-right font-semibold tabular-nums',
-                      t.type === 'income' ? 'text-positive' : 'text-foreground',
-                    )}
-                  >
-                    {t.type === 'income' ? '+' : '−'}
-                    {formatMoney(t.amount, t.currency)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {t.usdRate ? (
-                      <span className="grid justify-items-end">
-                        <span>{formatMoney(t.usdRate, 'ARS')}</span>
-                        {t.usdRateDate !== day && (
-                          <span className="text-xs text-muted-foreground">
-                            del {formatDate(t.usdRateDate ?? day)}
-                          </span>
+    <>
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-5">Fecha</TableHead>
+                <TableHead>Descripción</TableHead>
+                <TableHead>Categoría</TableHead>
+                <TableHead>Cuenta</TableHead>
+                <TableHead className="text-right">Monto</TableHead>
+                {showBalance && <TableHead className="text-right">Saldo</TableHead>}
+                <TableHead className="pr-5 text-right">
+                  <span className="sr-only">Opciones</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {transactions.map((t) => {
+                const day = toDateInput(t.occurredAt);
+                const category = categories.find((c) => c.id === t.categoryId);
+                const account = accounts.find((a) => a.id === t.accountId);
+                const card = cards.find((c) => c.id === t.creditCardId);
+                const pending = t.status === 'pending_review';
+                return (
+                  <TableRow key={t.id} className={cn(pending && 'bg-warning/[0.04]')}>
+                    <TableCell className="pl-5 tabular-nums text-muted-foreground">
+                      {formatDate(day)}
+                    </TableCell>
+                    <TableCell className="max-w-[300px]">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate font-medium">{t.description}</span>
+                        {pending && (
+                          <Badge variant="outline" className="border-warning/50 text-warning">
+                            Pendiente
+                          </Badge>
                         )}
                       </span>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {t.usdAmount ? (
-                      formatMoney(t.usdAmount, 'USD')
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  {showBalance && (
-                    <TableCell className="text-right tabular-nums">
-                      {t.balanceAfter != null ? (
-                        <Money amount={t.balanceAfter} currency={t.currency} />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
                     </TableCell>
-                  )}
-                  <TableCell className="pr-5">
-                    <RowActions
-                      transaction={t}
-                      day={day}
-                      onEdit={() => openDialog({ kind: 'transaction', transaction: t })}
-                    />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-    </Card>
+                    <TableCell className="text-muted-foreground">
+                      {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {[card?.name ?? account?.name].filter(Boolean).join(' · ')}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        'text-right font-semibold tabular-nums',
+                        t.type === 'income' ? 'text-positive' : 'text-foreground',
+                      )}
+                    >
+                      {t.type === 'income' ? '+' : '−'}
+                      {formatMoney(t.amount, t.currency)}
+                    </TableCell>
+                    {showBalance && (
+                      <TableCell className="text-right tabular-nums">
+                        {t.balanceAfter != null ? (
+                          <Money amount={t.balanceAfter} currency={t.currency} />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    )}
+                    <TableCell className="pr-5 text-right">
+                      <RowMenu
+                        transaction={t}
+                        day={day}
+                        onDetails={() => setDetailId(t.id)}
+                        onEdit={() => openDialog({ kind: 'transaction', transaction: t })}
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+      <TransactionDetailDialog
+        transactionId={detailId}
+        onOpenChange={(open) => !open && setDetailId(null)}
+      />
+    </>
   );
 }
 
-/** Botones de una fila: editar, cargar la cotización del día si falta y eliminar. */
-function RowActions({
+/** Menú de opciones de una fila. */
+function RowMenu({
   transaction: t,
   day,
+  onDetails,
   onEdit,
 }: {
   transaction: Row;
   day: string;
+  onDetails: () => void;
   onEdit: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -173,43 +168,44 @@ function RowActions({
   const missingRate = day < todayInput() && (!t.usdRate || t.usdRateDate !== day);
   const loadRate = useMutation({
     mutationFn: () =>
-      api<{ fetched: number; unavailable: number }>('/currencies/exchange-rates/load', {
+      api<{ fetched: number }>('/currencies/exchange-rates/load', {
         method: 'POST',
         body: { casa: 'oficial', from: day, to: day },
       }),
     onSuccess: async (res) => {
-      if (res.fetched > 0) toast.success(`Cotización del dólar cargada para ${formatDate(day)}`);
-      else toast.error(`La API no tiene cotización del dólar para ${formatDate(day)}`);
+      if (res.fetched > 0) toast.success(`Dólar del ${formatDate(day)} cargado`);
+      else toast.error(`La API no tiene el dólar del ${formatDate(day)}`);
       await queryClient.invalidateQueries({ queryKey: ['transactions'] });
     },
     onError: (err) => toast.error((err as Error).message),
   });
 
   return (
-    <div className="flex justify-end gap-1">
-      {missingRate && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Cargar cotización del dólar de ${formatDate(day)}`}
-          title="Cargar la cotización del dólar de ese día"
-          disabled={loadRate.isPending}
-          onClick={() => loadRate.mutate()}
-        >
-          <Coins />
-        </Button>
-      )}
-      <Button variant="ghost" size="icon" aria-label="Editar movimiento" onClick={onEdit}>
-        <Pencil />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Eliminar movimiento"
-        onClick={() => setConfirm(true)}
-      >
-        <Trash2 />
-      </Button>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={`Opciones de ${t.description}`}>
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onDetails}>
+            <Eye /> Ver detalles
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onEdit}>
+            <Pencil /> Editar
+          </DropdownMenuItem>
+          {missingRate && (
+            <DropdownMenuItem disabled={loadRate.isPending} onSelect={() => loadRate.mutate()}>
+              <Coins /> Cargar dólar del día
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
+            <Trash2 /> Eliminar
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
@@ -217,7 +213,7 @@ function RowActions({
         description={`«${t.description}» se borra. Si tenía un plazo fijo o una regla asociada, eso no se deshace solo.`}
         onConfirm={() => remove.mutateAsync(undefined)}
       />
-    </div>
+    </>
   );
 }
 

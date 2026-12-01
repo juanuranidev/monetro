@@ -3,6 +3,7 @@ import { type Currency, currencySchema } from './catalogs.js';
 import { cbuSchema } from './accounts.js';
 import { positiveAmountSchema } from './money.js';
 import { type TransactionType, transactionTypeSchema } from './transaction-type.js';
+import type { RuleAction } from './rules.js';
 
 export const TRANSACTION_STATUSES = ['confirmed', 'pending_review'] as const;
 export const transactionStatusSchema = z.enum(TRANSACTION_STATUSES);
@@ -126,4 +127,28 @@ export interface TransactionPage {
   totals: TransactionTotals[];
   /** Mismos totales en USD. Null si falta alguna cotización del período. */
   totalsUsd: TransactionTotalsUsd | null;
+}
+
+/** Regla que coincide hoy con el movimiento. Aproximado: no se guarda qué regla se aplicó al crearlo. */
+export interface TransactionRuleMatch {
+  id: string;
+  name: string;
+  priority: number;
+  /** Alguna de sus acciones gana sobre las reglas de mayor prioridad. */
+  applies: boolean;
+  actions: RuleAction[];
+}
+
+/** Detalle de un movimiento: su valor en USD de ese día y las reglas que coinciden. */
+export interface TransactionDetails {
+  transaction: Transaction;
+  usd: {
+    casa: 'oficial';
+    /** Venta del dólar oficial del día (o del último publicado antes). */
+    rate: string | null;
+    /** Día del dato de `rate`. */
+    rateDate: string | null;
+    amount: string | null;
+  };
+  rules: TransactionRuleMatch[];
 }

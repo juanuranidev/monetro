@@ -80,6 +80,18 @@ describe('movimientos en USD', () => {
         usdAmount: '1.00',
       });
       expect(res.body.totalsUsd).toEqual({ income: '0.00', expense: '1.00' });
+
+      const details = await http()
+        .get(`/api/transactions/${res.body.items[0].id}/details`)
+        .set(auth)
+        .expect(200);
+      expect(details.body.usd).toEqual({
+        casa: 'oficial',
+        rate: '1000.0000',
+        rateDate: DAY,
+        amount: '1.00',
+      });
+      expect(details.body.rules).toEqual([]);
       expect(fetchSpy).toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();

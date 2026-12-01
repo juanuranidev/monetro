@@ -9,7 +9,9 @@ import type {
   TransactionType,
   ListTransactionsQuery,
   Transaction as TransactionDto,
+  TransactionDetails,
   TransactionPage,
+  TransactionRuleMatch,
   UpdateTransactionInput,
 } from '@monetro/shared';
 import { adjustBalanceSchema, createTransactionSchema, todayInBuenosAires } from '@monetro/shared';
@@ -161,6 +163,57 @@ export class TransactionsApi {
       account,
     );
     return this.save(tx, target);
+  }
+
+  /**
+   * Detalle de un movimiento: su dólar oficial de ese día (y el monto en USD) y las reglas que
+   * coinciden hoy con él. Las reglas son aproximadas: no se guarda cuáles se aplicaron al crearlo.
+   */
+  async details(userId: string, id: string): Promise<TransactionDetails> {
+    const tx = await this.repo.find(userId, id);
+    if (!tx) throw notFound();
+    const dto = toDto(tx);
+    const day = dayOf(tx.snapshot.occurredAt);
+    const rate = (await this.exchangeRates.sellRates(USD_CASA, [day])).get(day) ?? null;
+
+    const subject = {
+      description: dto.description,
+      amount: dto.amount,
+      type: dto.type,
+      accountId: dto.accountId,
+      creditCardId: dto.creditCardId,
+    };
+    // Lista ordenada por prioridad: para cada tipo de acción, gana la primera regla que coincide.
+    const claimed = new Set<string>();
+    const rules: TransactionRuleMatch[] = [];
+    for (const rule of await this.rules.list(userId)) {
+      if (!this.rules.matches(rule, subject)) continue;
+      let applies = false;
+      for (const action of rule.actions) {
+        const key = action.type === 'set_description' ? 'description' : action.type;
+        if (claimed.has(key)) continue;
+        claimed.add(key);
+        applies = true;
+      }
+      rules.push({
+        id: rule.id,
+        name: rule.name,
+        priority: rule.priority,
+        applies,
+        actions: rule.actions,
+      });
+    }
+
+    return {
+      transaction: dto,
+      usd: {
+        casa: USD_CASA,
+        rate: rate?.sell ?? null,
+        rateDate: rate?.date ?? null,
+        amount: toUsd(dto.amount, dto.currency, rate?.sell ?? null),
+      },
+      rules,
+    };
   }
 
   async update(userId: string, id: string, input: UpdateTransactionInput) {

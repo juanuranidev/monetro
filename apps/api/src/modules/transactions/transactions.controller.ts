@@ -51,6 +51,11 @@ export class TransactionsController {
     return this.transactions.applyRule(userId, ruleId);
   }
 
+  @Get(':id/details')
+  details(@UserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+    return this.transactions.details(userId, id);
+  }
+
   @Patch(':id')
   update(
     @UserId() userId: string,
