@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type Currency,
   type CreateFixedDepositInput,
   createFixedDepositSchema,
   type FixedDeposit,
@@ -66,6 +67,40 @@ export class FixedDepositsApi {
     ]);
     const today = todayInBuenosAires();
     return rows.map((row) => this.toDto(row, ctx, today));
+  }
+
+  /**
+   * Plazos fijos colocados a cada fecha de `asOfs` ("AAAA-MM-DD"): constituidos y sin cobrar a esa fecha,
+   * con su valor a esa fecha (capital + interés devengado hasta ahí, como `value` de `list`).
+   */
+  async heldValues(
+    userId: string,
+    asOfs: string[],
+  ): Promise<{ asOf: string; accountId: string; currency: Currency; value: string }[]> {
+    const rows = await this.db
+      .select()
+      .from(fixedDeposits)
+      .where(and(eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt)));
+    return asOfs.flatMap((asOf) =>
+      rows
+        .filter((row) => row.startDate <= asOf && !(row.settledAt && row.settledAt <= asOf))
+        .map((row) => ({
+          asOf,
+          accountId: row.accountId,
+          currency: row.currency,
+          value: new Decimal(row.principal)
+            .plus(
+              interestAt({
+                principal: row.principal,
+                tna: row.tna,
+                startDate: row.startDate,
+                maturityDate: row.maturityDate,
+                asOf,
+              }),
+            )
+            .toFixed(4),
+        })),
+    );
   }
 
   async create(userId: string, input: CreateFixedDepositInput): Promise<FixedDeposit> {

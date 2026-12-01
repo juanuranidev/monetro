@@ -13,6 +13,7 @@ import { type Db, InjectDb } from '../../database/database.module.js';
 import { CurrenciesApi } from '../currencies/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { categoriesUsage } from './categories-usage.js';
+import { capitalByMonth } from './dashboard.capital.js';
 import { dashboardData, yearlyData } from './dashboard.queries.js';
 import { fixedDepositsForDashboard } from './dashboard.fixed-deposits.js';
 
@@ -55,18 +56,22 @@ export class ReportingController {
     @Query({ schema: dashboardQuerySchema }) query: DashboardQuery,
   ) {
     const rate = query.convert === 'true' ? this.currencies.dollarRate() : null;
+    const today = todayInBuenosAires();
     const [data, deposits] = await Promise.all([
       dashboardData(this.db, userId, query, rate),
       this.fixedDeposits.list(userId),
     ]);
+    const capital = await capitalByMonth(
+      this.db,
+      this.fixedDeposits,
+      userId,
+      { currency: query.currency, from: query.from, until: data.until, today },
+      rate,
+    );
     return {
       ...data,
-      fixedDeposits: fixedDepositsForDashboard(
-        deposits,
-        query.currency,
-        rate?.sell ?? null,
-        todayInBuenosAires(),
-      ),
+      capital,
+      fixedDeposits: fixedDepositsForDashboard(deposits, query.currency, rate?.sell ?? null, today),
     };
   }
 

@@ -52,6 +52,7 @@ const KIND: Record<DashboardCardKey, PreviewKind> = {
   income_vs_expense_by_month: 'bars',
   monthly_table: 'table',
   capital_evolution: 'area',
+  capital_monthly: 'area',
   fixed_deposits_total: 'kpi',
   fixed_deposits_upcoming: 'list',
   fixed_deposits_by_bank: 'rank',

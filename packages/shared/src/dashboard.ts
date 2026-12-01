@@ -236,6 +236,16 @@ export const DASHBOARD_CARDS = {
     minW: 6,
     minH: 5,
   },
+  capital_monthly: {
+    group: 'analysis',
+    title: 'Capital mes a mes',
+    description:
+      'Tus cuentas más los plazos fijos vigentes, valuados al cierre de cada mes del período.',
+    w: 12,
+    h: 7,
+    minW: 6,
+    minH: 5,
+  },
 } as const satisfies Record<
   string,
   {
@@ -380,8 +390,20 @@ export interface DashboardData {
   }[];
   /** Saldo total de las cuentas al cierre de cada día del período. */
   balances: { date: string; balance: string }[];
+  /** Capital al cierre de cada mes del período: cuentas no excluidas más plazos fijos vigentes. */
+  capital: CapitalMonth[];
   cards: { creditCardId: string; spent: string; limit: string | null }[];
   fixedDeposits: DashboardFixedDeposits;
+}
+
+export interface CapitalMonth {
+  /** "AAAA-MM" */
+  month: string;
+  /** Saldo de las cuentas (lo disponible), sin plazos fijos. */
+  available: string;
+  /** Valor de los plazos fijos vigentes a esa fecha (capital + interés devengado). */
+  fixedDeposits: string;
+  total: string;
 }
 
 /** Plazos fijos vigentes y vencidos sin cobrar, convertidos a la moneda del dashboard. */

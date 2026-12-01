@@ -52,7 +52,7 @@ export async function dashboardData(
   userId: string,
   { currency, from, to }: DashboardQuery,
   rate: DollarRate | null,
-): Promise<Omit<DashboardData, 'fixedDeposits'>> {
+): Promise<Omit<DashboardData, 'fixedDeposits' | 'capital'>> {
   const { until, prevFrom, prevUntil } = periods(from, to);
   const { convertible, conv } = money(currency, rate?.sell ?? null);
 
@@ -207,8 +207,31 @@ export async function yearlyData(
       from generate_series(${start}::date, ${last}::date, interval '1 month') m(d)
       left join stat s on date_trunc('month', s.d)::date = m.d::date
       group by m.d order by m.d`),
-    // Saldo al cierre de cada mes, como `balances` del dashboard: cuentas no excluidas, sin tarjeta.
-    db.execute<{ month: string; balance: string }>(sql`with acc as (
+    accountBalancesByMonth(db, userId, currency, rate?.sell ?? null, start, last),
+  ]);
+
+  const balance = new Map(capital.map((r) => [r.month, r.balance]));
+  return {
+    ...base,
+    months: flows.rows.map((r) => ({ ...r, balance: balance.get(r.month) ?? '0.00' })),
+  };
+}
+
+/**
+ * Saldo de las cuentas al cierre de cada mes entre `start` y `last` (días 1 de "AAAA-MM-DD"), en `currency`:
+ * saldo inicial + confirmados sin tarjeta, de cuentas no excluidas. Lo usan el año y el capital mes a mes.
+ * Si el saldo inicial de una cuenta no se puede convertir (sin cotización), la cuenta no cuenta.
+ */
+export async function accountBalancesByMonth(
+  db: Db,
+  userId: string,
+  currency: string,
+  sell: string | null,
+  start: string,
+  last: string,
+): Promise<{ month: string; balance: string }[]> {
+  const { convertible, conv } = money(currency, sell);
+  const { rows } = await db.execute<{ month: string; balance: string }>(sql`with acc as (
         select id, currency, initial_balance from accounts
         where user_id = ${userId} and deleted_at is null and not exclude_from_stats
           and ${convertible(sql`currency`)}
@@ -226,12 +249,6 @@ export async function yearlyData(
              round((select v from start) + coalesce((select sum(net) from mv
                where d >= ${start}::date and d < (m.d + interval '1 month')::date), 0), 2)::text as balance
       from generate_series(${start}::date, ${last}::date, interval '1 month') m(d)
-      order by m.d`),
-  ]);
-
-  const balance = new Map(capital.rows.map((r) => [r.month, r.balance]));
-  return {
-    ...base,
-    months: flows.rows.map((r) => ({ ...r, balance: balance.get(r.month) ?? '0.00' })),
-  };
+      order by m.d`);
+  return rows;
 }

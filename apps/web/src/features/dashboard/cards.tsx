@@ -1338,6 +1338,90 @@ function CapitalEvolution({ ctx }: { ctx: CardContext }) {
   );
 }
 
+/** Capital del período mes a mes: cuentas (disponible) más plazos fijos vigentes, apilados. */
+function CapitalMonthly({ data, currency }: CardContext) {
+  const title = DASHBOARD_CARDS.capital_monthly.title;
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        <Loading />
+      </CardFrame>
+    );
+  if (data.capital.length === 0)
+    return (
+      <CardFrame title={title}>
+        <Empty>—</Empty>
+      </CardFrame>
+    );
+  const points = data.capital.map((c) => ({
+    label: monthLabel(c.month),
+    available: Number(c.available),
+    fixedDeposits: Number(c.fixedDeposits),
+  }));
+  const first = data.capital[0]!;
+  const last = data.capital.at(-1)!;
+  const config = {
+    available: { label: 'Disponible', color: 'var(--chart-2)' },
+    fixedDeposits: { label: 'Plazos fijos', color: 'var(--chart-1)' },
+  } satisfies ChartConfig;
+  return (
+    <CardFrame title={title}>
+      <div className="grid gap-1">
+        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+          <Money amount={last.total} currency={currency} />
+        </span>
+        <Delta
+          current={Number(last.total)}
+          previous={Number(first.total)}
+          vs={`vs ${monthLabel(first.month)}`}
+          format={(n) => formatMoney(String(n), currency)}
+        />
+        <div className="flex gap-3 text-[11px] text-muted-foreground">
+          {Object.values(config).map((s) => (
+            <span key={s.label} className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full" style={{ background: s.color }} />
+              {s.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <AreaChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis {...monthAxis} />
+            <YAxis {...yAxisProps} />
+            <ChartTooltip
+              cursor={{ strokeDasharray: '3 3' }}
+              content={monthTooltip(config, currency)}
+            />
+            <Area
+              dataKey="available"
+              stackId="capital"
+              type="monotone"
+              stroke="var(--color-available)"
+              fill="var(--color-available)"
+              fillOpacity={0.12}
+              strokeWidth={1.5}
+              dot={false}
+            />
+            <Area
+              dataKey="fixedDeposits"
+              stackId="capital"
+              type="monotone"
+              stroke="var(--color-fixedDeposits)"
+              fill="var(--color-fixedDeposits)"
+              fillOpacity={0.22}
+              strokeWidth={2}
+              dot={false}
+            />
+          </AreaChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
 function CategoryEvolution({ ctx }: { ctx: CardContext }) {
   const { currency } = ctx;
   const title = DASHBOARD_CARDS.category_evolution.title;
@@ -1599,6 +1683,8 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       return <MonthlyTable ctx={ctx} />;
     case 'capital_evolution':
       return <CapitalEvolution ctx={ctx} />;
+    case 'capital_monthly':
+      return <CapitalMonthly {...ctx} />;
     case 'category_evolution':
       return <CategoryEvolution ctx={ctx} />;
     case 'fixed_deposits_total':

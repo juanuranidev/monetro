@@ -313,4 +313,63 @@ describe('dashboard', () => {
     expect((await get('currency=ARS&year=2100')).body.months).toEqual([]);
     await http().get('/api/reporting/yearly?currency=ARS&year=1800').set(auth).expect(400);
   });
+
+  it('capital mes a mes: cuentas no excluidas más plazos fijos valuados a cada cierre', async () => {
+    const tag = `cap-${Date.now()}`;
+    const res = await http()
+      .post('/api/auth/register')
+      .send({ name: tag, email: `${tag}@monetro.test`, password: 'clave-segura-123' })
+      .expect(201);
+    const me = { Authorization: `Bearer ${res.body.accessToken}` };
+    const mk = async (body: object) =>
+      (await http().post('/api/accounts').set(me).send(body).expect(201)).body as { id: string };
+
+    const ars = await mk({ name: 'Cuenta', currency: 'ARS', initialBalance: '100000' });
+    const excluded = await mk({
+      name: 'Excluida',
+      currency: 'ARS',
+      initialBalance: '50000',
+      excludeFromStats: true,
+    });
+    // 30000 al 36% TNA, 1/3 al 30/5 (90 días). Sale de la cuenta el 1/3.
+    await http()
+      .post('/api/fixed-deposits')
+      .set(me)
+      .send({
+        accountId: ars.id,
+        principal: '30000',
+        tna: '36',
+        startDate: '2026-03-01',
+        maturityDate: '2026-05-30',
+      })
+      .expect(201);
+    // Plazo fijo de una cuenta excluida: no cuenta.
+    await http()
+      .post('/api/fixed-deposits')
+      .set(me)
+      .send({
+        accountId: excluded.id,
+        principal: '10000',
+        tna: '36',
+        startDate: '2026-03-01',
+        maturityDate: '2026-05-30',
+      })
+      .expect(201);
+    const body = (
+      await http()
+        .get('/api/reporting/dashboard?currency=ARS&from=2026-02-01&to=2026-06-30')
+        .set(me)
+        .expect(200)
+    ).body;
+    expect(body.capital).toEqual([
+      { month: '2026-02', available: '100000.00', fixedDeposits: '0.00', total: '100000.00' },
+      // Marzo: 70000 disponibles + 30000 de capital + 887.6712 de interés a 30 días (valor 30887.67).
+      { month: '2026-03', available: '70000.00', fixedDeposits: '30887.67', total: '100887.67' },
+      // Abril: 60 días de interés, 1775.3425.
+      { month: '2026-04', available: '70000.00', fixedDeposits: '31775.34', total: '101775.34' },
+      // Mayo y junio: venció el 30/5 y sigue sin cobrar. Vale capital + interés total (interés con tope).
+      { month: '2026-05', available: '70000.00', fixedDeposits: '32663.01', total: '102663.01' },
+      { month: '2026-06', available: '70000.00', fixedDeposits: '32663.01', total: '102663.01' },
+    ]);
+  });
 });
