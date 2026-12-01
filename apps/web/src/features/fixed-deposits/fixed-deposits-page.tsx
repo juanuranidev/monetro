@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
@@ -43,22 +44,32 @@ export function FixedDepositsPage() {
   const openDialog = useOpenDialog();
   const { data: deposits = [], isPending } = useQuery(fixedDepositsQuery);
   const [toDelete, setToDelete] = useState<FixedDeposit | null>(null);
+  const [view, setView] = useState<'activos' | 'cobrados'>('activos');
   const remove = useApiMutation(
     (id: string) => api(`/fixed-deposits/${id}`, { method: 'DELETE' }),
     REFRESH,
     'Plazo fijo eliminado',
   );
 
-  // Una sola tabla, ordenada por banco (sin banco al final) y después por vencimiento.
+  // Activos: vigentes y vencidos sin cobrar. Cobrados: el historial. Cada pestaña es una tabla.
+  const visible = deposits.filter((d) =>
+    view === 'cobrados' ? d.status === 'cobrado' : d.status !== 'cobrado',
+  );
+  const counts = {
+    activos: deposits.filter((d) => d.status !== 'cobrado').length,
+    cobrados: deposits.filter((d) => d.status === 'cobrado').length,
+  };
+
+  // Ordenada por banco (sin banco al final) y después por vencimiento.
   const sorted = useMemo(
     () =>
-      [...deposits].sort((a, b) => {
+      [...visible].sort((a, b) => {
         const bankA = a.bankName ?? '￿';
         const bankB = b.bankName ?? '￿';
         if (bankA !== bankB) return bankA.localeCompare(bankB, 'es');
         return a.maturityDate.localeCompare(b.maturityDate);
       }),
-    [deposits],
+    [visible],
   );
 
   // Lo que sigue colocado (sin cobrar), por moneda. Lo cobrado ya no suma.
@@ -137,6 +148,20 @@ export function FixedDepositsPage() {
           }
         />
       ) : (
+        <>
+          <Tabs value={view} onValueChange={(v) => setView(v as 'activos' | 'cobrados')} className="mb-4">
+            <TabsList>
+              <TabsTrigger value="activos">Activos ({counts.activos})</TabsTrigger>
+              <TabsTrigger value="cobrados">Cobrados ({counts.cobrados})</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {sorted.length === 0 ? (
+            <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+              {view === 'cobrados'
+                ? 'Todavía no cobraste ningún plazo fijo.'
+                : 'No hay plazos fijos activos. Los cobrados están en la otra pestaña.'}
+            </p>
+          ) : (
         <Card className="gap-0 py-0">
           <div className="overflow-x-auto">
             <table className="w-full whitespace-nowrap text-sm sm:min-w-[860px]">
@@ -231,6 +256,8 @@ export function FixedDepositsPage() {
             </table>
           </div>
         </Card>
+          )}
+        </>
       )}
 
       <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
