@@ -1,4 +1,4 @@
-import type { Currency, FixedDepositSimulation } from '@monetro/shared';
+import type { CompoundInterestSimulation, Currency } from '@monetro/shared';
 import { Info } from 'lucide-react';
 import { type ReactNode } from 'react';
 import {
@@ -35,22 +35,18 @@ import { formatDate, formatMoney, fromDateInput } from '@/lib/format';
 const TZ = 'America/Argentina/Buenos_Aires';
 
 const shortDate = (date: string) =>
-  new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', timeZone: TZ }).format(
-    new Date(fromDateInput(date)),
-  );
-
-/** Ejes: número entero hasta el millón (con rangos chicos, la forma compacta repite valores), compacto después. */
-const axisMoney = (v: number) =>
-  new Intl.NumberFormat('es-AR', {
-    notation: Math.abs(v) >= 1_000_000 ? 'compact' : 'standard',
-    maximumFractionDigits: Math.abs(v) >= 1_000_000 ? 1 : 0,
-  }).format(v);
+  new Intl.DateTimeFormat('es-AR', {
+    day: 'numeric',
+    month: 'short',
+    year: '2-digit',
+    timeZone: TZ,
+  }).format(new Date(fromDateInput(date)));
 
 const config = {
   value: { label: 'Con reinversión', color: 'var(--chart-1)' },
   valueWithoutReinvestment: { label: 'Sin reinversión', color: 'var(--muted-foreground)' },
   principal: { label: 'Capital', color: 'var(--muted-foreground)' },
-  interest: { label: 'Interés del plazo', color: 'var(--chart-1)' },
+  interest: { label: 'Interés del año', color: 'var(--chart-1)' },
   cumulative: { label: 'Acumulado', color: 'var(--chart-2)' },
 } satisfies ChartConfig;
 
@@ -61,8 +57,15 @@ const axisProps = {
   minTickGap: 24,
 } as const;
 
-/** Resultados del simulador: KPIs, gráficos y tablas. Todo sale de la respuesta de la API. */
-export function SimulationResults({ simulation }: { simulation: FixedDepositSimulation }) {
+/** Ejes: número entero hasta el millón (con rangos chicos, la forma compacta repite valores), compacto después. */
+const axisMoney = (v: number) =>
+  new Intl.NumberFormat('es-AR', {
+    notation: Math.abs(v) >= 1_000_000 ? 'compact' : 'standard',
+    maximumFractionDigits: Math.abs(v) >= 1_000_000 ? 1 : 0,
+  }).format(v);
+
+/** Resultados de la calculadora: KPIs, gráficos y tablas. Todo sale de la respuesta de la API. */
+export function CompoundResults({ simulation }: { simulation: CompoundInterestSimulation }) {
   const { currency } = simulation;
   const monthly = simulation.monthly.map((m) => ({
     date: m.date,
@@ -72,21 +75,22 @@ export function SimulationResults({ simulation }: { simulation: FixedDepositSimu
     principal: Number(simulation.principal),
   }));
 
-  // Intereses por plazo y su acumulado, para el gráfico de barras y la línea.
-  const periods = simulation.periods.reduce<
-    { label: string; interest: number; cumulative: number }[]
-  >((acc, p) => {
-    const previous = acc.at(-1)?.cumulative ?? 0;
-    const interest = Number(p.interest);
-    return [...acc, { label: `Plazo ${p.n}`, interest, cumulative: previous + interest }];
-  }, []);
+  // Intereses por año y su acumulado, para el gráfico de barras y la línea.
+  const years = simulation.years.reduce<{ label: string; interest: number; cumulative: number }[]>(
+    (acc, y) => {
+      const previous = acc.at(-1)?.cumulative ?? 0;
+      const interest = Number(y.interest);
+      return [...acc, { label: `Año ${y.n}`, interest, cumulative: previous + interest }];
+    },
+    [],
+  );
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         <Kpi
           label="Capital final"
-          hint="Capital más intereses al último vencimiento, reinvirtiendo en cada plazo."
+          hint="Capital más intereses al final del plazo, con reinversión."
           tone="primary"
         >
           <Money amount={simulation.finalValue} currency={currency} />
@@ -95,14 +99,20 @@ export function SimulationResults({ simulation }: { simulation: FixedDepositSimu
           <Money amount={simulation.totalInterest} currency={currency} signed />
         </Kpi>
         <Kpi
+          label="TEA equivalente"
+          hint={`Lo que rinde en un año con ${simulation.timesPerYear} capitalizaciones por año: (1 + TNA / ${simulation.timesPerYear})^${simulation.timesPerYear} − 1.`}
+        >
+          <span className="tabular-nums">{simulation.effectiveAnnualRate}%</span>
+        </Kpi>
+        <Kpi
           label="Sin reinversión"
-          hint="Valor final si cada vencimiento se retira el interés y el capital queda igual."
+          hint="Valor final si el interés se retira en cada período y el capital queda igual."
         >
           <Money amount={simulation.withoutReinvestment.finalValue} currency={currency} />
         </Kpi>
         <Kpi
           label="Ganancia por reinvertir"
-          hint="Diferencia entre reinvertir y retirar el interés en cada vencimiento."
+          hint="Diferencia entre reinvertir y retirar el interés en cada período."
           tone="positive"
         >
           <Money amount={simulation.reinvestmentGain} currency={currency} signed />
@@ -158,9 +168,9 @@ export function SimulationResults({ simulation }: { simulation: FixedDepositSimu
             </ChartContainer>
           </ChartCard>
 
-          <ChartCard title="Intereses por plazo y acumulados">
+          <ChartCard title="Intereses por año y acumulados">
             <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
-              <ComposedChart data={periods} margin={{ left: 4, right: 4, top: 8 }}>
+              <ComposedChart data={years} margin={{ left: 4, right: 4, top: 8 }}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis
@@ -228,13 +238,13 @@ export function SimulationResults({ simulation }: { simulation: FixedDepositSimu
         <TabsContent value="detalle" className="mt-4 grid gap-4">
           <Card>
             <CardHeader>
-              <CardTitle>Por plazo</CardTitle>
+              <CardTitle>Por año</CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Plazo</TableHead>
+                    <TableHead>Año</TableHead>
                     <TableHead>Desde</TableHead>
                     <TableHead>Hasta</TableHead>
                     <TableHead className="text-right">Capital inicial</TableHead>
@@ -243,19 +253,19 @@ export function SimulationResults({ simulation }: { simulation: FixedDepositSimu
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {simulation.periods.map((p) => (
-                    <TableRow key={p.n}>
-                      <TableCell>{p.n}</TableCell>
-                      <TableCell>{formatDate(fromDateInput(p.startDate))}</TableCell>
-                      <TableCell>{formatDate(fromDateInput(p.endDate))}</TableCell>
+                  {simulation.years.map((y) => (
+                    <TableRow key={y.n}>
+                      <TableCell>{y.n}</TableCell>
+                      <TableCell>{formatDate(fromDateInput(y.startDate))}</TableCell>
+                      <TableCell>{formatDate(fromDateInput(y.endDate))}</TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatMoney(p.startCapital, currency)}
+                        {formatMoney(y.startCapital, currency)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-positive">
-                        {formatMoney(p.interest, currency)}
+                        {formatMoney(y.interest, currency)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatMoney(p.endCapital, currency)}
+                        {formatMoney(y.endCapital, currency)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -273,7 +283,7 @@ export function SimulationResults({ simulation }: { simulation: FixedDepositSimu
                 <TableHeader>
                   <TableRow>
                     <TableHead>Fecha</TableHead>
-                    <TableHead className="text-right">Días</TableHead>
+                    <TableHead className="text-right">Mes</TableHead>
                     <TableHead className="text-right">Con reinversión</TableHead>
                     <TableHead className="text-right">Interés</TableHead>
                     <TableHead className="text-right">Sin reinversión</TableHead>
@@ -283,7 +293,7 @@ export function SimulationResults({ simulation }: { simulation: FixedDepositSimu
                   {simulation.monthly.map((m) => (
                     <TableRow key={m.date}>
                       <TableCell>{formatDate(fromDateInput(m.date))}</TableCell>
-                      <TableCell className="text-right tabular-nums">{m.days}</TableCell>
+                      <TableCell className="text-right tabular-nums">{m.months}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatMoney(m.value, currency)}
                       </TableCell>
@@ -327,7 +337,7 @@ function Kpi({
                 <Info className="size-3.5" />
               </button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-56">{hint}</TooltipContent>
+            <TooltipContent className="max-w-60">{hint}</TooltipContent>
           </Tooltip>
         </div>
         <div

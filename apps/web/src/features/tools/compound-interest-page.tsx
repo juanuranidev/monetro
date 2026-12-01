@@ -1,12 +1,12 @@
 import {
   CURRENCIES,
   type Currency,
+  type CompoundInterestSimulation,
   daysBetweenDates,
-  type FixedDepositSimulation,
-  simulateFixedDepositSchema,
+  simulateCompoundInterestSchema,
 } from '@monetro/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Calculator } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { EmptyState, PageHeader } from '@/components/page-header';
@@ -17,14 +17,14 @@ import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { amountInput, normalizeAmount, todayInput, withAmountFormat } from '@/lib/format';
 import { fixedDepositsQuery } from '@/lib/queries';
-import { SimulationResults } from './simulation-results';
+import { CompoundResults } from './compound-results';
 
 type Values = {
   currency: Currency;
   principal: string;
   tna: string;
-  termDays: number;
-  termCount: number;
+  timesPerYear: number;
+  months: number;
   startDate: string;
 };
 
@@ -32,25 +32,25 @@ const DEFAULTS: Values = {
   currency: 'ARS',
   principal: '',
   tna: '',
-  termDays: 30,
-  termCount: 12,
+  timesPerYear: 12,
+  months: 12,
   startDate: todayInput(),
 };
 
-/** Pantalla del simulador de plazo fijo con reinversión. */
-export function FixedDepositSimulatorPage() {
+/** Pantalla de la calculadora de interés compuesto. El cálculo es de la API y se pide al cambiar un dato válido. */
+export function CompoundInterestPage() {
   return (
     <>
       <PageHeader
-        title="Plazo fijo con reinversión"
+        title="Interés compuesto"
         description="Simulaciones que no guardan nada: cambiá los datos y se recalcula."
       />
-      <FixedDepositSimulator />
+      <CompoundInterestCalculator />
     </>
   );
 }
 
-function FixedDepositSimulator() {
+function CompoundInterestCalculator() {
   const { data: deposits = [] } = useQuery(fixedDepositsQuery);
   const [sourceId, setSourceId] = useState<string | null>(null);
   const form = useForm<Values>({ defaultValues: DEFAULTS });
@@ -60,7 +60,7 @@ function FixedDepositSimulator() {
   // muestran en los campos que el usuario tocó.
   const values = useWatch({ control: form.control }) as Values;
   const { input, errors } = useMemo(() => {
-    const parsed = simulateFixedDepositSchema.safeParse({
+    const parsed = simulateCompoundInterestSchema.safeParse({
       ...values,
       principal: normalizeAmount(values.principal ?? ''),
       tna: normalizeAmount(values.tna ?? ''),
@@ -77,9 +77,9 @@ function FixedDepositSimulator() {
   const fieldError = (name: keyof Values) => (dirtyFields[name] ? errors[name] : undefined);
 
   const simulation = useQuery({
-    queryKey: ['tools', 'fixed-deposit-simulation', input],
+    queryKey: ['tools', 'compound-interest', input],
     queryFn: () =>
-      api<FixedDepositSimulation>('/tools/fixed-deposit-simulation', {
+      api<CompoundInterestSimulation>('/tools/compound-interest', {
         method: 'POST',
         body: input,
       }),
@@ -87,18 +87,20 @@ function FixedDepositSimulator() {
     placeholderData: keepPreviousData,
   });
 
-  // Partir de un plazo fijo cargado: copia moneda, capital, TNA, inicio y días.
+  // Partir de un plazo fijo cargado: copia moneda, capital, TNA e inicio. El plazo se pasa a meses y
+  // la frecuencia a veces por año (un plazo de 30 días equivale a 12 veces por año).
   const applyDeposit = (id: string | null) => {
     setSourceId(id);
     const deposit = deposits.find((d) => d.id === id);
     if (!deposit) return;
+    const days = Math.max(1, daysBetweenDates(deposit.startDate, deposit.maturityDate));
     const opts = { shouldDirty: true };
     form.setValue('currency', deposit.currency, opts);
     form.setValue('principal', amountInput(deposit.principal), opts);
     form.setValue('tna', amountInput(deposit.tna), opts);
     form.setValue('startDate', deposit.startDate, opts);
-    form.setValue('termDays', daysBetweenDates(deposit.startDate, deposit.maturityDate), opts);
-    form.setValue('termCount', 1, opts);
+    form.setValue('months', Math.max(1, Math.round((days / 365) * 12)), opts);
+    form.setValue('timesPerYear', Math.min(365, Math.max(1, Math.round(365 / days))), opts);
   };
 
   return (
@@ -159,21 +161,21 @@ function FixedDepositSimulator() {
               <FormField
                 type="number"
                 min={1}
-                label="Días por plazo"
-                error={fieldError('termDays')}
-                {...form.register('termDays', { valueAsNumber: true })}
+                label="Veces por año"
+                error={fieldError('timesPerYear')}
+                {...form.register('timesPerYear', { valueAsNumber: true })}
               />
               <FormField
                 type="number"
                 min={1}
-                label="Cantidad de plazos"
-                error={fieldError('termCount')}
-                {...form.register('termCount', { valueAsNumber: true })}
+                label="Plazo (meses)"
+                error={fieldError('months')}
+                {...form.register('months', { valueAsNumber: true })}
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Interés simple: capital × TNA × días / 365. Al vencer, capital + interés se
-              reinvierten en el plazo siguiente.
+              Veces por año: 1 anual · 4 trimestral · 12 mensual · 365 diaria. En cada una, el
+              interés se suma al capital y genera interés desde ahí.
             </p>
           </form>
         </CardContent>
@@ -184,7 +186,7 @@ function FixedDepositSimulator() {
           <>
             <FormError error={simulation.error} />
             {simulation.data ? (
-              <SimulationResults simulation={simulation.data} />
+              <CompoundResults simulation={simulation.data} />
             ) : (
               <Card>
                 <CardContent className="py-12 text-center text-sm text-muted-foreground">
@@ -195,9 +197,9 @@ function FixedDepositSimulator() {
           </>
         ) : (
           <EmptyState
-            icon={<Calculator />}
-            title="Cargá el capital y la TNA"
-            description="Con esos datos y los días por plazo se calcula el valor final, los intereses y los cortes mes a mes."
+            icon={<TrendingUp />}
+            title="Cargá el capital, la TNA y el plazo"
+            description="Con la frecuencia de reinversión se calcula el valor final, la tasa efectiva anual y los cortes mes a mes."
           />
         )}
       </div>

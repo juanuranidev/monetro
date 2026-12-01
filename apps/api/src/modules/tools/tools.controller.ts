@@ -1,15 +1,18 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { type SimulateFixedDepositInput, simulateFixedDepositSchema } from '@monetro/shared';
-import { simulateFixedDeposit } from './domain/fixed-deposit-simulator.js';
+import {
+  type SimulateCompoundInterestInput,
+  simulateCompoundInterestSchema,
+} from '@monetro/shared';
+import { simulateCompoundInterest } from './domain/compound-interest.js';
 
 /** Herramientas de cálculo. No leen ni escriben la base: solo calculan con lo que se manda. */
 @Controller('tools')
 export class ToolsController {
-  @Post('fixed-deposit-simulation')
+  @Post('compound-interest')
   @HttpCode(200)
-  simulateFixedDeposit(
-    @Body({ schema: simulateFixedDepositSchema }) body: SimulateFixedDepositInput,
+  compoundInterest(
+    @Body({ schema: simulateCompoundInterestSchema }) body: SimulateCompoundInterestInput,
   ) {
-    return simulateFixedDeposit(body);
+    return simulateCompoundInterest(body);
   }
 }

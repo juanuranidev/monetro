@@ -4,36 +4,37 @@ import { positiveAmountSchema } from './money.js';
 import { tnaSchema } from './fixed-deposits.js';
 
 /**
- * Simulador de plazo fijo: interés simple a TNA sobre días / 365, con reinversión de capital +
- * interés en cada vencimiento. Se calcula en la API; nada se guarda.
+ * Calculadora de interés compuesto: el interés se capitaliza `timesPerYear` veces por año (12 =
+ * mensual, 365 = diario) y se reinvierte en cada período. Se calcula en la API; nada se guarda.
  */
 
 const dateSchema = z.iso.date({ error: 'Ingresá una fecha válida' });
 
-export const MAX_TERM_DAYS = 365;
-export const MAX_TERM_COUNT = 120;
+export const MAX_TIMES_PER_YEAR = 365;
+export const MAX_MONTHS = 600;
 
-export const simulateFixedDepositSchema = z.object({
+export const simulateCompoundInterestSchema = z.object({
   currency: currencySchema,
   principal: positiveAmountSchema,
   tna: tnaSchema,
-  /** Días de cada plazo fijo. */
-  termDays: z
-    .number({ error: 'Ingresá los días del plazo' })
-    .int('Los días tienen que ser un número entero')
-    .min(1, 'El plazo tiene que ser de al menos 1 día')
-    .max(MAX_TERM_DAYS, `El plazo no puede pasar de ${MAX_TERM_DAYS} días`),
-  /** Cuántos plazos seguidos se simulan, reinvirtiendo en cada vencimiento. */
-  termCount: z
-    .number({ error: 'Ingresá la cantidad de plazos' })
-    .int('La cantidad tiene que ser un número entero')
-    .min(1, 'Tiene que haber al menos 1 plazo')
-    .max(MAX_TERM_COUNT, `No se pueden simular más de ${MAX_TERM_COUNT} plazos`),
+  /** Cuántas veces por año se capitaliza: 1 anual, 4 trimestral, 12 mensual, 365 diaria. */
+  timesPerYear: z
+    .number({ error: 'Ingresá cuántas veces por año' })
+    .int('Tiene que ser un número entero')
+    .min(1, 'Tiene que ser al menos 1 vez por año')
+    .max(MAX_TIMES_PER_YEAR, `No puede pasar de ${MAX_TIMES_PER_YEAR} veces por año`),
+  /** Plazo total en meses. */
+  months: z
+    .number({ error: 'Ingresá el plazo en meses' })
+    .int('El plazo tiene que ser un número entero de meses')
+    .min(1, 'El plazo tiene que ser de al menos 1 mes')
+    .max(MAX_MONTHS, `El plazo no puede pasar de ${MAX_MONTHS} meses`),
   startDate: dateSchema,
 });
-export type SimulateFixedDepositInput = z.input<typeof simulateFixedDepositSchema>;
+export type SimulateCompoundInterestInput = z.input<typeof simulateCompoundInterestSchema>;
 
-export interface SimulatedPeriod {
+/** Un año (o el último tramo, si el plazo no es múltiplo de 12 meses). */
+export interface SimulatedYear {
   n: number;
   startDate: string;
   endDate: string;
@@ -43,28 +44,30 @@ export interface SimulatedPeriod {
 }
 
 export interface SimulatedMonth {
-  /** Fecha del corte (mensual, y el vencimiento final). */
+  /** Fecha del corte mensual, y el vencimiento final. */
   date: string;
-  /** Días transcurridos desde el inicio. */
-  days: number;
-  /** Capital + intereses devengados, con reinversión. */
+  /** Meses transcurridos desde el inicio. */
+  months: number;
+  /** Capital + interés, con reinversión. */
   value: string;
-  /** Intereses devengados o cobrados, con reinversión. */
+  /** Interés acumulado, con reinversión. */
   interest: string;
-  /** Capital + intereses cobrados hasta la fecha, sin reinversión. */
+  /** Capital + interés retirado hasta la fecha, sin reinversión. */
   valueWithoutReinvestment: string;
   interestWithoutReinvestment: string;
 }
 
-export interface FixedDepositSimulation {
+export interface CompoundInterestSimulation {
   currency: Currency;
   principal: string;
   tna: string;
-  termDays: number;
-  termCount: number;
+  timesPerYear: number;
+  months: number;
   startDate: string;
   endDate: string;
-  /** Valor final con reinversión en cada vencimiento. */
+  /** Tasa efectiva anual: lo que rinde en un año con esa frecuencia de reinversión, en %. */
+  effectiveAnnualRate: string;
+  /** Valor final con reinversión. */
   finalValue: string;
   /** Intereses ganados con reinversión. */
   totalInterest: string;
@@ -74,6 +77,6 @@ export interface FixedDepositSimulation {
   };
   /** Lo que se gana de más por reinvertir. */
   reinvestmentGain: string;
-  periods: SimulatedPeriod[];
+  years: SimulatedYear[];
   monthly: SimulatedMonth[];
 }
