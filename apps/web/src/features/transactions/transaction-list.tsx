@@ -67,9 +67,9 @@ export function TransactionList({
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-5">Fecha</TableHead>
                 <TableHead>Descripción</TableHead>
+                <TableHead className="text-right">Monto</TableHead>
                 <TableHead>Categoría</TableHead>
                 <TableHead>Cuenta</TableHead>
-                <TableHead className="text-right">Monto</TableHead>
                 {showBalance && <TableHead className="text-right">Saldo</TableHead>}
                 <TableHead className="pr-5 text-right">
                   <span className="sr-only">Opciones</span>
@@ -96,13 +96,16 @@ export function TransactionList({
                             Pendiente
                           </Badge>
                         )}
+                        {countsOutOfStats(t) && (
+                          <Badge
+                            variant="outline"
+                            className="text-muted-foreground"
+                            title="No suma en estadísticas ni en los totales del listado"
+                          >
+                            No cuenta en estadísticas
+                          </Badge>
+                        )}
                       </span>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {[card?.name ?? account?.name].filter(Boolean).join(' · ')}
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -112,6 +115,12 @@ export function TransactionList({
                     >
                       {t.type === 'income' ? '+' : '−'}
                       {formatMoney(t.amount, t.currency)}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {[card?.name ?? account?.name].filter(Boolean).join(' · ')}
                     </TableCell>
                     {showBalance && (
                       <TableCell className="text-right tabular-nums">
@@ -143,6 +152,15 @@ export function TransactionList({
       />
     </>
   );
+}
+
+/**
+ * Si el movimiento no suma en estadísticas: lo excluye el propio movimiento o su cuenta.
+ * Los que van a tarjeta o están pendientes también quedan fuera de los totales, pero eso es
+ * otra regla (se paga con el resumen o se confirma) y no se marca acá.
+ */
+function countsOutOfStats(t: Row) {
+  return t.excludeFromStats || t.accountExcludedFromStats;
 }
 
 /** Menú de opciones de una fila. */

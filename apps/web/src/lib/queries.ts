@@ -95,8 +95,10 @@ export function useApiMutation<V, R = unknown>(
       try {
         await Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       } finally {
-        // Se cierra una macrotarea después: React ya pintó los datos nuevos, y solo esos se animan.
-        setTimeout(closeRefreshAnimation, 0);
+        // TanStack Query avisa a React en un lote con un timer propio: la ventana tiene que seguir
+        // abierta hasta que los componentes con datos nuevos se pintan, si no los totales de arriba
+        // (que se redibujan después que la barra lateral) ya no se animan.
+        setTimeout(closeRefreshAnimation, 300);
       }
       if (successMessage) toast.success(successMessage);
     },
