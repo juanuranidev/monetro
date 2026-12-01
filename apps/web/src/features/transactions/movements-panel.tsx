@@ -26,7 +26,7 @@ export function MovementsPanel({ filters, empty }: { filters: Filters; empty: Re
 
   return (
     <div className="grid gap-4">
-      {data && <TotalsStrip totals={toTotals(data.totals)} />}
+      {data && <TotalsStrip totals={toTotals(data.totals)} usd={data.totalsUsd} />}
       <TransactionList transactions={data?.items ?? []} loading={isPending} empty={empty} />
       {data && data.total > 0 && (
         <Pagination

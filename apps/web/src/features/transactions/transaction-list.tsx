@@ -91,15 +91,29 @@ export function TransactionList({
                           .join(' · ')}
                       </span>
                     </span>
-                    <span
-                      className={cn(
-                        'shrink-0 font-semibold tabular-nums',
-                        t.type === 'income' ? 'text-positive' : 'text-foreground',
-                        pending && 'opacity-60',
+                    <span className={cn('shrink-0 text-right', pending && 'opacity-60')}>
+                      <span
+                        className={cn(
+                          'block font-semibold tabular-nums',
+                          t.type === 'income' ? 'text-positive' : 'text-foreground',
+                        )}
+                      >
+                        {t.type === 'income' ? '+' : '−'}
+                        {formatMoney(t.amount, t.currency)}
+                      </span>
+                      {t.usdAmount && (
+                        <span
+                          className="block text-xs tabular-nums text-muted-foreground"
+                          title={
+                            t.usdRate
+                              ? `Dólar oficial venta de ese día: ${formatMoney(t.usdRate, 'ARS')}`
+                              : undefined
+                          }
+                        >
+                          ≈ {formatMoney(t.usdAmount, 'USD')}
+                          {t.usdRate && ` · dólar ${formatMoney(t.usdRate, 'ARS')}`}
+                        </span>
                       )}
-                    >
-                      {t.type === 'income' ? '+' : '−'}
-                      {formatMoney(t.amount, t.currency)}
                     </span>
                   </button>
                 );
