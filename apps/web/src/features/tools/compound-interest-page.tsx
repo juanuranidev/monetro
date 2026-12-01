@@ -42,7 +42,7 @@ export function CompoundInterestPage() {
   return (
     <>
       <PageHeader
-        title="Interés compuesto"
+        title="Calculadora de interés compuesto"
         description="Simulaciones que no guardan nada: cambiá los datos y se recalcula."
       />
       <CompoundInterestCalculator />
