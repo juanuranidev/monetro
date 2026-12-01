@@ -17,7 +17,7 @@ import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { amountInput, normalizeAmount, todayInput, withAmountFormat } from '@/lib/format';
 import { fixedDepositsQuery } from '@/lib/queries';
-import { CompoundResults } from './compound-results';
+import { CompoundSummary, CompoundTables } from './compound-results';
 
 type Values = {
   currency: Currency;
@@ -104,105 +104,112 @@ function CompoundInterestCalculator() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle>Datos de la simulación</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form className="grid gap-5" noValidate>
-            {deposits.length > 0 && (
-              <SelectField
-                label="Partir de un plazo fijo"
-                value={sourceId}
-                onChange={applyDeposit}
-                emptyLabel="Cargar a mano"
-                options={deposits.map((d) => ({
-                  value: d.id,
-                  label: `${d.label ?? 'Plazo fijo'} · ${d.bankName ?? d.accountName}`,
-                }))}
-              />
-            )}
-            <Controller
-              control={form.control}
-              name="currency"
-              render={({ field }) => (
+    <>
+      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle>Datos de la simulación</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="grid gap-5" noValidate>
+              {deposits.length > 0 && (
                 <SelectField
-                  label="Moneda"
-                  value={field.value}
-                  onChange={(v) => field.onChange(v ?? 'ARS')}
-                  options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+                  label="Partir de un plazo fijo"
+                  value={sourceId}
+                  onChange={applyDeposit}
+                  emptyLabel="Cargar a mano"
+                  options={deposits.map((d) => ({
+                    value: d.id,
+                    label: `${d.label ?? 'Plazo fijo'} · ${d.bankName ?? d.accountName}`,
+                  }))}
                 />
               )}
-            />
-            <FormField
-              label="Capital"
-              inputMode="decimal"
-              placeholder="1000000"
-              error={fieldError('principal')}
-              {...withAmountFormat(form.register('principal', { setValueAs: normalizeAmount }))}
-            />
-            <div className="grid grid-cols-2 gap-4">
+              <Controller
+                control={form.control}
+                name="currency"
+                render={({ field }) => (
+                  <SelectField
+                    label="Moneda"
+                    value={field.value}
+                    onChange={(v) => field.onChange(v ?? 'ARS')}
+                    options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+                  />
+                )}
+              />
               <FormField
-                label="TNA (%)"
+                label="Capital"
                 inputMode="decimal"
-                placeholder="37"
-                error={fieldError('tna')}
-                {...form.register('tna', { setValueAs: normalizeAmount })}
+                placeholder="1000000"
+                error={fieldError('principal')}
+                {...withAmountFormat(form.register('principal', { setValueAs: normalizeAmount }))}
               />
-              <FormField
-                type="date"
-                label="Fecha de inicio"
-                error={fieldError('startDate')}
-                {...form.register('startDate')}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                type="number"
-                min={1}
-                label="Veces por año"
-                error={fieldError('timesPerYear')}
-                {...form.register('timesPerYear', { valueAsNumber: true })}
-              />
-              <FormField
-                type="number"
-                min={1}
-                label="Plazo (meses)"
-                error={fieldError('months')}
-                {...form.register('months', { valueAsNumber: true })}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Veces por año: 1 anual · 4 trimestral · 12 mensual · 365 diaria. En cada una, el
-              interés se suma al capital y genera interés desde ahí.
-            </p>
-          </form>
-        </CardContent>
-      </Card>
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  label="TNA (%)"
+                  inputMode="decimal"
+                  placeholder="37"
+                  error={fieldError('tna')}
+                  {...form.register('tna', { setValueAs: normalizeAmount })}
+                />
+                <FormField
+                  type="date"
+                  label="Fecha de inicio"
+                  error={fieldError('startDate')}
+                  {...form.register('startDate')}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  type="number"
+                  min={1}
+                  label="Veces por año"
+                  error={fieldError('timesPerYear')}
+                  {...form.register('timesPerYear', { valueAsNumber: true })}
+                />
+                <FormField
+                  type="number"
+                  min={1}
+                  label="Plazo (meses)"
+                  error={fieldError('months')}
+                  {...form.register('months', { valueAsNumber: true })}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Veces por año: 1 anual · 4 trimestral · 12 mensual · 365 diaria. En cada una, el
+                interés se suma al capital y genera interés desde ahí.
+              </p>
+            </form>
+          </CardContent>
+        </Card>
 
-      <div className="grid min-w-0 gap-6">
-        {input ? (
-          <>
-            <FormError error={simulation.error} />
-            {simulation.data ? (
-              <CompoundResults simulation={simulation.data} />
-            ) : (
-              <Card>
-                <CardContent className="py-12 text-center text-sm text-muted-foreground">
-                  Calculando…
-                </CardContent>
-              </Card>
-            )}
-          </>
-        ) : (
-          <EmptyState
-            icon={<TrendingUp />}
-            title="Cargá el capital, la TNA y el plazo"
-            description="Con la frecuencia de reinversión se calcula el valor final, la tasa efectiva anual y los cortes mes a mes."
-          />
-        )}
+        <div className="grid min-w-0 gap-6">
+          {input ? (
+            <>
+              <FormError error={simulation.error} />
+              {simulation.data ? (
+                <CompoundSummary simulation={simulation.data} />
+              ) : (
+                <Card>
+                  <CardContent className="py-12 text-center text-sm text-muted-foreground">
+                    Calculando…
+                  </CardContent>
+                </Card>
+              )}
+            </>
+          ) : (
+            <EmptyState
+              icon={<TrendingUp />}
+              title="Cargá el capital, la TNA y el plazo"
+              description="Con la frecuencia de reinversión se calcula el valor final, la tasa efectiva anual y los cortes mes a mes."
+            />
+          )}
+        </div>
       </div>
-    </div>
+      {simulation.data && (
+        <div className="mt-6">
+          <CompoundTables simulation={simulation.data} />
+        </div>
+      )}
+    </>
   );
 }

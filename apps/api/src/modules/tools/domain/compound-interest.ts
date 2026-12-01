@@ -78,6 +78,7 @@ export const simulateCompoundInterest = (
   }
 
   const monthly: SimulatedMonth[] = [];
+  let previous = principal;
   for (let m = 0; m <= M; m++) {
     const value = valueAt(m);
     const plain = withoutAt(m);
@@ -85,10 +86,12 @@ export const simulateCompoundInterest = (
       date: addMonths(startDate, m),
       months: m,
       value: money(value),
+      monthInterest: money(value.minus(previous)),
       interest: money(value.minus(principal)),
       valueWithoutReinvestment: money(plain),
       interestWithoutReinvestment: money(plain.minus(principal)),
     });
+    previous = value;
   }
 
   const finalValue = valueAt(M);

@@ -46,6 +46,13 @@ describe('interés compuesto', () => {
     expect(sim.monthly.at(-1)?.value).toBe('1060.00');
   });
 
+  it('interés del mes e interés acumulado con reinversión', () => {
+    // 1000 → 1010 → 1020,10: el mes 2 genera 10,10 y el acumulado es 20,10.
+    const sim = simulateCompoundInterest({ ...base, tna: '12', timesPerYear: 12, months: 12 });
+    expect(sim.monthly[0]).toMatchObject({ monthInterest: '0.00', interest: '0.00' });
+    expect(sim.monthly[2]).toMatchObject({ monthInterest: '10.10', interest: '20.10' });
+  });
+
   it('el primer mes es igual con o sin reinversión', () => {
     const sim = simulateCompoundInterest({ ...base, tna: '12', timesPerYear: 12, months: 12 });
     expect(sim.monthly[1]).toMatchObject({ value: '1010.00', valueWithoutReinvestment: '1010.00' });

@@ -20,7 +20,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '@/components/ui/chart';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Table,
   TableBody,
@@ -31,6 +30,7 @@ import {
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatDate, formatMoney, fromDateInput } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 
@@ -64,8 +64,8 @@ const axisMoney = (v: number) =>
     maximumFractionDigits: Math.abs(v) >= 1_000_000 ? 1 : 0,
   }).format(v);
 
-/** Resultados de la calculadora: KPIs, gráficos y tablas. Todo sale de la respuesta de la API. */
-export function CompoundResults({ simulation }: { simulation: CompoundInterestSimulation }) {
+/** KPIs y gráficos. Todo sale de la respuesta de la API. */
+export function CompoundSummary({ simulation }: { simulation: CompoundInterestSimulation }) {
   const { currency } = simulation;
   const monthly = simulation.monthly.map((m) => ({
     date: m.date,
@@ -87,7 +87,8 @@ export function CompoundResults({ simulation }: { simulation: CompoundInterestSi
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+      {/* 2 columnas en pantallas chicas; en pantallas grandes, 5 en fila. La última ocupa el ancho si queda sola. */}
+      <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 2xl:grid-cols-5">
         <Kpi
           label="Capital final"
           hint="Capital más intereses al final del plazo, con reinversión."
@@ -114,204 +115,209 @@ export function CompoundResults({ simulation }: { simulation: CompoundInterestSi
           label="Ganancia por reinvertir"
           hint="Diferencia entre reinvertir y retirar el interés en cada período."
           tone="positive"
+          className="col-span-full 2xl:col-span-1"
         >
           <Money amount={simulation.reinvestmentGain} currency={currency} signed />
         </Kpi>
       </div>
 
-      <Tabs defaultValue="graficos">
-        <TabsList>
-          <TabsTrigger value="graficos">Gráficos</TabsTrigger>
-          <TabsTrigger value="detalle">Detalle</TabsTrigger>
-        </TabsList>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ChartCard title="Evolución del capital" className="md:col-span-2">
+          <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
+            <AreaChart data={monthly} margin={{ left: 4, right: 4, top: 8 }}>
+              <defs>
+                <linearGradient id="sim-fill-value" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} />
+                  <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" {...axisProps} />
+              <YAxis
+                domain={['auto', 'auto']}
+                tickLine={false}
+                axisLine={false}
+                width={56}
+                tickCount={4}
+                tickFormatter={axisMoney}
+              />
+              <ChartTooltip content={moneyTooltip(currency)} />
+              <Line
+                dataKey="principal"
+                type="monotone"
+                stroke="var(--color-principal)"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+                dot={false}
+                isAnimationActive={false}
+              />
+              <Area
+                dataKey="value"
+                type="monotone"
+                stroke="var(--color-value)"
+                strokeWidth={2}
+                fill="url(#sim-fill-value)"
+                dot={false}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </ChartContainer>
+        </ChartCard>
 
-        <TabsContent value="graficos" className="mt-4 grid gap-4 md:grid-cols-2">
-          <ChartCard title="Evolución del capital" className="md:col-span-2">
-            <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
-              <AreaChart data={monthly} margin={{ left: 4, right: 4, top: 8 }}>
-                <defs>
-                  <linearGradient id="sim-fill-value" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="label" {...axisProps} />
-                <YAxis
-                  domain={['auto', 'auto']}
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tickCount={4}
-                  tickFormatter={axisMoney}
-                />
-                <ChartTooltip content={moneyTooltip(currency)} />
-                <Line
-                  dataKey="principal"
-                  type="monotone"
-                  stroke="var(--color-principal)"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 4"
-                  dot={false}
-                  isAnimationActive={false}
-                />
-                <Area
-                  dataKey="value"
-                  type="monotone"
-                  stroke="var(--color-value)"
-                  strokeWidth={2}
-                  fill="url(#sim-fill-value)"
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ChartContainer>
-          </ChartCard>
+        <ChartCard title="Intereses por año y acumulados">
+          <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
+            <ComposedChart data={years} margin={{ left: 4, right: 4, top: 8 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" {...axisProps} />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                width={56}
+                tickCount={4}
+                tickFormatter={axisMoney}
+              />
+              <ChartTooltip content={moneyTooltip(currency)} />
+              <Bar
+                dataKey="interest"
+                fill="var(--color-interest)"
+                radius={4}
+                isAnimationActive={false}
+              />
+              <Line
+                dataKey="cumulative"
+                type="monotone"
+                stroke="var(--color-cumulative)"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
+            </ComposedChart>
+          </ChartContainer>
+        </ChartCard>
 
-          <ChartCard title="Intereses por año y acumulados">
-            <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
-              <ComposedChart data={years} margin={{ left: 4, right: 4, top: 8 }}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="label" {...axisProps} />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tickCount={4}
-                  tickFormatter={axisMoney}
-                />
-                <ChartTooltip content={moneyTooltip(currency)} />
-                <Bar
-                  dataKey="interest"
-                  fill="var(--color-interest)"
-                  radius={4}
-                  isAnimationActive={false}
-                />
-                <Line
-                  dataKey="cumulative"
-                  type="monotone"
-                  stroke="var(--color-cumulative)"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ChartContainer>
-          </ChartCard>
-
-          <ChartCard title="Con y sin reinversión">
-            <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
-              <LineChart data={monthly} margin={{ left: 4, right: 4, top: 8 }}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="label" {...axisProps} />
-                <YAxis
-                  domain={['auto', 'auto']}
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tickCount={4}
-                  tickFormatter={axisMoney}
-                />
-                <ChartTooltip content={moneyTooltip(currency)} />
-                <Line
-                  dataKey="value"
-                  type="monotone"
-                  stroke="var(--color-value)"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-                <Line
-                  dataKey="valueWithoutReinvestment"
-                  type="monotone"
-                  stroke="var(--color-valueWithoutReinvestment)"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ChartContainer>
-          </ChartCard>
-        </TabsContent>
-
-        <TabsContent value="detalle" className="mt-4 grid gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Por año</CardTitle>
-            </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Año</TableHead>
-                    <TableHead>Desde</TableHead>
-                    <TableHead>Hasta</TableHead>
-                    <TableHead className="text-right">Capital inicial</TableHead>
-                    <TableHead className="text-right">Interés</TableHead>
-                    <TableHead className="text-right">Capital final</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {simulation.years.map((y) => (
-                    <TableRow key={y.n}>
-                      <TableCell>{y.n}</TableCell>
-                      <TableCell>{formatDate(fromDateInput(y.startDate))}</TableCell>
-                      <TableCell>{formatDate(fromDateInput(y.endDate))}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatMoney(y.startCapital, currency)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums text-positive">
-                        {formatMoney(y.interest, currency)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatMoney(y.endCapital, currency)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Valor mes a mes</CardTitle>
-            </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Fecha</TableHead>
-                    <TableHead className="text-right">Mes</TableHead>
-                    <TableHead className="text-right">Con reinversión</TableHead>
-                    <TableHead className="text-right">Interés</TableHead>
-                    <TableHead className="text-right">Sin reinversión</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {simulation.monthly.map((m) => (
-                    <TableRow key={m.date}>
-                      <TableCell>{formatDate(fromDateInput(m.date))}</TableCell>
-                      <TableCell className="text-right tabular-nums">{m.months}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatMoney(m.value, currency)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums text-positive">
-                        {formatMoney(m.interest, currency)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatMoney(m.valueWithoutReinvestment, currency)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+        <ChartCard title="Con y sin reinversión">
+          <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
+            <LineChart data={monthly} margin={{ left: 4, right: 4, top: 8 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" {...axisProps} />
+              <YAxis
+                domain={['auto', 'auto']}
+                tickLine={false}
+                axisLine={false}
+                width={56}
+                tickCount={4}
+                tickFormatter={axisMoney}
+              />
+              <ChartTooltip content={moneyTooltip(currency)} />
+              <Line
+                dataKey="value"
+                type="monotone"
+                stroke="var(--color-value)"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
+              <Line
+                dataKey="valueWithoutReinvestment"
+                type="monotone"
+                stroke="var(--color-valueWithoutReinvestment)"
+                strokeWidth={2}
+                strokeDasharray="4 4"
+                dot={false}
+                isAnimationActive={false}
+              />
+            </LineChart>
+          </ChartContainer>
+        </ChartCard>
+      </div>
     </>
+  );
+}
+
+/** Tablas a ancho completo, debajo de todo: por año y mes a mes. Scroll horizontal en pantallas chicas. */
+export function CompoundTables({ simulation }: { simulation: CompoundInterestSimulation }) {
+  const { currency } = simulation;
+  return (
+    <div className="grid gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Por año</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          <Table className="min-w-[640px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Año</TableHead>
+                <TableHead>Desde</TableHead>
+                <TableHead>Hasta</TableHead>
+                <TableHead className="text-right">Capital inicial</TableHead>
+                <TableHead className="text-right">Interés del año</TableHead>
+                <TableHead className="text-right">Capital final</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {simulation.years.map((y) => (
+                <TableRow key={y.n}>
+                  <TableCell>{y.n}</TableCell>
+                  <TableCell>{formatDate(fromDateInput(y.startDate))}</TableCell>
+                  <TableCell>{formatDate(fromDateInput(y.endDate))}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMoney(y.startCapital, currency)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-positive">
+                    {formatMoney(y.interest, currency)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMoney(y.endCapital, currency)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Mes a mes</CardTitle>
+        </CardHeader>
+        {/* Alto limitado con scroll propio: una tabla de 600 meses no empuja el resto de la página. */}
+        <CardContent className="max-h-[520px] overflow-auto p-0">
+          <Table className="min-w-[720px]">
+            <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead className="text-right">Mes</TableHead>
+                <TableHead className="text-right">Interés del mes</TableHead>
+                <TableHead className="text-right">Interés acumulado</TableHead>
+                <TableHead className="text-right">Valor con reinversión</TableHead>
+                <TableHead className="text-right">Valor sin reinversión</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {simulation.monthly.map((m) => (
+                <TableRow key={m.date}>
+                  <TableCell>{formatDate(fromDateInput(m.date))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{m.months}</TableCell>
+                  <TableCell className="text-right tabular-nums text-positive">
+                    {formatMoney(m.monthInterest, currency)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-positive">
+                    {formatMoney(m.interest, currency)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMoney(m.value, currency)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatMoney(m.valueWithoutReinvestment, currency)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
@@ -319,16 +325,18 @@ function Kpi({
   label,
   hint,
   tone,
+  className,
   children,
 }: {
   label: string;
   hint: string;
   tone?: 'primary' | 'positive';
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <Card className="gap-2 py-4">
-      <CardContent className="grid gap-1.5">
+    <Card className={cn('min-w-0 gap-2 py-4', className)}>
+      <CardContent className="grid min-w-0 gap-1.5">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           {label}
           <Tooltip>
@@ -341,9 +349,10 @@ function Kpi({
           </Tooltip>
         </div>
         <div
-          className={
-            tone === 'primary' ? 'text-xl font-semibold text-primary' : 'text-xl font-semibold'
-          }
+          className={cn(
+            'text-lg font-semibold whitespace-nowrap xl:text-xl',
+            tone === 'primary' && 'text-primary',
+          )}
         >
           {children}
         </div>

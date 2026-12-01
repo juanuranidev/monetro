@@ -50,7 +50,9 @@ export interface SimulatedMonth {
   months: number;
   /** Capital + interés, con reinversión. */
   value: string;
-  /** Interés acumulado, con reinversión. */
+  /** Interés generado en este mes, con reinversión. */
+  monthInterest: string;
+  /** Interés acumulado desde el inicio, con reinversión. */
   interest: string;
   /** Capital + interés retirado hasta la fecha, sin reinversión. */
   valueWithoutReinvestment: string;
