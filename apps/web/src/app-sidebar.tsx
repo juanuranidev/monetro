@@ -184,7 +184,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
       <SidebarMenuItem>
         <SidebarMenuButton
           asChild
-          isActive={!!matchRoute({ to: '/accounts', fuzzy: true })}
+          isActive={!!matchRoute({ to: '/accounts' })}
           tooltip="Cuentas"
         >
           <Link to="/accounts" onClick={onNavigate}>
