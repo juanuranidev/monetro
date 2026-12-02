@@ -1,6 +1,6 @@
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Coins, Eye, MoreHorizontal, Pencil, Trash2 } from '@/components/icons';
+import { Coins, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -285,7 +285,11 @@ export function TransactionList({
                       )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
+                      {category ? (
+                        `${category.emoji} ${category.name}`
+                      ) : (
+                        <CategoryPicker transaction={t} categories={categories} />
+                      )}
                     </TableCell>
                     {!hideAccount && (
                       <TableCell className="text-muted-foreground">
@@ -339,6 +343,43 @@ export function TransactionList({
  */
 function countsOutOfStats(t: Row) {
   return t.excludeFromStats || t.accountExcludedFromStats;
+}
+
+/** Fila sin categoría: un botón para elegir una. Asigna al instante y la fila se actualiza sola. */
+function CategoryPicker({
+  transaction: t,
+  categories,
+}: {
+  transaction: Row;
+  categories: { id: string; emoji: string; name: string }[];
+}) {
+  const assign = useApiMutation(
+    (categoryId: string) => api(`/transactions/${t.id}`, { method: 'PATCH', body: { categoryId } }),
+    [['transactions'], ['dashboard']],
+    'Categoría asignada',
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-muted-foreground"
+          disabled={assign.isPending}
+          aria-label={`Agregar categoría a ${t.description}`}
+        >
+          <Plus /> Agregar categoría
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80">
+        {categories.map((c) => (
+          <DropdownMenuItem key={c.id} onSelect={() => assign.mutate(c.id)}>
+            {c.emoji} {c.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 /** Menú de opciones de una fila. */
