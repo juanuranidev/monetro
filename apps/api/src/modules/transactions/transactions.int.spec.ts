@@ -36,6 +36,42 @@ describe('cuentas, categorías y movimientos', () => {
   });
   afterAll(() => app.close());
 
+  it('confirma varios pendientes de una vez, saltea los confirmados y los ajenos', async () => {
+    // Usuario propio: no altera los movimientos que cuentan los otros tests.
+    const api = as(await signUp('pendientes'));
+    const account = (
+      await api
+        .post('/api/accounts', { name: 'Pendientes', currency: 'ARS', initialBalance: '0' })
+        .expect(201)
+    ).body;
+    const base = {
+      type: 'expense',
+      amount: '10',
+      currency: 'ARS',
+      description: 'Compra',
+      occurredAt: '2026-11-20T12:00:00-03:00',
+      accountId: account.id,
+    };
+    const a = (await api.post('/api/transactions', base).expect(201)).body;
+    const b = (await api.post('/api/transactions', base).expect(201)).body;
+    const c = (await api.post('/api/transactions', base).expect(201)).body;
+    await api.patch(`/api/transactions/${a.id}`, { status: 'pending_review' }).expect(200);
+    await api.patch(`/api/transactions/${b.id}`, { status: 'pending_review' }).expect(200);
+
+    // Un movimiento ajeno no se toca.
+    const ajeno = await as(otherAuth)
+      .post('/api/transactions/confirm-pending', { ids: [a.id] })
+      .expect(200);
+    expect(ajeno.body).toEqual({ confirmed: 0 });
+
+    const res = await api
+      .post('/api/transactions/confirm-pending', { ids: [a.id, b.id, c.id] })
+      .expect(200);
+    expect(res.body).toEqual({ confirmed: 2 });
+    const list = (await api.get(`/api/transactions?accountId=${account.id}`).expect(200)).body;
+    expect(list.items.every((t: { status: string }) => t.status === 'confirmed')).toBe(true);
+  });
+
   it('cada usuario arranca con sus categorías y no repite nombres', async () => {
     const { body } = await as(auth).get('/api/categories').expect(200);
     expect(body.map((c: { name: string }) => c.name)).toContain('Supermercado');

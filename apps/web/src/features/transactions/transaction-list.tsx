@@ -64,6 +64,18 @@ export function TransactionList({
   const { data: dollar } = useQuery(dollarRateQuery);
   const openDialog = useOpenDialog();
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [confirmAllOpen, setConfirmAllOpen] = useState(false);
+  // Pendientes que se ven en esta lista (la página actual del listado).
+  const pendingIds = transactions.filter((t) => t.status === 'pending_review').map((t) => t.id);
+  const confirmAll = useApiMutation(
+    () =>
+      api<{ confirmed: number }>('/transactions/confirm-pending', {
+        method: 'POST',
+        body: { ids: pendingIds },
+      }),
+    [['transactions'], ['balances'], ['dashboard']],
+    'Pendientes confirmados',
+  );
 
   if (loading) return <ListSkeleton />;
   // Con barra de filtros, también el estado vacío queda dentro de la tabla: así se puede cambiar el filtro.
@@ -85,6 +97,18 @@ export function TransactionList({
     <>
       <Card className="gap-0 overflow-hidden py-0">
         {header}
+        {pendingIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-warning/[0.04] px-5 py-2.5 text-sm">
+            <span className="text-muted-foreground">
+              {pendingIds.length === 1
+                ? '1 movimiento pendiente de revisar'
+                : `${pendingIds.length} movimientos pendientes de revisar`}
+            </span>
+            <Button size="sm" variant="outline" onClick={() => setConfirmAllOpen(true)}>
+              Confirmar {pendingIds.length === 1 ? 'pendiente' : 'todos los pendientes'}
+            </Button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -178,6 +202,14 @@ export function TransactionList({
       <TransactionDetailDialog
         transactionId={detailId}
         onOpenChange={(open) => !open && setDetailId(null)}
+      />
+      <ConfirmDialog
+        open={confirmAllOpen}
+        onOpenChange={setConfirmAllOpen}
+        title={pendingIds.length === 1 ? '¿Confirmar el pendiente?' : '¿Confirmar los pendientes?'}
+        description={`Se confirman ${pendingIds.length} ${pendingIds.length === 1 ? 'movimiento' : 'movimientos'} de esta lista. Desde ahí suman al saldo y a los totales.`}
+        confirmLabel="Confirmar"
+        onConfirm={() => confirmAll.mutateAsync(undefined)}
       />
     </>
   );

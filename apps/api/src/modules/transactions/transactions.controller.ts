@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import {
   type AdjustBalanceInput,
   adjustBalanceSchema,
+  type ConfirmPendingInput,
+  confirmPendingSchema,
   type CreateTransactionInput,
   createTransactionSchema,
   type ListTransactionsQuery,
@@ -49,6 +51,15 @@ export class TransactionsController {
   @HttpCode(200)
   applyRule(@UserId() userId: string, @Param('ruleId', { schema: idSchema }) ruleId: string) {
     return this.transactions.applyRule(userId, ruleId);
+  }
+
+  @Post('confirm-pending')
+  @HttpCode(200)
+  confirmPending(
+    @UserId() userId: string,
+    @Body({ schema: confirmPendingSchema }) body: ConfirmPendingInput,
+  ) {
+    return this.transactions.confirmPending(userId, body.ids);
   }
 
   @Get(':id/details')

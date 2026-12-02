@@ -43,6 +43,10 @@ export const updateTransactionSchema = z
   .partial();
 export type UpdateTransactionInput = z.input<typeof updateTransactionSchema>;
 
+/** Confirmar varios pendientes a la vez. Los que ya no están pendientes se saltean. */
+export const confirmPendingSchema = z.object({ ids: z.array(z.uuid()).min(1).max(100) });
+export type ConfirmPendingInput = z.input<typeof confirmPendingSchema>;
+
 /** Nivelar: el saldo real que informa el banco, puede ser negativo (descubierto). La diferencia la calcula la API, no el cliente. */
 export const adjustBalanceSchema = z.object({
   bankBalance: z

@@ -317,6 +317,18 @@ export class TransactionsApi {
     return toDto(tx);
   }
 
+  /** Confirma los pendientes de `ids`. Los que no son del usuario o ya están confirmados se saltean. */
+  async confirmPending(userId: string, ids: string[]) {
+    let confirmed = 0;
+    for (const id of ids) {
+      const tx = await this.repo.find(userId, id);
+      if (!tx || tx.snapshot.status !== 'pending_review') continue;
+      await this.update(userId, id, { status: 'confirmed' });
+      confirmed++;
+    }
+    return { confirmed };
+  }
+
   /**
    * Aplica una regla a todos los movimientos que ya existen y coinciden. A pedido del usuario:
    * acá sí pisa la categoría y la descripción que tuvieran. Devuelve cuántos cambió.
