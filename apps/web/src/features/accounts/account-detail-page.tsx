@@ -8,6 +8,7 @@ import { MonthPicker } from '@/components/month-picker';
 import { EmptyState } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
@@ -36,6 +37,8 @@ export function AccountDetailPage() {
     (d) => d.accountId === accountId && d.status !== 'cobrado' && d.currency === account?.currency,
   );
   const heldCents = held.reduce((sum, d) => sum + Math.round(Number(d.value) * 100), 0);
+  const principalCents = held.reduce((sum, d) => sum + Math.round(Number(d.principal) * 100), 0);
+  const interestCents = held.reduce((sum, d) => sum + Math.round(Number(d.interest) * 100), 0);
   const totalWithDeposits =
     balance === undefined
       ? undefined
@@ -123,10 +126,41 @@ export function AccountDetailPage() {
             )}
             {held.length > 0 && totalWithDeposits !== undefined && (
               <div className="mt-2 grid gap-0.5 border-t pt-3">
-                <span className="text-sm text-muted-foreground">
-                  Total con plazos fijos ·{' '}
-                  {held.length === 1 ? '1 plazo vigente' : `${held.length} plazos vigentes`}
-                </span>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="w-fit cursor-help text-left text-sm text-muted-foreground underline decoration-dotted underline-offset-4"
+                    >
+                      Total con plazos fijos ·{' '}
+                      {held.length === 1 ? '1 plazo vigente' : `${held.length} plazos vigentes`}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent className="grid gap-1.5 tabular-nums">
+                    <span className="flex justify-between gap-6">
+                      <span>Saldo disponible</span>
+                      <Money amount={balance ?? '0'} currency={account.currency} />
+                    </span>
+                    <span className="flex justify-between gap-6">
+                      <span>Capital en plazos fijos</span>
+                      <Money
+                        amount={(principalCents / 100).toFixed(2)}
+                        currency={account.currency}
+                      />
+                    </span>
+                    <span className="flex justify-between gap-6">
+                      <span>Ganancia de los plazos</span>
+                      <Money
+                        amount={(interestCents / 100).toFixed(2)}
+                        currency={account.currency}
+                      />
+                    </span>
+                    <span className="mt-1 flex justify-between gap-6 border-t pt-1.5 font-medium">
+                      <span>Total con plazos</span>
+                      <Money amount={totalWithDeposits} currency={account.currency} />
+                    </span>
+                  </TooltipContent>
+                </Tooltip>
                 <Money
                   amount={totalWithDeposits}
                   currency={account.currency}
