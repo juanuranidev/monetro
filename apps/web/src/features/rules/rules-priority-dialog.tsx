@@ -145,14 +145,15 @@ export function RulePriorityDialog({
         <DialogHeader>
           <DialogTitle>Prioridad de las reglas</DialogTitle>
           <DialogDescription>
-            Si dos reglas hacen lo mismo, gana la de arriba. Arrastrá para reordenar; probá un
-            movimiento para ver cómo quedaría.
+            Las reglas se aplican de arriba hacia abajo. Si dos reglas hacen lo mismo (por ejemplo,
+            asignar la categoría), gana la que está más arriba. Arrastrá una regla para cambiarla de
+            lugar.
           </DialogDescription>
         </DialogHeader>
 
         <section className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2 grid gap-2">
               <Label htmlFor="sample-description">Descripción</Label>
               <Input
                 id="sample-description"
@@ -197,15 +198,13 @@ export function RulePriorityDialog({
               }))}
               placeholder="Elegí una cuenta"
             />
-            <div className="sm:col-span-2">
-              <SelectField
-                label="Tarjeta"
-                value={sample.creditCardId}
-                onChange={(v) => setSample({ ...sample, creditCardId: v ?? '' })}
-                options={cards.map((c: CreditCard) => ({ value: c.id, label: c.name }))}
-                emptyLabel="Sin tarjeta"
-              />
-            </div>
+            <SelectField
+              label="Tarjeta"
+              value={sample.creditCardId}
+              onChange={(v) => setSample({ ...sample, creditCardId: v ?? '' })}
+              options={cards.map((c: CreditCard) => ({ value: c.id, label: c.name }))}
+              emptyLabel="Sin tarjeta"
+            />
           </div>
 
           <div className="grid gap-1 rounded-lg bg-muted/40 p-3 text-sm">
