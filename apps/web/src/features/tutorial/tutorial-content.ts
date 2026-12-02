@@ -85,12 +85,6 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
         body: 'Crea una cuenta por cada banco, billetera o caja de efectivo. La moneda se elige al crearla y no se puede cambiar después.',
         example: 'Efectivo en ARS con saldo inicial de $20.000.',
       },
-      {
-        target: 'accounts-card',
-        title: 'Nueva tarjeta',
-        body: 'Agrega una tarjeta de crédito a una cuenta. Sus consumos no mueven el saldo hasta que pagas el resumen.',
-        example: 'Visa terminada en 4242, colgada de Banco Santander.',
-      },
     ],
   },
   tarjetas: {

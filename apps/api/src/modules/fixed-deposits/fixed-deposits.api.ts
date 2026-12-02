@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Currency,
+  type Account,
+  type CreateAccountWithFixedDepositInput,
+  createAccountWithFixedDepositSchema,
   type CreateFixedDepositInput,
   createFixedDepositSchema,
   type FixedDeposit,
@@ -152,6 +155,26 @@ export class FixedDepositsApi {
       await this.transactions.remove(userId, outflow.id);
       throw error;
     }
+  }
+
+  /**
+   * Alta de cuenta con un plazo fijo opcional, en un solo paso. El plazo sale de la cuenta nueva:
+   * si no se puede crear, se borra la cuenta para no dejar nada a medias.
+   */
+  async createAccountWithFixedDeposit(
+    userId: string,
+    input: CreateAccountWithFixedDepositInput,
+  ): Promise<Account> {
+    const { fixedDeposit, ...accountInput } = createAccountWithFixedDepositSchema.parse(input);
+    const account = await this.accounts.createAccount(userId, accountInput);
+    if (!fixedDeposit) return account;
+    try {
+      await this.create(userId, { ...fixedDeposit, accountId: account.id });
+    } catch (error) {
+      await this.accounts.deleteAccount(userId, account.id);
+      throw error;
+    }
+    return account;
   }
 
   /**

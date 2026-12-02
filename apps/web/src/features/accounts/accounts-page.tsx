@@ -1,7 +1,7 @@
 import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { CreditCard, Plus, WalletCards } from 'lucide-react';
+import { Plus, WalletCards } from 'lucide-react';
 import { Money } from '@/components/money';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -37,15 +37,6 @@ export function AccountsPage() {
         description="Tus cuentas, billeteras y tarjetas, con el saldo de cada una."
         actions={
           <>
-            {accounts.length > 0 && (
-              <Button
-                variant="outline"
-                data-tutorial="accounts-card"
-                onClick={() => openDialog({ kind: 'card' })}
-              >
-                <CreditCard /> Nueva tarjeta
-              </Button>
-            )}
             <Button data-tutorial="accounts-new" onClick={() => openDialog({ kind: 'account' })}>
               <Plus /> Nueva cuenta
             </Button>
@@ -107,6 +98,9 @@ export function AccountsPage() {
                       >
                         {account.name}
                       </Link>
+                      {account.alias && (
+                        <span className="truncate text-sm text-muted-foreground">{account.alias}</span>
+                      )}
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
                         {LABELS.currency[account.currency]}
                         {account.excludeFromStats && (

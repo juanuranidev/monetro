@@ -279,4 +279,52 @@ describe('plazos fijos', () => {
     await as(otherAuth).post(`/api/fixed-deposits/${fd.id}/settle`, { earnings: '101' }).expect(404);
     await as(otherAuth).delete(`/api/fixed-deposits/${fd.id}`).expect(404);
   });
+  it('crea la cuenta con alias y, opcional, su plazo fijo en un solo paso', async () => {
+    const cuenta = await signUp('pf-cuenta');
+    const today = todayInBuenosAires();
+    const { body: withDeposit } = await as(cuenta)
+      .post('/api/fixed-deposits/with-account', {
+        name: 'Santander ahorro',
+        alias: '  La del sueldo ',
+        currency: 'ARS',
+        initialBalance: '1000000',
+        bankId: santanderId,
+        fixedDeposit: {
+          principal: '500000',
+          tna: '25',
+          startDate: today,
+          maturityDate: addDays(today, 30),
+        },
+      })
+      .expect(201);
+    expect(withDeposit.alias).toBe('La del sueldo');
+
+    await as(cuenta)
+      .post('/api/fixed-deposits/with-account', {
+        name: 'Efectivo',
+        alias: null,
+        currency: 'ARS',
+        initialBalance: '0',
+        fixedDeposit: null,
+      })
+      .expect(201);
+
+    const { body: deposits } = await as(cuenta).get('/api/fixed-deposits').expect(200);
+    expect(deposits.filter((d: { accountId: string }) => d.accountId === withDeposit.id)).toHaveLength(1);
+    expect(await balanceOf(cuenta, withDeposit.id)).toBe(500000);
+  });
+
+  it('un plazo fijo con fechas invertidas no crea la cuenta', async () => {
+    const cuenta = await signUp('pf-cuenta-invalida');
+    const today = todayInBuenosAires();
+    await as(cuenta)
+      .post('/api/fixed-deposits/with-account', {
+        name: 'Cuenta que no debe existir',
+        currency: 'ARS',
+        fixedDeposit: { principal: '1000', tna: '10', startDate: today, maturityDate: addDays(today, -1) },
+      })
+      .expect(400);
+    const { body: accounts } = await as(cuenta).get('/api/accounts').expect(200);
+    expect(accounts.some((a: { name: string }) => a.name === 'Cuenta que no debe existir')).toBe(false);
+  });
 });

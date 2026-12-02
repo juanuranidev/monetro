@@ -73,6 +73,9 @@ export function AccountDetailPage() {
               <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em]">
                 {account.name}
               </h1>
+              {account.alias && (
+                <span className="truncate text-sm text-muted-foreground">{account.alias}</span>
+              )}
               <span className="text-sm text-muted-foreground">
                 {LABELS.currency[account.currency]}
               </span>

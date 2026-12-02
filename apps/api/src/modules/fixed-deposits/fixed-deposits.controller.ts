@@ -12,6 +12,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type {} from 'multer';
 import {
+  type CreateAccountWithFixedDepositInput,
+  createAccountWithFixedDepositSchema,
   type CreateFixedDepositInput,
   createFixedDepositSchema,
   type SettleFixedDepositInput,
@@ -45,6 +47,15 @@ export class FixedDepositsController {
     @Body({ schema: createFixedDepositSchema }) body: CreateFixedDepositInput,
   ) {
     return this.fixedDeposits.create(userId, body);
+  }
+
+  /** Alta de cuenta con un plazo fijo opcional (`fixedDeposit: null` crea solo la cuenta). */
+  @Post('with-account')
+  createAccountWithFixedDeposit(
+    @UserId() userId: string,
+    @Body({ schema: createAccountWithFixedDepositSchema }) body: CreateAccountWithFixedDepositInput,
+  ) {
+    return this.fixedDeposits.createAccountWithFixedDeposit(userId, body);
   }
 
   @Post(':id/settle')

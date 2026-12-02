@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { type Currency } from './catalogs.js';
 import { amountSchema, positiveAmountSchema } from './money.js';
+import { createAccountSchema } from './accounts.js';
 
 /** Plazos fijos: colocados desde una cuenta bancaria, con su movimiento de salida y, al cobrar, el de entrada. */
 
@@ -13,21 +14,42 @@ export const tnaSchema = z
   .regex(/^\d{1,3}(\.\d{1,4})?$/, 'Ingresá una TNA válida, por ejemplo 25')
   .refine((v) => /[1-9]/.test(v), 'La TNA tiene que ser mayor a 0');
 
-export const createFixedDepositSchema = z
-  .object({
-    /** Cuenta bancaria de origen. Su moneda es la del plazo fijo. */
-    accountId: z.uuid('Elegí una cuenta'),
-    label: z.string().trim().max(80).nullable().default(null),
-    principal: positiveAmountSchema,
-    tna: tnaSchema,
-    startDate: dateSchema,
-    maturityDate: dateSchema,
-  })
-  .refine((d) => d.maturityDate > d.startDate, {
+/** Campos del plazo fijo sin la cuenta: también los usa el alta de cuenta con plazo fijo. */
+const fixedDepositDraftObject = z.object({
+  label: z.string().trim().max(80).nullable().default(null),
+  principal: positiveAmountSchema,
+  tna: tnaSchema,
+  startDate: dateSchema,
+  maturityDate: dateSchema,
+});
+
+/** El vencimiento tiene que ser posterior al inicio. Zod 4 no deja hacer `.omit()` sobre un refine: por eso se aplica a cada schema. */
+const maturityAfterStart = {
+  check: (d: { startDate: string; maturityDate: string }) => d.maturityDate > d.startDate,
+  error: {
     message: 'El vencimiento tiene que ser posterior a la fecha de inicio',
     path: ['maturityDate'],
-  });
+  },
+};
+
+export const createFixedDepositSchema = fixedDepositDraftObject
+  .extend({
+    /** Cuenta bancaria de origen. Su moneda es la del plazo fijo. */
+    accountId: z.uuid('Elegí una cuenta'),
+  })
+  .refine(maturityAfterStart.check, maturityAfterStart.error);
 export type CreateFixedDepositInput = z.input<typeof createFixedDepositSchema>;
+
+/** Alta de cuenta con un plazo fijo opcional, que se crea junto con ella: el plazo sale de la cuenta nueva. */
+export const createAccountWithFixedDepositSchema = createAccountSchema.extend({
+  fixedDeposit: fixedDepositDraftObject
+    .refine(maturityAfterStart.check, maturityAfterStart.error)
+    .nullable()
+    .default(null),
+});
+export type CreateAccountWithFixedDepositInput = z.input<
+  typeof createAccountWithFixedDepositSchema
+>;
 
 /**
  * Cobro (al vencer o con rescate anticipado): la ganancia real que informó el banco. Puede ser 0.

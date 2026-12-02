@@ -14,6 +14,8 @@ export const accounts = pgTable(
     id: uuid().primaryKey(),
     userId: uuid().notNull(),
     name: text().notNull(),
+    /** Apodo opcional, se muestra debajo del nombre. */
+    alias: text(),
     emoji: text().notNull().default('🏦'),
     currency: text({ enum: CURRENCIES }).notNull(),
     initialBalance: numeric({ precision: 20, scale: 4 }).notNull().default('0'),

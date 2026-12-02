@@ -21,8 +21,17 @@ export const cbuSchema = z
   .trim()
   .regex(/^\d{22}$/, 'El CBU tiene 22 números');
 
+/** Alias opcional: un apodo corto que se muestra debajo del nombre. */
+export const aliasSchema = z
+  .string()
+  .trim()
+  .max(40, 'El alias puede tener hasta 40 caracteres')
+  .nullable()
+  .transform((v) => v || null);
+
 const accountFields = {
   name: nameSchema,
+  alias: aliasSchema,
   emoji: emojiSchema,
   initialBalance: amountSchema,
   excludeFromStats: z.boolean(),
@@ -33,6 +42,7 @@ const accountFields = {
 export const createAccountSchema = z.object({
   ...accountFields,
   currency: currencySchema,
+  alias: accountFields.alias.default(null),
   emoji: emojiSchema.default('🏦'),
   initialBalance: amountSchema.default('0'),
   excludeFromStats: z.boolean().default(false),
@@ -48,6 +58,8 @@ export type UpdateAccountInput = z.input<typeof updateAccountSchema>;
 export interface Account {
   id: string;
   name: string;
+  /** Apodo opcional, se muestra debajo del nombre. */
+  alias: string | null;
   emoji: string;
   currency: Currency;
   initialBalance: string;
