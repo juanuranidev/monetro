@@ -10,6 +10,7 @@ export * from './simulator.js';
 export * from './errors.js';
 export * from './mail.js';
 export * from './money.js';
+export * from './recurring-expenses.js';
 export * from './rules.js';
 export * from './rules-engine.js';
 export * from './transaction-type.js';

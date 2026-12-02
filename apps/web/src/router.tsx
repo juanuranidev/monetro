@@ -11,6 +11,7 @@ import { AccountDetailPage } from './features/accounts/account-detail-page';
 import { CardDetailPage } from './features/accounts/card-detail-page';
 import { AccountsPage } from './features/accounts/accounts-page';
 import { FixedDepositsPage } from './features/fixed-deposits/fixed-deposits-page';
+import { RecurringExpensesPage } from './features/recurring-expenses/recurring-expenses-page';
 import { CategoriesPage } from './features/categories/categories-page';
 import { DashboardPage } from './features/dashboard/dashboard-page';
 import { RulesPage } from './features/rules/rules-page';
@@ -90,6 +91,12 @@ const fixedDepositsRoute = createRoute({
   component: FixedDepositsPage,
 });
 
+const recurringExpensesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/gastos-recurrentes',
+  component: RecurringExpensesPage,
+});
+
 const toolsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/herramientas',
@@ -132,6 +139,7 @@ export function createAppRouter(queryClient: QueryClient) {
         accountDetailRoute,
         cardDetailRoute,
         fixedDepositsRoute,
+        recurringExpensesRoute,
         toolsRoute,
         compoundInterestRoute,
         categoriesRoute,

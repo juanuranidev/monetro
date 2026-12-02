@@ -75,6 +75,11 @@ export class TransactionsApi {
     private readonly exchangeRates: ExchangeRatesApi,
   ) {}
 
+  /** Movimientos vigentes entre `ids` (los borrados no aparecen). Para saber si un pago sigue en pie. */
+  async findActive(userId: string, ids: string[]): Promise<TransactionDto[]> {
+    return (await this.repo.findActive(userId, ids)).map(toDto);
+  }
+
   /** Una página del listado, con el total del filtro y los totales por moneda. */
   async list(userId: string, query: ListTransactionsQuery): Promise<TransactionPage> {
     const [rows, total, totals, counted] = await Promise.all([

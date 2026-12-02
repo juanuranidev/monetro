@@ -8,6 +8,7 @@ import {
   ListOrdered,
   LogOut,
   Moon,
+  CalendarClock,
   PiggyBank,
   Plus,
   Search,
@@ -117,6 +118,7 @@ export function AppSidebar() {
               <AccountsMenu onNavigate={closeMobile} />
               <NavLink item={MOVEMENTS} onNavigate={closeMobile} />
               <FixedDepositsMenu onNavigate={closeMobile} />
+              <RecurringExpensesMenu onNavigate={closeMobile} />
               <ToolsMenu onNavigate={closeMobile} />
               {MORE.map((item) => (
                 <NavLink key={item.to} item={item} onNavigate={closeMobile} />
@@ -257,6 +259,25 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
         <Link to="/plazos-fijos" onClick={onNavigate}>
           <PiggyBank />
           <span className="flex-1">Plazos fijos</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+/** Gastos recurrentes: un item simple. La lista del mes vive en su página. */
+function RecurringExpensesMenu({ onNavigate }: { onNavigate: () => void }) {
+  const matchRoute = useMatchRoute();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={!!matchRoute({ to: '/gastos-recurrentes' })}
+        tooltip="Gastos recurrentes"
+      >
+        <Link to="/gastos-recurrentes" onClick={onNavigate}>
+          <CalendarClock />
+          <span className="flex-1">Gastos recurrentes</span>
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>

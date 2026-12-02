@@ -12,6 +12,9 @@ import type {
   FixedDeposit,
   ImportedEmail,
   Mailbox,
+  RecurringExpense,
+  RecurringOccurrence,
+  RecurringPaymentSuggestion,
   ListTransactionsQuery,
   Rule,
   TransactionPage,
@@ -60,6 +63,35 @@ export const fixedDepositsQuery = queryOptions({
   queryKey: ['fixed-deposits'],
   queryFn: () => api<FixedDeposit[]>('/fixed-deposits'),
 });
+
+export const recurringExpensesQuery = queryOptions({
+  queryKey: ['recurring-expenses'],
+  queryFn: () => api<RecurringExpense[]>('/recurring-expenses'),
+});
+
+/** Lo que toca pagar en un mes ("AAAA-MM"). */
+export const recurringOccurrencesQuery = (period: string) =>
+  queryOptions({
+    queryKey: ['recurring-expenses', 'occurrences', period],
+    queryFn: () => api<RecurringOccurrence[]>(`/recurring-expenses/occurrences?period=${period}`),
+  });
+
+/** Movimientos que podrían ser el pago de una ocurrencia. */
+export const recurringSuggestionsQuery = (occurrenceId: string) =>
+  queryOptions({
+    queryKey: ['recurring-expenses', 'suggestions', occurrenceId],
+    queryFn: () =>
+      api<RecurringPaymentSuggestion[]>(
+        `/recurring-expenses/occurrences/${occurrenceId}/suggestions`,
+      ),
+  });
+
+/** Vencimientos futuros de un gasto que todavía no se pagaron. */
+export const recurringFutureCountQuery = (expenseId: string) =>
+  queryOptions({
+    queryKey: ['recurring-expenses', 'future-count', expenseId],
+    queryFn: () => api<{ count: number }>(`/recurring-expenses/${expenseId}/future-count`),
+  });
 
 export const balancesQuery = queryOptions({
   queryKey: ['balances'],

@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/index.js';
 import { CardStatementsModule } from './modules/card-statements/index.js';
 import { CategoriesModule } from './modules/categories/index.js';
 import { FixedDepositsModule } from './modules/fixed-deposits/index.js';
+import { RecurringExpensesModule } from './modules/recurring-expenses/index.js';
 import { CurrenciesModule } from './modules/currencies/index.js';
 import { MailIngestionModule } from './modules/mail-ingestion/index.js';
 import { ReportingModule } from './modules/reporting/index.js';
@@ -30,6 +31,7 @@ import { UsersModule } from './modules/users/index.js';
     TransactionsModule,
     CardStatementsModule,
     FixedDepositsModule,
+    RecurringExpensesModule,
     ReportingModule,
     MailIngestionModule,
     ToolsModule,

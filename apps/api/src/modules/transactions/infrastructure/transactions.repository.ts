@@ -7,6 +7,7 @@ import {
   getTableColumns,
   gte,
   ilike,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -189,6 +190,22 @@ export class TransactionsRepository {
       .update(transactions)
       .set({ ...change, updatedAt: new Date() })
       .where(this.owned(userId, id));
+  }
+
+  /** Movimientos del usuario que siguen vigentes (no borrados) entre `ids`. */
+  async findActive(userId: string, ids: string[]) {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.id, ids),
+          isNull(transactions.deletedAt),
+        ),
+      );
+    return rows.map(toEntity);
   }
 
   async find(userId: string, id: string) {

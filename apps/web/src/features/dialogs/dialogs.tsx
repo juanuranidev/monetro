@@ -3,6 +3,9 @@ import type {
   Category,
   CreditCard,
   FixedDeposit,
+  KnownSubscription,
+  RecurringExpense,
+  RecurringOccurrence,
   Rule,
   Transaction,
   TransactionType,
@@ -18,6 +21,9 @@ import { FixedDepositForm } from '@/features/fixed-deposits/fixed-deposit-form';
 import { FixedDepositImport } from '@/features/fixed-deposits/fixed-deposit-import';
 import { CardStatementImport } from '@/features/accounts/card-statement-import';
 import { FixedDepositSettle } from '@/features/fixed-deposits/fixed-deposit-settle';
+import { RecurringExpenseForm } from '@/features/recurring-expenses/recurring-expense-form';
+import { RecurringPaymentForm } from '@/features/recurring-expenses/recurring-payment-form';
+import { SubscriptionPicker } from '@/features/recurring-expenses/subscription-picker';
 import { RuleForm } from '@/features/rules/rule-form';
 import { TransactionForm } from '@/features/transactions/transaction-form';
 
@@ -32,7 +38,10 @@ export type DialogRequest =
   | { kind: 'fixed-deposit-detail'; deposit: FixedDeposit }
   | { kind: 'fixed-deposit-settle'; deposit: FixedDeposit }
   | { kind: 'fixed-deposit-import' }
-  | { kind: 'card-statement-import'; cardId: string };
+  | { kind: 'card-statement-import'; cardId: string }
+  | { kind: 'recurring-expense'; expense?: RecurringExpense; preset?: KnownSubscription }
+  | { kind: 'recurring-subscription' }
+  | { kind: 'recurring-payment'; occurrence: RecurringOccurrence; mode: 'create' | 'link' };
 
 const DialogsContext = createContext<(request: DialogRequest) => void>(() => {});
 
@@ -67,13 +76,22 @@ function titleFor(r: DialogRequest) {
       return 'Importar plazos fijos';
     case 'card-statement-import':
       return 'Cargar resumen de tarjeta';
+    case 'recurring-expense':
+      return r.expense ? 'Editar gasto recurrente' : 'Nuevo gasto recurrente';
+    case 'recurring-subscription':
+      return 'Agregar suscripción';
+    case 'recurring-payment':
+      return r.mode === 'link' ? 'Vincular un movimiento' : 'Pagar con otro monto o fecha';
   }
 }
 
 const DESCRIPTIONS: Partial<Record<DialogRequest['kind'], string>> = {
   card: 'Los consumos con tarjeta no mueven el saldo de la cuenta hasta que se paga el resumen.',
-  'fixed-deposit': 'Es una colocación propia: el monto sale de la cuenta bancaria y no cuenta en las estadísticas.',
+  'fixed-deposit':
+    'Es una colocación propia: el monto sale de la cuenta bancaria y no cuenta en las estadísticas.',
   'level-account': 'Igualá el saldo de Monetro con el que ves en tu banco.',
+  'recurring-expense':
+    'Lo que pagás todos los meses. Por ahora solo marca lo que toca pagar: no crea movimientos.',
 };
 
 export function DialogsProvider({ children }: { children: ReactNode }) {
@@ -120,6 +138,17 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
         {request?.kind === 'fixed-deposit-import' && <FixedDepositImport onDone={close} />}
         {request?.kind === 'card-statement-import' && (
           <CardStatementImport cardId={request.cardId} onDone={close} />
+        )}
+        {request?.kind === 'recurring-expense' && (
+          <RecurringExpenseForm expense={request.expense} preset={request.preset} onDone={close} />
+        )}
+        {request?.kind === 'recurring-subscription' && <SubscriptionPicker />}
+        {request?.kind === 'recurring-payment' && (
+          <RecurringPaymentForm
+            occurrence={request.occurrence}
+            mode={request.mode}
+            onDone={close}
+          />
         )}
       </FormDialog>
     </DialogsContext>
