@@ -1,4 +1,4 @@
-import { LABELS } from '@monetro/shared';
+import { type CreditCard as CreditCardData, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft, CreditCard, ListOrdered, Plus, Scale } from 'lucide-react';
@@ -7,15 +7,20 @@ import { Money } from '@/components/money';
 import { MonthPicker } from '@/components/month-picker';
 import { EmptyState } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
-import { currentMonth, monthRange } from '@/lib/format';
+import { formatMoney, currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
-import { CardRow } from './card-row';
+import { CardChip } from './card-row';
 
 export function AccountDetailPage() {
   const { accountId } = useParams({ from: '/app/cuentas/$accountId' });
@@ -131,7 +136,7 @@ export function AccountDetailPage() {
           />
         </TabsContent>
 
-        <TabsContent value="tarjetas" className="grid gap-6">
+        <TabsContent value="tarjetas">
           {accountCards.length === 0 ? (
             <EmptyState
               icon={<CreditCard />}
@@ -144,28 +149,68 @@ export function AccountDetailPage() {
               }
             />
           ) : (
-            <>
-              <Card>
-                <CardContent className="grid gap-4">
-                  {accountCards.map((card) => (
-                    <CardRow key={card.id} card={card} />
-                  ))}
-                </CardContent>
-              </Card>
-              <MovementsPanel
-                filters={{ ...monthRange(month), accountId, card: 'some' }}
-                empty={
-                  <EmptyState
-                    icon={<CreditCard />}
-                    title="Sin consumos con tarjeta este mes"
-                    description="Se pagan con el resumen de la tarjeta: no mueven el saldo de la cuenta hasta entonces."
-                  />
-                }
-              />
-            </>
+            // Una tarjeta por fila: al abrirla aparecen sus consumos del mes con sus totales.
+            <Accordion
+              type="multiple"
+              defaultValue={accountCards.length === 1 ? [accountCards[0].id] : []}
+              className="grid gap-3"
+            >
+              {accountCards.map((card) => (
+                <AccordionItem
+                  key={card.id}
+                  value={card.id}
+                  className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/[0.06] not-last:border-b-0"
+                >
+                  <AccordionTrigger className="items-center gap-3 px-4 py-3 hover:no-underline">
+                    <CardSummary card={card} />
+                  </AccordionTrigger>
+                  <AccordionContent className="px-4">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 border-t pt-4">
+                      <div className="flex justify-end">
+                        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+                          <Link
+                            to="/cuentas/$accountId/tarjetas/$cardId"
+                            params={{ accountId, cardId: card.id }}
+                          >
+                            Ver y editar tarjeta
+                          </Link>
+                        </Button>
+                      </div>
+                      <MovementsPanel
+                        filters={{ ...monthRange(month), accountId, creditCardId: card.id }}
+                        empty={
+                          <EmptyState
+                            icon={<CreditCard />}
+                            title="Sin consumos con esta tarjeta este mes"
+                            description="Se pagan con el resumen de la tarjeta: no mueven el saldo de la cuenta hasta entonces."
+                          />
+                        }
+                      />
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
           )}
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+/** Encabezado de cada tarjeta en el acordeón: marca, nombre, últimos cuatro y límite. */
+function CardSummary({ card }: { card: CreditCardData }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-3">
+      <CardChip card={card} />
+      <span className="grid min-w-0 gap-0.5">
+        <span className="truncate font-medium">{card.name}</span>
+        <span className="truncate text-xs font-normal text-muted-foreground">
+          {LABELS.cardLevel[card.level]}
+          {card.lastFour && ` terminada en ${card.lastFour}`}
+          {card.limit && ` · Límite ${formatMoney(card.limit, 'ARS')}`}
+        </span>
+      </span>
+    </span>
   );
 }

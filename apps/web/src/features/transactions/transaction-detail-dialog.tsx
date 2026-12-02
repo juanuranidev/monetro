@@ -1,6 +1,8 @@
 import { RULE_ACTION_LABELS, type TransactionDetails } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowDownLeft, ArrowUpRight, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -22,8 +24,9 @@ const SOURCE_LABELS = {
 };
 
 /**
- * Detalle de un movimiento, solo lectura: monto, dólar oficial del día y las reglas que
- * coinciden hoy (aproximado: la API no guarda cuáles se aplicaron al crearlo).
+ * Detalle de un movimiento, solo lectura: el monto como dato principal, los datos del movimiento,
+ * el valor del dólar ese día y las reglas que coinciden hoy (aproximado: la API no guarda cuáles
+ * se aplicaron al crearlo).
  */
 export function TransactionDetailDialog({
   transactionId,
@@ -47,111 +50,159 @@ export function TransactionDetailDialog({
   const category = categories.find((c) => c.id === t?.categoryId);
   const account = accounts.find((a) => a.id === t?.accountId);
   const card = cards.find((c) => c.id === t?.creditCardId);
+  const isIncome = t?.type === 'income';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t?.description ?? 'Movimiento'}</DialogTitle>
-          <DialogDescription>{day ? formatDate(day) : 'Cargando…'}</DialogDescription>
-        </DialogHeader>
-
+      <DialogContent className="gap-0 p-0 sm:max-w-lg">
         {isPending || !data || !t ? (
-          <div className="grid gap-3">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-3/4" />
+          <div className="grid gap-3 p-6">
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-12 w-3/4" />
             <Skeleton className="h-24 w-full" />
           </div>
         ) : (
-          <div className="grid gap-5 text-sm">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
-              <Field label="Monto">
+          <>
+            {/* Cabecera: el monto manda; tipo, descripción y fecha alrededor. */}
+            <DialogHeader className="gap-3 px-6 pt-6 pb-5">
+              <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    'font-semibold tabular-nums',
-                    t.type === 'income' && 'text-positive',
+                    'grid size-7 place-items-center rounded-full',
+                    isIncome ? 'bg-positive/15 text-positive' : 'bg-negative/15 text-negative',
                   )}
                 >
-                  {t.type === 'income' ? '+' : '−'}
+                  {isIncome ? (
+                    <ArrowDownLeft className="size-4" />
+                  ) : (
+                    <ArrowUpRight className="size-4" />
+                  )}
+                </span>
+                <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {isIncome ? 'Ingreso' : 'Gasto'}
+                </span>
+              </div>
+              <DialogTitle className="text-4xl font-semibold tracking-tight tabular-nums">
+                <span className={cn(isIncome ? 'text-positive' : 'text-foreground')}>
+                  {isIncome ? '+' : '−'}
                   {formatMoney(t.amount, t.currency)}
                 </span>
-              </Field>
-              <Field label="Tipo">{t.type === 'income' ? 'Ingreso' : 'Gasto'}</Field>
-              <Field label="Categoría">
-                {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
-              </Field>
-              <Field label="Cuenta">{account?.name ?? '—'}</Field>
-              {card && <Field label="Tarjeta">{card.name}</Field>}
-              <Field label="Estado">
-                {t.status === 'pending_review' ? 'Pendiente de revisar' : 'Confirmado'}
-              </Field>
-              <Field label="Origen">{SOURCE_LABELS[t.source]}</Field>
-              <Field label="Cuenta para estadísticas">
-                {t.excludeFromStats ? 'Excluido' : 'Incluido'}
-              </Field>
-              <Field label="Dólar oficial (venta)">
-                {data.usd.rate ? (
-                  <span className="grid">
-                    <span className="tabular-nums">{formatMoney(data.usd.rate, 'ARS')}</span>
-                    {data.usd.rateDate !== day && (
-                      <span className="text-xs text-muted-foreground">
-                        último publicado, del {formatDate(data.usd.rateDate ?? '')}
-                      </span>
-                    )}
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">Sin cotización guardada</span>
-                )}
-              </Field>
-              <Field label="Equivalente en USD">
-                {data.usd.amount ? (
-                  <span className="tabular-nums">{formatMoney(data.usd.amount, 'USD')}</span>
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </Field>
-            </dl>
+              </DialogTitle>
+              <DialogDescription className="text-sm text-foreground">
+                {t.description}
+                <span className="text-muted-foreground"> · {day ? formatDate(day) : ''}</span>
+              </DialogDescription>
+            </DialogHeader>
 
-            <section className="grid gap-2">
-              <h3 className="text-xs font-medium text-muted-foreground">
-                Reglas que coinciden hoy (aproximado)
-              </h3>
-              {data.rules.length === 0 ? (
-                <p className="text-muted-foreground">Ninguna regla coincide con este movimiento.</p>
-              ) : (
-                <ul className="grid gap-2">
-                  {data.rules.map((r) => (
-                    <li
-                      key={r.id}
-                      className="grid gap-1 rounded-lg p-3 ring-1 ring-foreground/[0.06]"
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-medium">{r.name}</span>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            r.applies
-                              ? 'border-positive/50 text-positive'
-                              : 'text-muted-foreground',
-                          )}
-                        >
-                          {r.applies ? 'Aplica' : 'La gana otra regla'}
-                        </Badge>
+            <div className="grid gap-6 border-t bg-muted/20 px-6 py-5 text-sm">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+                <Field label="Categoría">
+                  {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
+                </Field>
+                <Field label="Cuenta">{account?.name ?? '—'}</Field>
+                {card && <Field label="Tarjeta">{card.name}</Field>}
+                <Field label="Estado">
+                  {t.status === 'pending_review' ? (
+                    <Badge variant="outline" className="border-warning/50 text-warning">
+                      Pendiente de revisar
+                    </Badge>
+                  ) : (
+                    'Confirmado'
+                  )}
+                </Field>
+                <Field label="Origen">{SOURCE_LABELS[t.source]}</Field>
+                <Field label="Estadísticas">{t.excludeFromStats ? 'Excluido' : 'Incluido'}</Field>
+              </dl>
+
+              {/* Valor del dólar ese día: si no hay dato de ese día, se muestra el último publicado. */}
+              <section className="grid gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/[0.06]">
+                <div className="grid gap-0.5">
+                  <h3 className="text-xs font-medium text-muted-foreground">
+                    Valor del dólar ese día
+                  </h3>
+                  {data.usd.rate ? (
+                    <span className="text-lg font-semibold tabular-nums">
+                      {formatMoney(data.usd.rate, 'ARS')}
+                      <span className="ml-1 text-xs font-normal text-muted-foreground">venta</span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">Sin cotización guardada</span>
+                  )}
+                  {data.usd.rate && data.usd.rateDate !== day && (
+                    <span className="text-xs text-muted-foreground">
+                      Ese día no hay dato: se muestra el último publicado, del{' '}
+                      {formatDate(data.usd.rateDate ?? '')}.
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-end justify-between gap-3">
+                  <div className="grid gap-0.5">
+                    <span className="text-xs text-muted-foreground">Equivalente en USD</span>
+                    {data.usd.amount ? (
+                      <span className="font-semibold tabular-nums">
+                        {formatMoney(data.usd.amount, 'USD')}
                       </span>
-                      {r.actions.map((a, i) => (
-                        <span key={i} className="text-xs text-muted-foreground">
-                          {RULE_ACTION_LABELS[a.type]}
-                          {a.type === 'set_category' &&
-                            `: ${categories.find((c) => c.id === a.categoryId)?.name ?? 'categoría borrada'}`}
-                          {a.type === 'set_description' && `: “${a.value}”`}
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </div>
+                  {data.usd.rateDate !== day && (
+                    <Button variant="outline" size="sm" disabled title="Disponible próximamente">
+                      <Search /> Buscar cotización
+                    </Button>
+                  )}
+                </div>
+                {data.usd.rateDate !== day && (
+                  <span className="text-xs text-muted-foreground">
+                    La búsqueda de cotizaciones por fecha llega pronto. Hasta entonces, el
+                    equivalente usa el último valor publicado.
+                  </span>
+                )}
+              </section>
+
+              <section className="grid gap-2">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  Reglas que coinciden hoy (aproximado)
+                </h3>
+                {data.rules.length === 0 ? (
+                  <p className="text-muted-foreground">
+                    Ninguna regla coincide con este movimiento.
+                  </p>
+                ) : (
+                  <ul className="grid gap-2">
+                    {data.rules.map((r) => (
+                      <li
+                        key={r.id}
+                        className="grid gap-1 rounded-lg bg-card p-3 ring-1 ring-foreground/[0.06]"
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-medium">{r.name}</span>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              r.applies
+                                ? 'border-positive/50 text-positive'
+                                : 'text-muted-foreground',
+                            )}
+                          >
+                            {r.applies ? 'Aplica' : 'La gana otra regla'}
+                          </Badge>
                         </span>
-                      ))}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+                        {r.actions.map((a, i) => (
+                          <span key={i} className="text-xs text-muted-foreground">
+                            {RULE_ACTION_LABELS[a.type]}
+                            {a.type === 'set_category' &&
+                              `: ${categories.find((c) => c.id === a.categoryId)?.name ?? 'categoría borrada'}`}
+                            {a.type === 'set_description' && `: “${a.value}”`}
+                          </span>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </>
         )}
       </DialogContent>
     </Dialog>
@@ -160,9 +211,9 @@ export function TransactionDetailDialog({
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-0.5">
+    <div className="grid content-start gap-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
+      <dd className="font-medium">{children}</dd>
     </div>
   );
 }
