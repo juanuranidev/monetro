@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -24,7 +24,7 @@ export function SelectField({
   label: string;
   value: string | null | undefined;
   onChange: (value: string | null) => void;
-  options: { value: string; label: string }[];
+  options: { value: string; label: ReactNode }[];
   placeholder?: string;
   emptyLabel?: string;
   error?: string;
@@ -32,7 +32,7 @@ export function SelectField({
 }) {
   const id = useId();
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2">
       <Label htmlFor={id}>{label}</Label>
       <Select
         value={value ?? (emptyLabel ? NONE : '')}
@@ -41,7 +41,7 @@ export function SelectField({
       >
         <SelectTrigger
           id={id}
-          className="w-full"
+          className="w-full min-w-0"
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
         >
@@ -57,7 +57,11 @@ export function SelectField({
         </SelectContent>
       </Select>
       {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="text-sm leading-snug text-destructive [overflow-wrap:anywhere]"
+        >
           {error}
         </p>
       )}

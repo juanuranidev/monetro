@@ -113,7 +113,7 @@ export function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) 
           return (
             <div
               key={item.id}
-              className="grid gap-2 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_1fr_1.3fr_auto] sm:items-start"
+              className="grid gap-2 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-start"
             >
               <Controller
                 control={form.control}
@@ -181,7 +181,14 @@ export function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) 
                         field === 'amount' ? v.trim().replace(',', '.') : v,
                     })}
                   />
-                  {err?.value && <p className="text-sm text-destructive">{err.value.message}</p>}
+                  {err?.value && (
+                    <p
+                      role="alert"
+                      className="text-sm leading-snug text-destructive [overflow-wrap:anywhere]"
+                    >
+                      {err.value.message}
+                    </p>
+                  )}
                 </div>
               )}
               <Button
@@ -221,7 +228,7 @@ export function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) 
           return (
             <div
               key={item.id}
-              className="grid gap-2 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_1.3fr_auto] sm:items-start"
+              className="grid gap-2 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] sm:items-start"
             >
               <div className="[&_label]:sr-only">
                 <SelectField
@@ -263,7 +270,14 @@ export function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) 
                     aria-invalid={!!err?.value}
                     {...form.register(`actions.${i}.value` as const)}
                   />
-                  {err?.value && <p className="text-sm text-destructive">{err.value.message}</p>}
+                  {err?.value && (
+                    <p
+                      role="alert"
+                      className="text-sm leading-snug text-destructive [overflow-wrap:anywhere]"
+                    >
+                      {err.value.message}
+                    </p>
+                  )}
                 </div>
               )}
               {type === 'exclude_from_stats' && (

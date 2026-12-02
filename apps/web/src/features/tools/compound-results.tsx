@@ -71,8 +71,11 @@ export function CompoundKpis({ simulation }: { simulation: CompoundInterestSimul
   const { currency } = simulation;
   return (
     <>
-      {/* 2 columnas en pantallas chicas; en pantallas grandes, 5 en fila. La última ocupa el ancho si queda sola. */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Seis cards: 2 columnas hasta xl, 3 en pantallas anchas (dos filas). content-start evita que las filas se estiren. */}
+      <div className="grid grid-cols-2 content-start gap-3 xl:grid-cols-3">
+        <Kpi label="Capital inicial" hint="El monto que colocás al arrancar.">
+          <Money amount={simulation.principal} currency={currency} />
+        </Kpi>
         <Kpi
           label="Capital final"
           hint="Capital más intereses al final del plazo, con reinversión."
@@ -88,6 +91,12 @@ export function CompoundKpis({ simulation }: { simulation: CompoundInterestSimul
           hint={`Lo que rinde en un año con ${simulation.timesPerYear} capitalizaciones por año: (1 + TNA / ${simulation.timesPerYear})^${simulation.timesPerYear} − 1.`}
         >
           <span className="tabular-nums">{simulation.effectiveAnnualRate}%</span>
+        </Kpi>
+        <Kpi
+          label="Intereses sin reinvertir"
+          hint="Lo que daría el plazo si retirás el interés en cada período."
+        >
+          <Money amount={simulation.withoutReinvestment.totalInterest} currency={currency} signed />
         </Kpi>
         <Kpi
           label="Ganancia por reinvertir"

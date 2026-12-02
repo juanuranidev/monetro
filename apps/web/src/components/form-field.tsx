@@ -9,7 +9,7 @@ export function FormField({
 }: { label: string; error?: string } & ComponentProps<typeof Input>) {
   const id = useId();
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
@@ -18,7 +18,11 @@ export function FormField({
         {...props}
       />
       {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="text-sm leading-snug text-destructive [overflow-wrap:anywhere]"
+        >
           {error}
         </p>
       )}
