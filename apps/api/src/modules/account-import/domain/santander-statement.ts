@@ -18,8 +18,10 @@ export interface ReadAccountStatement {
   cbu: string;
   /** Número de cuenta tal cual viene ("999-999999/9"), para cruzarlo con el Excel. */
   accountNumber: string;
-  /** Saldo total en pesos al cierre, con signo, 4 decimales. */
+  /** Saldo total en pesos al corte, con signo, 4 decimales. */
   balance: string;
+  /** Fecha de corte del saldo ("AAAA-MM-DD"). Lo que pasó después no está en el saldo. */
+  cutDate: string;
   fixedDeposits: StatementFixedDeposit[];
 }
 
@@ -50,12 +52,16 @@ const PLAZO_ROW =
 export function readSantanderStatement(text: string): ReadAccountStatement {
   const cbu = /CBU:\s*(\d{22})/.exec(text)?.[1];
   const accountNumber = /Cuenta\s+(\d{3}-\d{6}\/\d)/.exec(text)?.[1];
-  const balanceRaw = /Saldo total al \d{2}\/\d{2}\/\d{2}[\s\S]*?(-?)\$\s*([\d.]+,\d{2})/.exec(text);
+  const balanceRaw = /Saldo total al (\d{2}\/\d{2}\/\d{2})[\s\S]*?(-?)\$\s*([\d.]+,\d{2})/.exec(
+    text,
+  );
   if (!cbu || !accountNumber || !balanceRaw || !/Santander/i.test(text)) {
     throw new DomainError('VALIDATION_ERROR', NOT_A_STATEMENT);
   }
-  const balance = money(`${balanceRaw[1]}${balanceRaw[2]}`);
-  if (balance === null) throw new DomainError('VALIDATION_ERROR', NOT_A_STATEMENT);
+  const balance = money(`${balanceRaw[2]}${balanceRaw[3]}`);
+  const cutDate = shortDate(balanceRaw[1]!);
+  if (balance === null || cutDate === null)
+    throw new DomainError('VALIDATION_ERROR', NOT_A_STATEMENT);
 
   const fixedDeposits: StatementFixedDeposit[] = [];
   for (const m of text.matchAll(PLAZO_ROW)) {
@@ -84,5 +90,5 @@ export function readSantanderStatement(text: string): ReadAccountStatement {
       number,
     });
   }
-  return { cbu, accountNumber, balance, fixedDeposits };
+  return { cbu, accountNumber, balance, cutDate, fixedDeposits };
 }

@@ -385,8 +385,8 @@ export function AccountImportDialog({
             {preview.account.finalBalance !== null && (
               <p className="text-xs text-muted-foreground">
                 Con los movimientos confirmados, el saldo va a ser{' '}
-                {formatMoney(preview.account.finalBalance, 'ARS')}, el del banco. Los pendientes no
-                suman hasta que los confirmes.
+                {formatMoney(preview.account.finalBalance, 'ARS')}: el saldo del resumen al corte
+                más los movimientos posteriores. Los pendientes no suman hasta que los confirmes.
               </p>
             )}
 

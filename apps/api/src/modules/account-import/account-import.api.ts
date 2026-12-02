@@ -18,6 +18,7 @@ import { AccountsApi } from '../accounts/index.js';
 import { BanksApi } from '../banks/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { TransactionsApi } from '../transactions/index.js';
+import { importBalances } from './domain/import-balances.js';
 import { type MovementRow, readSantanderMovements } from './domain/santander-movements.js';
 import {
   type StatementFixedDeposit,
@@ -65,9 +66,6 @@ async function readExcelRows(file: Buffer): Promise<unknown[][]> {
 /** Clave para detectar un movimiento que ya existe: día, tipo, monto y descripción. */
 const keyOf = (day: string, type: string, amount: string, description: string) =>
   `${day}|${type}|${new Decimal(amount).toFixed(4)}|${description.trim().toLowerCase()}`;
-
-const signed = (m: { type: string; amount: string }) =>
-  m.type === 'income' ? new Decimal(m.amount) : new Decimal(m.amount).neg();
 
 /** Lo que se crea, calculado a partir de los archivos y de las opciones elegidas. */
 interface Plan {
@@ -296,16 +294,19 @@ export class AccountImportApi {
     const toCreateMovements = movementRows.filter((m) => m.selected);
     const toCreateFd = statement.fixedDeposits.filter((_, i) => !fdRows[i]!.duplicate);
 
-    // Cuenta nueva: el saldo inicial hace que el saldo final sea el del banco con lo que se importa.
-    // Los plazos fijos que se crean salen de la cuenta con su movimiento de salida, así que suman.
+    // Saldo al corte del resumen + movimientos posteriores del Excel (ver domain/import-balances.ts).
+    const fdTotal = toCreateFd.reduce((acc, f) => acc.plus(f.principal), new Decimal(0));
+    const balances = importBalances({
+      bankBalance: statement.balance,
+      cutDate: statement.cutDate,
+      movements: toCreateMovements,
+      fixedDepositsTotal: fdTotal,
+    });
+    const finalBalance = balances.final.toFixed(4);
+
     let initialBalance: string | null = null;
     if (!target) {
-      const movementsSum = toCreateMovements.reduce(
-        (acc, m) => acc.plus(signed(m)),
-        new Decimal(0),
-      );
-      const fdSum = toCreateFd.reduce((acc, f) => acc.plus(f.principal), new Decimal(0));
-      const initial = new Decimal(statement.balance).minus(movementsSum).plus(fdSum);
+      const initial = balances.initial;
       if (initial.isNegative()) {
         throw new DomainError(
           'VALIDATION_ERROR',
@@ -337,7 +338,7 @@ export class AccountImportApi {
           currency: 'ARS',
           bankBalance: statement.balance,
           initialBalance,
-          finalBalance: target ? null : new Decimal(statement.balance).toFixed(4),
+          finalBalance: target ? null : finalBalance,
         },
         movements: movementRows,
         fixedDeposits: fdRows,

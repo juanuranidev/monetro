@@ -24,6 +24,7 @@ describe('readSantanderStatement', () => {
     expect(st.cbu).toBe('0720000000000000000001');
     expect(st.accountNumber).toBe('000-123456/7');
     expect(st.balance).toBe('1234567.8900');
+    expect(st.cutDate).toBe('2026-11-26');
     expect(st.fixedDeposits).toEqual([
       {
         startDate: '2026-11-13',
