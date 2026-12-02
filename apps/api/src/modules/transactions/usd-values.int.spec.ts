@@ -91,7 +91,7 @@ describe('movimientos en USD', () => {
         rateDate: DAY,
         amount: '1.00',
       });
-      expect(details.body.rules).toEqual([]);
+      expect(details.body.appliedRules).toEqual([]);
       expect(fetchSpy).toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();

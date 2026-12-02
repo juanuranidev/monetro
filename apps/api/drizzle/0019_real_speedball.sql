@@ -1,0 +1,1 @@
+ALTER TABLE "transactions" ADD COLUMN "applied_rules" jsonb DEFAULT '[]'::jsonb NOT NULL;

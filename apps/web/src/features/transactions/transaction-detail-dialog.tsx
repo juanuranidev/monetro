@@ -25,8 +25,7 @@ const SOURCE_LABELS = {
 
 /**
  * Detalle de un movimiento, solo lectura: el monto como dato principal, los datos del movimiento,
- * el valor del dólar ese día y las reglas que coinciden hoy (aproximado: la API no guarda cuáles
- * se aplicaron al crearlo).
+ * el valor del dólar ese día y las reglas que se le aplicaron, con su estado actual.
  */
 export function TransactionDetailDialog({
   transactionId,
@@ -161,39 +160,40 @@ export function TransactionDetailDialog({
               </section>
 
               <section className="grid gap-2">
-                <h3 className="text-xs font-medium text-muted-foreground">
-                  Reglas que coinciden hoy (aproximado)
-                </h3>
-                {data.rules.length === 0 ? (
+                <h3 className="text-xs font-medium text-muted-foreground">Reglas aplicadas</h3>
+                {data.appliedRules.length === 0 ? (
                   <p className="text-muted-foreground">
-                    Ninguna regla coincide con este movimiento.
+                    Sin registro: el movimiento es anterior a guardar las reglas aplicadas.
                   </p>
                 ) : (
                   <ul className="grid gap-2">
-                    {data.rules.map((r) => (
+                    {data.appliedRules.map((r) => (
                       <li
-                        key={r.id}
+                        key={r.ruleId}
                         className="grid gap-1 rounded-lg bg-card p-3 ring-1 ring-foreground/[0.06]"
                       >
-                        <span className="flex items-center justify-between gap-2">
+                        <span className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-medium">{r.name}</span>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              r.applies
-                                ? 'border-positive/50 text-positive'
-                                : 'text-muted-foreground',
-                            )}
-                          >
-                            {r.applies ? 'Aplica' : 'La gana otra regla'}
-                          </Badge>
+                          <span className="flex gap-1">
+                            {r.changedSince && <Badge variant="outline">Cambió después</Badge>}
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                r.status === 'active' && 'border-positive/50 text-positive',
+                                r.status !== 'active' && 'text-muted-foreground',
+                              )}
+                            >
+                              {r.status === 'active'
+                                ? 'Activa'
+                                : r.status === 'disabled'
+                                  ? 'Desactivada'
+                                  : 'Eliminada'}
+                            </Badge>
+                          </span>
                         </span>
-                        {r.actions.map((a, i) => (
-                          <span key={i} className="text-xs text-muted-foreground">
-                            {RULE_ACTION_LABELS[a.type]}
-                            {a.type === 'set_category' &&
-                              `: ${categories.find((c) => c.id === a.categoryId)?.name ?? 'categoría borrada'}`}
-                            {a.type === 'set_description' && `: “${a.value}”`}
+                        {r.kinds.map((k) => (
+                          <span key={k} className="text-xs text-muted-foreground">
+                            {RULE_ACTION_LABELS[k]}
                           </span>
                         ))}
                       </li>

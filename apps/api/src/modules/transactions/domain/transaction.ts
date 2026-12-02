@@ -1,4 +1,5 @@
 import type {
+  AppliedRule,
   Currency,
   TransactionSource,
   TransactionStatus,
@@ -22,6 +23,7 @@ export interface TransactionProps {
   status: TransactionStatus;
   source: TransactionSource;
   excludeFromStats: boolean;
+  appliedRules: AppliedRule[];
 }
 
 export type TransactionChanges = Partial<{
@@ -39,15 +41,20 @@ export class Transaction {
   private constructor(private props: TransactionProps) {}
 
   static create(
-    input: Omit<TransactionProps, 'id' | 'money' | 'accountId' | 'creditCardId'> & {
+    input: Omit<
+      TransactionProps,
+      'id' | 'money' | 'accountId' | 'creditCardId' | 'appliedRules'
+    > & {
       amount: string;
       currency: Currency;
+      appliedRules?: AppliedRule[];
     },
     account: PostableAccount,
   ) {
-    const { amount, currency, ...rest } = input;
+    const { amount, currency, appliedRules = [], ...rest } = input;
     const tx = new Transaction({
       ...rest,
+      appliedRules,
       id: uuidv7(),
       money: Money.of(amount, currency),
       accountId: account.accountId,

@@ -3,15 +3,18 @@ import { Decimal } from 'decimal.js';
 import type {
   AdjustBalanceInput,
   AdjustBalanceResult,
+  AppliedRule,
   CreateTransactionInput,
   Currency,
+  RuleAction,
+  RuleApplication,
   TransactionStatus,
   TransactionType,
   ListTransactionsQuery,
   Transaction as TransactionDto,
+  TransactionAppliedRule,
   TransactionDetails,
   TransactionPage,
-  TransactionRuleMatch,
   TransactionSource,
   UpdateTransactionInput,
 } from '@monetro/shared';
@@ -25,6 +28,29 @@ import { Transaction } from './domain/transaction.js';
 import { TransactionsRepository } from './infrastructure/transactions.repository.js';
 
 const notFound = () => new DomainError('NOT_FOUND', 'Movimiento no encontrado');
+
+/** Registro de las reglas que aportaron; `drop` saca las acciones que no llegaron a aplicarse. */
+const toApplied = (applications: RuleApplication[], drop: RuleAction['type'][] = []) =>
+  applications.flatMap(({ rule, kinds }): AppliedRule[] => {
+    const kept = kinds.filter((k) => !drop.includes(k));
+    if (kept.length === 0) return [];
+    return [
+      {
+        ruleId: rule.id,
+        name: rule.name,
+        kinds: kept,
+        definition: { match: rule.match, conditions: rule.conditions, actions: rule.actions },
+      },
+    ];
+  });
+
+/** JSON con las claves ordenadas: Postgres reordena las claves de jsonb al guardarlas. */
+const stableJson = (value: unknown): string =>
+  JSON.stringify(value, (_, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
 
 const toDto = (tx: Transaction): TransactionDto => {
   const { money, userId: _userId, occurredAt, ...rest } = tx.snapshot;
@@ -117,8 +143,12 @@ export class TransactionsApi {
     const { destinationCbu, ...data } = createTransactionSchema.parse(input);
     const account = await this.accounts.getPostableAccount(userId, data);
     if (data.categoryId) await this.categories.assertOwned(userId, data.categoryId);
-    const effects = await this.rules.evaluate(userId, data);
+    const { effects, applications } = await this.rules.applyTo(userId, data);
     const target = await this.transferTarget(userId, destinationCbu, account);
+    // Las reglas solo completan lo vacío: si el usuario eligió categoría o exclusión, no cuentan.
+    const drop: RuleAction['type'][] = ['set_description'];
+    if (data.categoryId) drop.push('set_category');
+    if (data.creditCardId || data.excludeFromStats !== undefined) drop.push('exclude_from_stats');
     const tx = Transaction.create(
       {
         ...data,
@@ -130,6 +160,7 @@ export class TransactionsApi {
         occurredAt: new Date(data.occurredAt),
         status: 'confirmed',
         source: 'manual',
+        appliedRules: toApplied(applications, drop),
       },
       account,
     );
@@ -155,7 +186,7 @@ export class TransactionsApi {
     const { destinationCbu, ...data } = input;
     const account = await this.accounts.getPostableAccount(userId, data);
     // Los importados reciben todas las acciones de las reglas (categoría, exclusión y descripción).
-    const effects = await this.rules.evaluate(userId, data);
+    const { effects, applications } = await this.rules.applyTo(userId, data);
     const target = await this.transferTarget(userId, destinationCbu ?? null, account);
     const tx = Transaction.create(
       {
@@ -166,6 +197,7 @@ export class TransactionsApi {
         userId,
         status,
         source,
+        appliedRules: toApplied(applications, data.creditCardId ? ['exclude_from_stats'] : []),
       },
       account,
     );
@@ -196,8 +228,8 @@ export class TransactionsApi {
   }
 
   /**
-   * Detalle de un movimiento: su dólar oficial de ese día (y el monto en USD) y las reglas que
-   * coinciden hoy con él. Las reglas son aproximadas: no se guarda cuáles se aplicaron al crearlo.
+   * Detalle de un movimiento: su dólar oficial de ese día (y el monto en USD) y todas las reglas
+   * que se le aplicaron, con su estado de hoy (activa, desactivada, eliminada o modificada).
    */
   async details(userId: string, id: string): Promise<TransactionDetails> {
     const tx = await this.repo.find(userId, id);
@@ -206,33 +238,27 @@ export class TransactionsApi {
     const day = dayOf(tx.snapshot.occurredAt);
     const rate = (await this.exchangeRates.sellRates(USD_CASA, [day])).get(day) ?? null;
 
-    const subject = {
-      description: dto.description,
-      amount: dto.amount,
-      type: dto.type,
-      accountId: dto.accountId,
-      creditCardId: dto.creditCardId,
-    };
-    // Lista ordenada por prioridad: para cada tipo de acción, gana la primera regla que coincide.
-    const claimed = new Set<string>();
-    const rules: TransactionRuleMatch[] = [];
-    for (const rule of await this.rules.list(userId)) {
-      if (!this.rules.matches(rule, subject)) continue;
-      let applies = false;
-      for (const action of rule.actions) {
-        const key = action.type === 'set_description' ? 'description' : action.type;
-        if (claimed.has(key)) continue;
-        claimed.add(key);
-        applies = true;
-      }
-      rules.push({
-        id: rule.id,
+    // Lo que se guardó al aplicar cada regla, con su estado de hoy.
+    const current = await this.rules.list(userId);
+    const appliedRules: TransactionAppliedRule[] = tx.snapshot.appliedRules.map((a) => {
+      const rule = current.find((r) => r.id === a.ruleId);
+      if (!rule)
+        return {
+          ruleId: a.ruleId,
+          name: a.name,
+          kinds: a.kinds,
+          status: 'deleted',
+          changedSince: false,
+        };
+      const definition = { match: rule.match, conditions: rule.conditions, actions: rule.actions };
+      return {
+        ruleId: a.ruleId,
         name: rule.name,
-        priority: rule.priority,
-        applies,
-        actions: rule.actions,
-      });
-    }
+        kinds: a.kinds,
+        status: rule.enabled ? 'active' : 'disabled',
+        changedSince: rule.name !== a.name || stableJson(definition) !== stableJson(a.definition),
+      };
+    });
 
     return {
       transaction: dto,
@@ -242,7 +268,7 @@ export class TransactionsApi {
         rateDate: rate?.date ?? null,
         amount: toUsd(dto.amount, dto.currency, rate?.sell ?? null),
       },
-      rules,
+      appliedRules,
     };
   }
 
@@ -288,13 +314,31 @@ export class TransactionsApi {
       if (s.status !== 'confirmed') continue;
       const subject = { ...s, amount: s.money.toString() };
       if (!this.rules.matches(rule, subject)) continue;
-      const change: { categoryId?: string; excludeFromStats?: boolean; description?: string } = {};
+      const change: {
+        categoryId?: string;
+        excludeFromStats?: boolean;
+        description?: string;
+        appliedRules?: AppliedRule[];
+      } = {};
+      const kinds: RuleAction['type'][] = [];
       for (const a of effects) {
         if (a.type === 'set_category') change.categoryId = a.categoryId;
         if (a.type === 'exclude_from_stats' && !s.creditCardId) change.excludeFromStats = true;
         if (a.type === 'set_description') change.description = a.value;
+        if (a.type === 'exclude_from_stats' && s.creditCardId) continue;
+        kinds.push(a.type);
       }
-      if (Object.keys(change).length === 0) continue;
+      if (kinds.length === 0) continue;
+      // Guarda esta regla en el movimiento (reemplaza el registro anterior de la misma regla).
+      change.appliedRules = [
+        ...s.appliedRules.filter((a) => a.ruleId !== rule.id),
+        {
+          ruleId: rule.id,
+          name: rule.name,
+          kinds,
+          definition: { match: rule.match, conditions: rule.conditions, actions: rule.actions },
+        },
+      ];
       await this.repo.patch(userId, s.id, change);
       updated++;
     }

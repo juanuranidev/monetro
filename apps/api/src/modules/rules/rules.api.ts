@@ -12,7 +12,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { DomainError } from '../../common/domain-error.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { CategoriesApi } from '../categories/index.js';
-import { evaluateRules, ruleMatches, type RuleSubject } from './domain/engine.js';
+import { applyRules, evaluateRules, ruleMatches, type RuleSubject } from './domain/engine.js';
 import { rules } from './infrastructure/rules.schema.js';
 
 const notFound = () => new DomainError('NOT_FOUND', 'Regla no encontrada');
@@ -106,6 +106,11 @@ export class RulesApi {
 
   async evaluate(userId: string, subject: RuleSubject) {
     return evaluateRules(await this.list(userId), subject);
+  }
+
+  /** Efectos y reglas que los aportaron, para guardar qué se aplicó a un movimiento. */
+  async applyTo(userId: string, subject: RuleSubject) {
+    return applyRules(await this.list(userId), subject);
   }
 
   /** Una regla deshabilitada nunca coincide, tampoco al aplicarla a movimientos existentes. */

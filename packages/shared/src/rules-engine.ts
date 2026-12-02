@@ -1,4 +1,4 @@
-import type { Rule, RuleCondition } from './rules.js';
+import type { Rule, RuleAction, RuleCondition } from './rules.js';
 import type { TransactionType } from './transaction-type.js';
 import { Decimal } from 'decimal.js';
 
@@ -52,19 +52,44 @@ export const ruleMatches = (rule: Rule, s: RuleSubject) =>
     ? rule.conditions.every((c) => matches(c, s))
     : rule.conditions.some((c) => matches(c, s));
 
+/** Una regla que aportó efectos al movimiento, y cuáles tipos de acción aportó. */
+export interface RuleApplication {
+  rule: Rule;
+  kinds: RuleAction['type'][];
+}
+
 /**
- * Recorre las reglas activas en orden de prioridad: para cada tipo de acción gana la primera
- * regla que coincide.
+ * Recorre las reglas activas en orden de prioridad: para categoría y descripción gana la primera
+ * regla que coincide; la exclusión se suma. Devuelve los efectos y qué regla aportó cada uno.
  */
-export function evaluateRules(rules: Rule[], s: RuleSubject): RuleEffects {
+export function applyRules(
+  rules: Rule[],
+  s: RuleSubject,
+): { effects: RuleEffects; applications: RuleApplication[] } {
   const effects: RuleEffects = {};
+  const applications: RuleApplication[] = [];
   for (const rule of [...rules].sort((a, b) => a.priority - b.priority)) {
     if (!rule.enabled || !ruleMatches(rule, s)) continue;
+    const kinds: RuleAction['type'][] = [];
     for (const action of rule.actions) {
-      if (action.type === 'set_category') effects.categoryId ??= action.categoryId;
-      if (action.type === 'exclude_from_stats') effects.excludeFromStats = true;
-      if (action.type === 'set_description') effects.description ??= action.value;
+      if (action.type === 'set_category' && effects.categoryId === undefined) {
+        effects.categoryId = action.categoryId;
+        kinds.push(action.type);
+      }
+      if (action.type === 'exclude_from_stats') {
+        effects.excludeFromStats = true;
+        kinds.push(action.type);
+      }
+      if (action.type === 'set_description' && effects.description === undefined) {
+        effects.description = action.value;
+        kinds.push(action.type);
+      }
     }
+    if (kinds.length > 0) applications.push({ rule, kinds });
   }
-  return effects;
+  return { effects, applications };
+}
+
+export function evaluateRules(rules: Rule[], s: RuleSubject): RuleEffects {
+  return applyRules(rules, s).effects;
 }

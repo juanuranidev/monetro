@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ListTransactionsQuery } from '@monetro/shared';
+import type { AppliedRule, ListTransactionsQuery } from '@monetro/shared';
 import {
   and,
   desc,
@@ -184,7 +184,12 @@ export class TransactionsRepository {
   async patch(
     userId: string,
     id: string,
-    change: { categoryId?: string; excludeFromStats?: boolean; description?: string },
+    change: {
+      categoryId?: string;
+      excludeFromStats?: boolean;
+      description?: string;
+      appliedRules?: AppliedRule[];
+    },
   ) {
     await this.db
       .update(transactions)

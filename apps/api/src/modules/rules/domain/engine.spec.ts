@@ -1,5 +1,5 @@
 import type { Rule } from '@monetro/shared';
-import { evaluateRules, type RuleSubject } from './engine.js';
+import { applyRules, evaluateRules, type RuleSubject } from './engine.js';
 
 const subject: RuleSubject = {
   description: 'UBER *TRIP Café',
@@ -60,5 +60,38 @@ describe('evaluateRules', () => {
   it('cambia la descripción', () => {
     const r = rule({ actions: [{ type: 'set_description', value: 'Uber' }] });
     expect(evaluateRules([r], subject)).toEqual({ description: 'Uber' });
+  });
+});
+
+describe('applyRules', () => {
+  it('registra qué regla aportó cada efecto: categoría gana la primera, exclusión se suma', () => {
+    const categoria = rule({ id: 'cat-1', priority: 1 });
+    const otraCategoria = rule({
+      id: 'cat-2',
+      priority: 2,
+      actions: [{ type: 'set_category', categoryId: 'comida' }],
+    });
+    const excluye = rule({
+      id: 'exc',
+      priority: 3,
+      actions: [{ type: 'exclude_from_stats' }],
+    });
+    const { effects, applications } = applyRules([categoria, otraCategoria, excluye], subject);
+    expect(effects).toEqual({ categoryId: 'transporte', excludeFromStats: true });
+    expect(applications.map((a) => [a.rule.id, a.kinds])).toEqual([
+      ['cat-1', ['set_category']],
+      ['exc', ['exclude_from_stats']],
+    ]);
+  });
+
+  it('una regla que no aporta nada no se registra', () => {
+    const { applications } = applyRules(
+      [
+        rule({ id: 'a', priority: 1 }),
+        rule({ id: 'b', priority: 2, actions: [{ type: 'set_category', categoryId: 'comida' }] }),
+      ],
+      subject,
+    );
+    expect(applications.map((a) => a.rule.id)).toEqual(['a']);
   });
 });

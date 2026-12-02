@@ -3,7 +3,7 @@ import { type Currency, currencySchema } from './catalogs.js';
 import { cbuSchema } from './accounts.js';
 import { positiveAmountSchema } from './money.js';
 import { type TransactionType, transactionTypeSchema } from './transaction-type.js';
-import type { RuleAction } from './rules.js';
+import type { RuleAction, RuleCondition } from './rules.js';
 
 export const TRANSACTION_STATUSES = ['confirmed', 'pending_review'] as const;
 export const transactionStatusSchema = z.enum(TRANSACTION_STATUSES);
@@ -129,14 +129,26 @@ export interface TransactionPage {
   totalsUsd: TransactionTotalsUsd | null;
 }
 
-/** Regla que coincide hoy con el movimiento. Aproximado: no se guarda qué regla se aplicó al crearlo. */
-export interface TransactionRuleMatch {
-  id: string;
+/** Regla que se aplicó al movimiento, tal como quedó guardada al aplicarla. */
+export interface AppliedRule {
+  ruleId: string;
+  /** Nombre al momento de aplicarla: se muestra aunque la regla ya no exista. */
   name: string;
-  priority: number;
-  /** Alguna de sus acciones gana sobre las reglas de mayor prioridad. */
-  applies: boolean;
-  actions: RuleAction[];
+  /** Qué aportó: categoría, exclusión y/o descripción. */
+  kinds: RuleAction['type'][];
+  /** Definición al momento de aplicarla, para saber si cambió después. */
+  definition: { match: 'all' | 'any'; conditions: RuleCondition[]; actions: RuleAction[] };
+}
+
+/** Regla aplicada, con su estado hoy. */
+export interface TransactionAppliedRule {
+  ruleId: string;
+  name: string;
+  kinds: RuleAction['type'][];
+  /** Activa: sigue existiendo y habilitada. Desactivada: existe pero está apagada. Eliminada: ya no existe. */
+  status: 'active' | 'disabled' | 'deleted';
+  /** La regla cambió (condiciones, acciones o nombre) desde que se aplicó. */
+  changedSince: boolean;
 }
 
 /** Detalle de un movimiento: su valor en USD de ese día y las reglas que coinciden. */
@@ -150,5 +162,6 @@ export interface TransactionDetails {
     rateDate: string | null;
     amount: string | null;
   };
-  rules: TransactionRuleMatch[];
+  /** Reglas que se aplicaron al movimiento. Vacío si fue anterior a guardar esta información. */
+  appliedRules: TransactionAppliedRule[];
 }

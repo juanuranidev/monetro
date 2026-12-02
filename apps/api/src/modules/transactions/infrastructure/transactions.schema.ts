@@ -1,10 +1,20 @@
 import {
+  type AppliedRule,
   CURRENCIES,
   TRANSACTION_SOURCES,
   TRANSACTION_STATUSES,
   TRANSACTION_TYPES,
 } from '@monetro/shared';
-import { boolean, index, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 // Sin FK a cuentas, tarjetas ni categorías: esas tablas son de otros módulos.
 export const transactions = pgTable(
@@ -23,6 +33,8 @@ export const transactions = pgTable(
     status: text({ enum: TRANSACTION_STATUSES }).notNull(),
     source: text({ enum: TRANSACTION_SOURCES }).notNull(),
     excludeFromStats: boolean().notNull().default(false),
+    /** Reglas que se aplicaron al movimiento (al crearlo, importarlo o aplicar una regla). */
+    appliedRules: jsonb().$type<AppliedRule[]>().notNull().default([]),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),
