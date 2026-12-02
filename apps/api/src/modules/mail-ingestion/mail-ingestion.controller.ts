@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import {
+  type AssignImportInput,
+  assignImportSchema,
   type ConnectMailboxInput,
   connectMailboxSchema,
   type UpdateMailboxInput,
@@ -70,5 +72,22 @@ export class MailIngestionController {
   @HttpCode(202)
   retryImport(@UserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
     return this.mail.retryImport(userId, id);
+  }
+
+  /** Asigna un aviso pendiente a una cuenta (débito) o a una tarjeta (crédito). */
+  @Post('imports/:id/assign')
+  assignImport(
+    @UserId() userId: string,
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: assignImportSchema }) body: AssignImportInput,
+  ) {
+    return this.mail.assignImport(userId, id, body);
+  }
+
+  /** Descarta un aviso pendiente: no crea movimiento. */
+  @Post('imports/:id/discard')
+  @HttpCode(204)
+  discardImport(@UserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+    return this.mail.discardImport(userId, id);
   }
 }

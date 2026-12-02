@@ -1,6 +1,16 @@
 import { IMPORT_STATUSES } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type { PendingMovement } from '@monetro/shared';
 
 export const mailboxes = pgTable(
   'mailboxes',
@@ -44,6 +54,8 @@ export const importedEmails = pgTable(
     /** Texto del mail tal como lo leyó la plantilla, para comparar con el movimiento. */
     excerpt: text(),
     transactionId: uuid(),
+    /** Movimiento que espera destino (solo `pending_assignment`). */
+    movement: jsonb().$type<PendingMovement>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

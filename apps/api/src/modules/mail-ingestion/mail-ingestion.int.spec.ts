@@ -123,28 +123,61 @@ describe('importación por mail', () => {
     await service.ingest(mailbox!, mail({ text: 'Compra $ 99,00 tarjeta 9999' }));
 
     const txs = (await http().get('/api/transactions').set(auth).expect(200)).body.items;
-    expect(txs).toHaveLength(2);
+    expect(txs).toHaveLength(1);
     const coto = txs.find((t: { amount: string }) => t.amount === '1234.5000');
     expect(coto).toMatchObject({
       status: 'pending_review',
       source: 'email',
       creditCardId: card.id,
     });
-    // Tarjeta desconocida: va a la cuenta por defecto, sin tarjeta, y queda pendiente hasta asignarla.
-    expect(txs.find((t: { amount: string }) => t.amount === '99.0000')).toMatchObject({
-      accountId: account.id,
-      creditCardId: null,
-      status: 'pending_review',
-    });
+    // Consumo con tarjeta no cargada: no crea movimiento, queda pendiente hasta asignarla o descartarla.
+    expect(txs.find((t: { amount: string }) => t.amount === '99.0000')).toBeUndefined();
 
     const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body;
     expect(imports.map((i: { status: string }) => i.status).sort()).toEqual([
       'ignored',
       'ignored',
       'imported',
-      'imported',
+      'pending_assignment',
     ]);
-    expect(imports.find((i: { detail: string | null }) => i.detail?.includes('9999'))).toBeTruthy();
+    const pendingImport = imports.find(
+      (i: { status: string }) => i.status === 'pending_assignment',
+    );
+    expect(pendingImport.detail).toContain('9999');
+    expect(pendingImport.movement).toMatchObject({ cardLastFour: '9999', type: 'expense' });
+
+    // Asignar la tarjeta crea el movimiento en esa tarjeta, y el aviso deja de estar pendiente.
+    const assigned = (
+      await http()
+        .post(`/api/mail/imports/${pendingImport.id}/assign`)
+        .set(auth)
+        .send({ accountId: account.id, creditCardId: card.id })
+        .expect(201)
+    ).body;
+    expect(assigned).toMatchObject({
+      creditCardId: card.id,
+      accountId: account.id,
+      amount: '99.0000',
+    });
+    await http()
+      .post(`/api/mail/imports/${pendingImport.id}/assign`)
+      .set(auth)
+      .send({ accountId: account.id, creditCardId: card.id })
+      .expect(404);
+
+    // Descartar un pendiente: no crea movimiento.
+    await service.ingest(
+      mailbox!,
+      mail({ messageId: '<8888@example.com>', text: 'Compra $ 55,00 tarjeta 8888' }),
+    );
+    const toDiscard = (await http().get('/api/mail/imports').set(auth)).body.find(
+      (i: { status: string }) => i.status === 'pending_assignment',
+    );
+    await http().post(`/api/mail/imports/${toDiscard.id}/discard`).set(auth).expect(204);
+    const discarded = (await http().get('/api/mail/imports').set(auth)).body.find(
+      (i: { id: string }) => i.id === toDiscard.id,
+    );
+    expect(discarded).toMatchObject({ status: 'ignored', transactionId: null, movement: null });
 
     // Con la preferencia en "confirmed", lo importado queda confirmado.
     await http()
@@ -230,7 +263,9 @@ describe('importación por mail', () => {
       status: string;
       receivedAt: string;
     }[];
-    const row = before.find((i) => i.status === 'ignored' && i.receivedAt === received.toISOString());
+    const row = before.find(
+      (i) => i.status === 'ignored' && i.receivedAt === received.toISOString(),
+    );
     expect(row).toBeTruthy();
 
     await http().post(`/api/mail/imports/${row!.id}/retry`).set(auth).expect(202);

@@ -28,7 +28,11 @@ export interface Mailbox {
   createdAt: string;
 }
 
-export const IMPORT_STATUSES = ['imported', 'ignored', 'failed'] as const;
+/**
+ * `pending_assignment`: el aviso se leyó pero no tiene dónde ir (un consumo con tarjeta que no está
+ * cargada, o un débito sin cuenta). Queda en la lista hasta que el usuario lo asigna o lo descarta.
+ */
+export const IMPORT_STATUSES = ['imported', 'ignored', 'failed', 'pending_assignment'] as const;
 export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
 /** El mail de donde salió un movimiento, para compararlo con lo que se cargó. */
@@ -43,6 +47,20 @@ export interface TransactionOrigin {
   excerpt: string | null;
 }
 
+/** Lo que leyó la plantilla de un aviso sin destino todavía. */
+export interface PendingMovement {
+  type: 'income' | 'expense';
+  /** String decimal con punto. */
+  amount: string;
+  currency: 'ARS' | 'USD';
+  description: string;
+  /** ISO. */
+  occurredAt: string;
+  /** Últimos 4 de la tarjeta del aviso; null si es un débito. */
+  cardLastFour: string | null;
+  destinationCbu: string | null;
+}
+
 export interface ImportedEmail {
   id: string;
   mailboxId: string;
@@ -53,7 +71,15 @@ export interface ImportedEmail {
   /** Por qué se ignoró o falló. */
   detail: string | null;
   transactionId: string | null;
+  /** Solo en `pending_assignment`: el movimiento que espera destino. */
+  movement: PendingMovement | null;
 }
+
+export const assignImportSchema = z.object({
+  accountId: z.uuid('Elegí una cuenta'),
+  creditCardId: z.uuid().nullable().optional(),
+});
+export type AssignImportInput = z.input<typeof assignImportSchema>;
 
 /**
  * Bancos y tipos de aviso que la app lee. `supported: false` = todavía no hay plantilla

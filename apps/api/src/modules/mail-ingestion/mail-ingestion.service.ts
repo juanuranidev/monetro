@@ -1,13 +1,15 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type {
+  AssignImportInput,
   ConnectMailboxInput,
   ImportedEmail,
   ImportStatus,
   Mailbox,
+  PendingMovement,
   TransactionOrigin,
   UpdateMailboxInput,
 } from '@monetro/shared';
-import { connectMailboxSchema } from '@monetro/shared';
+import { assignImportSchema, connectMailboxSchema } from '@monetro/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
@@ -207,7 +209,68 @@ export class MailIngestionService implements OnApplicationBootstrap {
       status: r.status,
       detail: r.detail,
       transactionId: r.transactionId,
+      movement: r.movement ?? null,
     }));
+  }
+
+  /**
+   * Asigna un aviso pendiente a una cuenta (débito) o a una tarjeta (crédito) y crea el movimiento.
+   * Reclama el aviso antes de crear el movimiento: dos asignaciones a la vez no crean dos.
+   */
+  async assignImport(userId: string, id: string, input: AssignImportInput) {
+    const body = assignImportSchema.parse(input);
+    const row = await this.pendingImport(userId, id);
+    const movement = row.movement;
+    if (movement.cardLastFour && !body.creditCardId)
+      throw new DomainError('VALIDATION_ERROR', 'Es un consumo con tarjeta: elegí la tarjeta');
+    if (!movement.cardLastFour && body.creditCardId)
+      throw new DomainError('VALIDATION_ERROR', 'Es un débito: va a una cuenta, no a una tarjeta');
+    const target = await this.accounts.getPostableAccount(userId, {
+      accountId: body.accountId,
+      creditCardId: body.creditCardId ?? null,
+    });
+    const claimed = await this.db
+      .update(importedEmails)
+      .set({ status: 'imported', detail: null })
+      .where(and(eq(importedEmails.id, id), eq(importedEmails.status, 'pending_assignment')))
+      .returning({ id: importedEmails.id });
+    if (!claimed.length) throw new DomainError('NOT_FOUND', 'Aviso no encontrado o ya asignado');
+    try {
+      const tx = await this.createMovement(userId, movement, {
+        accountId: target.accountId,
+        creditCardId: target.creditCardId,
+      });
+      await this.db
+        .update(importedEmails)
+        .set({ transactionId: tx.id, movement: null })
+        .where(eq(importedEmails.id, id));
+      return tx;
+    } catch (e) {
+      await this.db
+        .update(importedEmails)
+        .set({ status: 'pending_assignment', detail: (e as Error).message })
+        .where(eq(importedEmails.id, id));
+      throw e;
+    }
+  }
+
+  /** Descarta un aviso pendiente: no crea movimiento y deja de aparecer como pendiente. */
+  async discardImport(userId: string, id: string) {
+    await this.pendingImport(userId, id);
+    await this.db
+      .update(importedEmails)
+      .set({ status: 'ignored', detail: 'Descartado por el usuario', movement: null })
+      .where(and(eq(importedEmails.id, id), eq(importedEmails.status, 'pending_assignment')));
+  }
+
+  private async pendingImport(userId: string, id: string) {
+    const [row] = await this.db
+      .select()
+      .from(importedEmails)
+      .where(and(eq(importedEmails.id, id), eq(importedEmails.userId, userId)));
+    if (!row || row.status !== 'pending_assignment' || !row.movement)
+      throw new DomainError('NOT_FOUND', 'Aviso no encontrado o ya resuelto');
+    return { ...row, movement: row.movement };
   }
 
   /**
@@ -317,10 +380,11 @@ export class MailIngestionService implements OnApplicationBootstrap {
       status: ImportStatus,
       detail: string | null,
       transactionId: string | null = null,
+      movement: PendingMovement | null = null,
     ) =>
       this.db
         .update(importedEmails)
-        .set({ status, detail, transactionId })
+        .set({ status, detail, transactionId, movement })
         .where(eq(importedEmails.id, claimed.id));
 
     const parser = (await this.activeParsers()).find((p) => p.canParse(mail));
@@ -328,29 +392,63 @@ export class MailIngestionService implements OnApplicationBootstrap {
     try {
       const parsed = parser.parse(mail);
       if (!parsed) return record('ignored', 'No es un aviso de movimiento');
-      const card = parsed.cardLastFour
-        ? await this.accounts.findCardByLastFour(mailbox.userId, parsed.cardLastFour)
-        : null;
-      const { importMode } = await this.users.getSettings(mailbox.userId);
-      // Consumo de tarjeta sin tarjeta conocida: no mueve el saldo; queda pendiente hasta asignarla.
-      const missingCard = parsed.cardLastFour !== null && !card;
-      const tx = await this.transactions.createFromImport(
-        mailbox.userId,
-        {
-          ...parsed,
-          accountId: card?.accountId ?? mailbox.defaultAccountId,
-          creditCardId: card?.id ?? null,
-        },
-        missingCard ? 'pending_review' : importMode,
-      );
-      return record(
-        'imported',
-        missingCard ? `Falta asignar la tarjeta terminada en ${parsed.cardLastFour}` : null,
-        tx.id,
-      );
+      const movement: PendingMovement = {
+        type: parsed.type,
+        amount: parsed.amount,
+        currency: parsed.currency,
+        description: parsed.description,
+        occurredAt: parsed.occurredAt.toISOString(),
+        cardLastFour: parsed.cardLastFour,
+        destinationCbu: parsed.destinationCbu ?? null,
+      };
+      // Consumo con tarjeta: va a los movimientos de esa tarjeta. Si la tarjeta no está cargada,
+      // el aviso queda pendiente hasta que el usuario la asigne o lo descarte.
+      if (parsed.cardLastFour) {
+        const card = await this.accounts.findCardByLastFour(mailbox.userId, parsed.cardLastFour);
+        if (!card)
+          return record(
+            'pending_assignment',
+            `Falta asignar la tarjeta terminada en ${parsed.cardLastFour}`,
+            null,
+            movement,
+          );
+        const tx = await this.createMovement(mailbox.userId, movement, {
+          accountId: card.accountId,
+          creditCardId: card.id,
+        });
+        return record('imported', null, tx.id);
+      }
+      // Débito: va a la cuenta de la casilla, donde se realizó.
+      const tx = await this.createMovement(mailbox.userId, movement, {
+        accountId: mailbox.defaultAccountId,
+        creditCardId: null,
+      });
+      return record('imported', null, tx.id);
     } catch (e) {
       return record('failed', (e as Error).message);
     }
+  }
+
+  /** Crea el movimiento de un aviso según la preferencia del usuario (pendiente o confirmado). */
+  private async createMovement(
+    userId: string,
+    m: PendingMovement,
+    target: { accountId: string; creditCardId: string | null },
+  ) {
+    const { importMode } = await this.users.getSettings(userId);
+    return this.transactions.createFromImport(
+      userId,
+      {
+        type: m.type,
+        amount: m.amount,
+        currency: m.currency,
+        description: m.description,
+        occurredAt: new Date(m.occurredAt),
+        destinationCbu: m.destinationCbu,
+        ...target,
+      },
+      importMode,
+    );
   }
 
   private async alreadyImported(userId: string, messageId: string) {
