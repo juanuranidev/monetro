@@ -68,22 +68,44 @@ describe('tutoriales por usuario', () => {
   });
 
   it('arranca con el equivalente en dólares apagado y cambia solo lo que se envía', async () => {
-    await http()
-      .get('/api/users/me/settings')
-      .set(auth)
-      .expect(200, { importMode: 'pending_review', showUsdEquivalent: false });
+    await http().get('/api/users/me/settings').set(auth).expect(200, {
+      importMode: 'pending_review',
+      showUsdEquivalent: false,
+      dateFormat: 'dd mmm yyyy',
+    });
 
     await http()
       .patch('/api/users/me/settings')
       .set(auth)
       .send({ showUsdEquivalent: true })
-      .expect(200, { importMode: 'pending_review', showUsdEquivalent: true });
+      .expect(200, {
+        importMode: 'pending_review',
+        showUsdEquivalent: true,
+        dateFormat: 'dd mmm yyyy',
+      });
 
     await http()
       .patch('/api/users/me/settings')
       .set(auth)
       .send({ importMode: 'confirmed' })
-      .expect(200, { importMode: 'confirmed', showUsdEquivalent: true });
+      .expect(200, { importMode: 'confirmed', showUsdEquivalent: true, dateFormat: 'dd mmm yyyy' });
+  });
+
+  it('guarda el formato de fecha elegido y solo acepta los de la lista', async () => {
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ dateFormat: 'dd/mm/yyyy' })
+      .expect(200);
+    await http()
+      .get('/api/users/me/settings')
+      .set(auth)
+      .expect(200, { importMode: 'confirmed', showUsdEquivalent: true, dateFormat: 'dd/mm/yyyy' });
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ dateFormat: 'mm/dd/yyyy' })
+      .expect(400);
   });
 
   it('rechaza valores inválidos', async () => {

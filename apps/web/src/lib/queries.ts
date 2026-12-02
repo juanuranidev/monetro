@@ -31,6 +31,7 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from './api';
+import { setDateFormat } from './format';
 import { closeRefreshAnimation, openRefreshAnimation } from './refresh-animation';
 
 export const accountsQuery = queryOptions({
@@ -139,7 +140,11 @@ export function useApiMutation<V, R = unknown>(
 
 export const settingsQuery = queryOptions({
   queryKey: ['settings'],
-  queryFn: () => api<UserSettings>('/users/me/settings'),
+  queryFn: async () => {
+    const settings = await api<UserSettings>('/users/me/settings');
+    setDateFormat(settings.dateFormat);
+    return settings;
+  },
 });
 
 export const mailboxesQuery = queryOptions({

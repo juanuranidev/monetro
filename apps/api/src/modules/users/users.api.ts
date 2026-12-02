@@ -55,6 +55,7 @@ export class UsersApi {
       .select({
         importMode: users.importMode,
         showUsdEquivalent: users.showUsdEquivalent,
+        dateFormat: users.dateFormat,
       })
       .from(users)
       .where(eq(users.id, id));
@@ -64,9 +65,7 @@ export class UsersApi {
 
   /** Cambia solo las preferencias que vienen en el body. */
   async updateSettings(id: string, input: UpdateUserSettingsInput): Promise<UserSettings> {
-    const changes = Object.fromEntries(
-      Object.entries(input).filter(([, v]) => v !== undefined),
-    );
+    const changes = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
     await this.db
       .update(users)
       .set({ ...changes, updatedAt: new Date() })

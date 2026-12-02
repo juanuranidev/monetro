@@ -1,12 +1,13 @@
-import type { UpdateUserSettingsInput } from '@monetro/shared';
+import type { DateFormat, UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Coins, GraduationCap } from '@/components/icons';
+import { CalendarClock, Coins, GraduationCap } from '@/components/icons';
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
-import { formatMoney } from '@/lib/format';
+import { formatDate, formatMoney, todayInput } from '@/lib/format';
 import { dollarRateQuery, settingsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { TutorialsPreference } from '@/features/tutorial/tutorials-card';
@@ -14,9 +15,19 @@ import { TutorialsPreference } from '@/features/tutorial/tutorials-card';
 /** Monto de ejemplo para la vista previa: un movimiento de supermercado. */
 const SAMPLE_ARS = '1500';
 
+/** Formatos de fecha que se ofrecen. Todos muestran día, mes y año, en ese orden. */
+const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string }[] = [
+  { value: 'dd mmm yyyy', label: '02 dic 2026' },
+  { value: 'dd/mm/yyyy', label: '02/12/2026' },
+  { value: 'dd-mm-yyyy', label: '02-12-2026' },
+  { value: 'dd.mm.yyyy', label: '02.12.2026' },
+  { value: 'dd mm yyyy', label: '02 12 2026' },
+];
+
 /** Opciones de preferencias: el menú de la izquierda. Para agregar una, sumá una entrada acá. */
 const SECTIONS = [
   { key: 'montos', label: 'Montos', icon: Coins },
+  { key: 'fechas', label: 'Fechas', icon: CalendarClock },
   { key: 'tutoriales', label: 'Tutoriales', icon: GraduationCap },
 ] as const;
 
@@ -50,6 +61,7 @@ export function PreferencesTab() {
         </nav>
         <div className="min-w-0">
           {selected === 'montos' && <MontosPreference />}
+          {selected === 'fechas' && <DatePreference />}
           {selected === 'tutoriales' && <TutorialsPreference />}
         </div>
       </CardContent>
@@ -123,6 +135,67 @@ function MontosPreference() {
               : 'Todavía no hay cotización del dólar: el equivalente aparece cuando la haya.'
             : 'Con la opción apagada, los montos solo se muestran en pesos.'}
         </p>
+      </section>
+    </div>
+  );
+}
+
+/** Opción "Fechas": cómo se muestra la fecha de los movimientos (siempre día, mes y año). */
+function DatePreference() {
+  const { data: settings } = useQuery(settingsQuery);
+  const save = useApiMutation(
+    (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
+    [['settings']],
+    'Preferencia guardada',
+  );
+  const current = settings?.dateFormat ?? 'dd mmm yyyy';
+  const today = todayInput();
+
+  return (
+    <div className="grid gap-8">
+      <div className="grid gap-1.5">
+        <h3 className="text-base font-semibold">Fechas</h3>
+        <p className="text-sm text-muted-foreground">
+          Cómo se muestra la fecha de cada movimiento. Siempre va primero el día, después el mes y
+          al final el año.
+        </p>
+      </div>
+
+      <section className="grid gap-3">
+        <Label>Formato</Label>
+        <div className="flex flex-wrap gap-2">
+          {DATE_FORMAT_OPTIONS.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              variant={current === option.value ? 'default' : 'outline'}
+              aria-pressed={current === option.value}
+              disabled={!settings || save.isPending}
+              onClick={() => save.mutate({ dateFormat: option.value })}
+              className="tabular-nums"
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-3 border-t pt-6">
+        <div className="grid gap-1">
+          <h4 className="text-sm font-medium">Vista previa</h4>
+          <p className="text-xs text-muted-foreground">
+            Así se ve la fecha de un movimiento de hoy con la opción elegida.
+          </p>
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/40 px-4 py-3">
+          <div className="grid min-w-0 gap-0.5">
+            <span className="truncate text-sm font-medium">Supermercado</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{formatDate(today)}</span>
+          </div>
+          <span className="text-sm font-medium text-negative tabular-nums">
+            −{formatMoney(SAMPLE_ARS, 'ARS')}
+          </span>
+        </div>
       </section>
     </div>
   );

@@ -1,10 +1,6 @@
 import { z } from 'zod';
 
-export const emailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email('Ingresá un email válido'));
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email('Ingresá un email válido'));
 
 export const registerSchema = z.object({
   name: z
@@ -61,10 +57,24 @@ export interface UserProfile {
 
 /** Qué hacer con los movimientos que llegan por mail. */
 export const IMPORT_MODES = ['pending_review', 'confirmed'] as const;
+/**
+ * Cómo se muestra la fecha de los movimientos. Siempre día, mes y año, en ese orden.
+ * El valor es el patrón mismo: "dd" día, "mm" mes en número, "mmm" mes abreviado, "yyyy" año.
+ */
+export const DATE_FORMATS = [
+  'dd mmm yyyy',
+  'dd/mm/yyyy',
+  'dd-mm-yyyy',
+  'dd.mm.yyyy',
+  'dd mm yyyy',
+] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+
 export const userSettingsSchema = z.object({
   importMode: z.enum(IMPORT_MODES),
   /** Muestra debajo de cada monto en pesos su equivalente en dólares (cotización del día). */
   showUsdEquivalent: z.boolean(),
+  dateFormat: z.enum(DATE_FORMATS),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 
