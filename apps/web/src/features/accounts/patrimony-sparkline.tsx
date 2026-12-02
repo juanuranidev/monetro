@@ -8,8 +8,8 @@ import { yearlyDataQuery } from '@/lib/queries';
 /**
  * Patrimonio mes a mes del año en curso: saldo de las cuentas no excluidas, en pesos (las cuentas en
  * dólares se convierten). Es el mismo dato que la card "Evolución del capital" del dashboard, sin
- * ejes ni etiquetas: la línea y un sombreado verde debajo. La línea es verde si el año va para arriba
- * y rosa si baja.
+ * ejes ni etiquetas: la línea y un sombreado verde debajo. La línea es siempre verde; la dirección
+ * del año queda en el texto alternativo.
  */
 export function PatrimonySparkline() {
   const today = todayInput();
@@ -28,7 +28,7 @@ export function PatrimonySparkline() {
 
   const up = points.at(-1)!.balance >= points[0]!.balance;
   const config = {
-    balance: { label: 'Patrimonio', color: up ? 'var(--positive)' : 'var(--negative)' },
+    balance: { label: 'Patrimonio', color: 'var(--positive)' },
   } satisfies ChartConfig;
 
   return (

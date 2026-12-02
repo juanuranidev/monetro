@@ -47,6 +47,13 @@ export type UpdateTransactionInput = z.input<typeof updateTransactionSchema>;
 export const confirmPendingSchema = z.object({ ids: z.array(z.uuid()).min(1).max(100) });
 export type ConfirmPendingInput = z.input<typeof confirmPendingSchema>;
 
+/** Asignar (o quitar, con null) la categoría a varios movimientos a la vez. */
+export const setCategorySchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(100),
+  categoryId: z.uuid().nullable(),
+});
+export type SetCategoryInput = z.input<typeof setCategorySchema>;
+
 /** Nivelar: el saldo real que informa el banco, puede ser negativo (descubierto). La diferencia la calcula la API, no el cliente. */
 export const adjustBalanceSchema = z.object({
   bankBalance: z

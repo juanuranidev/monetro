@@ -8,6 +8,7 @@ import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,6 +69,19 @@ export function TransactionList({
   const openDialog = useOpenDialog();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
+  // Movimientos marcados para cambiarles la categoría de una vez.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const selectedIds = transactions.filter((t) => selected.has(t.id)).map((t) => t.id);
+  const allSelected = transactions.length > 0 && selectedIds.length === transactions.length;
+  const setCategory = useApiMutation(
+    (categoryId: string | null) =>
+      api<{ updated: number }>('/transactions/set-category', {
+        method: 'POST',
+        body: { ids: selectedIds, categoryId },
+      }),
+    [['transactions'], ['dashboard']],
+    'Categoría actualizada',
+  );
   // Pendientes que se ven en esta lista (la página actual del listado).
   const pendingIds = transactions.filter((t) => t.status === 'pending_review').map((t) => t.id);
   const confirmAll = useApiMutation(
@@ -102,6 +116,45 @@ export function TransactionList({
     <>
       <Card className="gap-0 overflow-hidden py-0">
         {header}
+        {selectedIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-2.5 text-sm">
+            <span>
+              {selectedIds.length === 1 ? '1 seleccionado' : `${selectedIds.length} seleccionados`}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" disabled={setCategory.isPending}>
+                    Asignar categoría
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-80">
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setCategory.mutate(null, { onSuccess: () => setSelected(new Set()) })
+                    }
+                  >
+                    Sin categoría
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {categories.map((c) => (
+                    <DropdownMenuItem
+                      key={c.id}
+                      onSelect={() =>
+                        setCategory.mutate(c.id, { onSuccess: () => setSelected(new Set()) })
+                      }
+                    >
+                      {c.emoji} {c.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        )}
         {pendingIds.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-warning/[0.04] px-5 py-2.5 text-sm">
             <span className="text-muted-foreground">
@@ -118,7 +171,16 @@ export function TransactionList({
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-5">Fecha</TableHead>
+                <TableHead className="w-10 pl-5">
+                  <Checkbox
+                    aria-label="Seleccionar todos los movimientos de la lista"
+                    checked={allSelected}
+                    onCheckedChange={(checked) =>
+                      setSelected(checked ? new Set(transactions.map((t) => t.id)) : new Set())
+                    }
+                  />
+                </TableHead>
+                <TableHead>Fecha</TableHead>
                 <TableHead>Descripción</TableHead>
                 <TableHead className="text-center">Monto</TableHead>
                 <TableHead>Categoría</TableHead>
@@ -138,7 +200,21 @@ export function TransactionList({
                 const pending = t.status === 'pending_review';
                 return (
                   <TableRow key={t.id} className={cn(pending && 'bg-warning/[0.04]')}>
-                    <TableCell className="pl-5 tabular-nums text-muted-foreground">
+                    <TableCell className="pl-5">
+                      <Checkbox
+                        aria-label={`Seleccionar ${t.description}`}
+                        checked={selected.has(t.id)}
+                        onCheckedChange={(checked) =>
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (checked) next.add(t.id);
+                            else next.delete(t.id);
+                            return next;
+                          })
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
                       {formatDate(day)}
                     </TableCell>
                     <TableCell className={fullDescriptions ? 'min-w-[240px]' : 'max-w-[300px]'}>

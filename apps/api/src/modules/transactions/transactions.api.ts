@@ -329,6 +329,18 @@ export class TransactionsApi {
     return { confirmed };
   }
 
+  /** Cambia la categoría de varios movimientos del usuario. Los ajenos se saltean. */
+  async setCategory(userId: string, ids: string[], categoryId: string | null) {
+    if (categoryId) await this.categories.assertOwned(userId, categoryId);
+    let updated = 0;
+    for (const id of ids) {
+      if (!(await this.repo.find(userId, id))) continue;
+      await this.update(userId, id, { categoryId });
+      updated++;
+    }
+    return { updated };
+  }
+
   /**
    * Aplica una regla a todos los movimientos que ya existen y coinciden. A pedido del usuario:
    * acá sí pisa la categoría y la descripción que tuvieran. Devuelve cuántos cambió.

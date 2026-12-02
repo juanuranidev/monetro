@@ -72,6 +72,45 @@ describe('cuentas, categorías y movimientos', () => {
     expect(list.items.every((t: { status: string }) => t.status === 'confirmed')).toBe(true);
   });
 
+  it('asigna o quita la categoría de varios movimientos a la vez', async () => {
+    const api = as(await signUp('categorias-masivo'));
+    const account = (
+      await api
+        .post('/api/accounts', { name: 'Masivo', currency: 'ARS', initialBalance: '0' })
+        .expect(201)
+    ).body;
+    const base = {
+      type: 'expense',
+      amount: '10',
+      currency: 'ARS',
+      description: 'Compra',
+      occurredAt: '2026-11-20T12:00:00-03:00',
+      accountId: account.id,
+    };
+    const a = (await api.post('/api/transactions', base).expect(201)).body;
+    const b = (await api.post('/api/transactions', base).expect(201)).body;
+    const [category] = (await api.get('/api/categories')).body;
+
+    const set = await api
+      .post('/api/transactions/set-category', { ids: [a.id, b.id], categoryId: category.id })
+      .expect(200);
+    expect(set.body).toEqual({ updated: 2 });
+    const list = (await api.get(`/api/transactions?accountId=${account.id}`).expect(200)).body;
+    expect(list.items.every((t: { categoryId: string }) => t.categoryId === category.id)).toBe(
+      true,
+    );
+
+    await api.post('/api/transactions/set-category', { ids: [a.id], categoryId: null }).expect(200);
+    const after = (await api.get(`/api/transactions?accountId=${account.id}`).expect(200)).body;
+    expect(after.items.find((t: { id: string }) => t.id === a.id).categoryId).toBeNull();
+
+    // Una categoría de otro usuario no se puede asignar.
+    const foreign = (await as(otherAuth).get('/api/categories')).body[0];
+    await api
+      .post('/api/transactions/set-category', { ids: [a.id], categoryId: foreign.id })
+      .expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));
+  });
+
   it('cada usuario arranca con sus categorías y no repite nombres', async () => {
     const { body } = await as(auth).get('/api/categories').expect(200);
     expect(body.map((c: { name: string }) => c.name)).toContain('Supermercado');

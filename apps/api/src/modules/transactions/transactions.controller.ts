@@ -4,6 +4,8 @@ import {
   adjustBalanceSchema,
   type ConfirmPendingInput,
   confirmPendingSchema,
+  type SetCategoryInput,
+  setCategorySchema,
   type CreateTransactionInput,
   createTransactionSchema,
   type ListTransactionsQuery,
@@ -60,6 +62,15 @@ export class TransactionsController {
     @Body({ schema: confirmPendingSchema }) body: ConfirmPendingInput,
   ) {
     return this.transactions.confirmPending(userId, body.ids);
+  }
+
+  @Post('set-category')
+  @HttpCode(200)
+  setCategory(
+    @UserId() userId: string,
+    @Body({ schema: setCategorySchema }) body: SetCategoryInput,
+  ) {
+    return this.transactions.setCategory(userId, body.ids, body.categoryId);
   }
 
   @Get(':id/details')
