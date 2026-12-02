@@ -87,17 +87,15 @@ describe('bancos', () => {
     const res = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import/preview')
       .set(auth)
-      .field('bankId', galicia.id)
       .field('accountId', account.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(400);
-    expect(res.body.error.message).toContain('Galicia');
+    expect(res.body.error.message).toBe(
+      'Este banco todavía no tiene plantilla de plazos fijos, cargalo a mano.',
+    );
   });
 
-  it('la cuenta de origen tiene que ser de ese banco', async () => {
-    const santander = (await get(auth, '/api/banks')).body.find(
-      (b: { slug: string }) => b.slug === 'santander',
-    );
+  it('una cuenta sin banco no se importa: el banco sale de la cuenta', async () => {
     const sinBanco = (
       await post(auth, '/api/accounts', { name: 'Efectivo', currency: 'ARS', initialBalance: '0' }).expect(
         201,
@@ -106,11 +104,10 @@ describe('bancos', () => {
     const res = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import/preview')
       .set(auth)
-      .field('bankId', santander.id)
       .field('accountId', sinBanco.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(400);
-    expect(res.body.error.message).toBe('La cuenta de origen no es de ese banco');
+    expect(res.body.error.message).toBe('Esta cuenta no tiene banco: cargalo a mano.');
   });
 
   it('no deja usar un banco ajeno al crear una cuenta', async () => {

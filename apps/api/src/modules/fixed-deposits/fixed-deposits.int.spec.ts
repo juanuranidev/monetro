@@ -212,7 +212,7 @@ describe('plazos fijos', () => {
     const preview = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import/preview')
       .set(auth)
-      .field('bankId', santanderId).field('accountId', account.id)
+      .field('accountId', account.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(201);
     expect(preview.body.errors).toEqual([]);
@@ -223,7 +223,7 @@ describe('plazos fijos', () => {
     const imported = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import')
       .set(auth)
-      .field('bankId', santanderId).field('accountId', account.id)
+      .field('accountId', account.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(201);
     expect(imported.body).toEqual({ created: 2, skipped: 0 });
@@ -233,7 +233,7 @@ describe('plazos fijos', () => {
     const again = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import')
       .set(auth)
-      .field('bankId', santanderId).field('accountId', account.id)
+      .field('accountId', account.id)
       .attach('file', fixture('tenencia-ejemplo.xlsx'))
       .expect(201);
     expect(again.body).toEqual({ created: 0, skipped: 2 });
@@ -247,7 +247,7 @@ describe('plazos fijos', () => {
     const preview = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import/preview')
       .set(auth)
-      .field('bankId', santanderId).field('accountId', account.id)
+      .field('accountId', account.id)
       .attach('file', fixture('tenencia-con-error.xlsx'))
       .expect(201);
     expect(preview.body.errors).toEqual([{ line: 5, message: 'No pude leer fecha de vencimiento' }]);
@@ -255,7 +255,7 @@ describe('plazos fijos', () => {
     const rejected = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import')
       .set(auth)
-      .field('bankId', santanderId).field('accountId', account.id)
+      .field('accountId', account.id)
       .attach('file', fixture('tenencia-con-error.xlsx'))
       .expect(400);
     expect(rejected.body.error.code).toBe('VALIDATION_ERROR');

@@ -123,7 +123,7 @@ export class BanksApi implements OnApplicationBootstrap {
     if (!bank.fixedDepositImport) {
       throw new DomainError(
         'VALIDATION_ERROR',
-        `Todavía no podemos importar plazos fijos de ${bank.name}. Elegí un banco disponible.`,
+        'Este banco todavía no tiene plantilla de plazos fijos, cargalo a mano.',
       );
     }
     return bank;

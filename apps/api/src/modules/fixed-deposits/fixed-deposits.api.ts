@@ -272,14 +272,17 @@ export class FixedDepositsApi {
 
   /** Vista previa de un archivo de Santander: no crea nada. */
   async previewImport(userId: string, file: Buffer, fields: unknown): Promise<FixedDepositImportPreview> {
-    const { bankId, accountId } = fixedDepositImportFieldsSchema.parse(fields);
-    // Primero el banco: solo se procesa lo que tiene plantilla. Después, que la cuenta sea de ese banco.
-    const bank = await this.banks.assertFixedDepositImport(userId, bankId);
-    const parse = FIXED_DEPOSIT_PARSERS[bank.slug ?? ""];
-    if (!parse) throw new DomainError("VALIDATION_ERROR", `No hay plantilla de plazos fijos para ${bank.name}`);
+    const { accountId } = fixedDepositImportFieldsSchema.parse(fields);
+    // El banco es el de la cuenta de origen: si no tiene banco o no tiene plantilla, no se importa.
     const listed = (await this.accounts.listAccounts(userId)).find((a) => a.id === accountId);
-    if (!listed || listed.bankId !== bankId) {
-      throw new DomainError("VALIDATION_ERROR", "La cuenta de origen no es de ese banco");
+    if (!listed) throw notFound();
+    if (!listed.bankId) {
+      throw new DomainError('VALIDATION_ERROR', 'Esta cuenta no tiene banco: cargalo a mano.');
+    }
+    const bank = await this.banks.assertFixedDepositImport(userId, listed.bankId);
+    const parse = FIXED_DEPOSIT_PARSERS[bank.slug ?? ''];
+    if (!parse) {
+      throw new DomainError('VALIDATION_ERROR', 'Este banco todavía no tiene plantilla de plazos fijos, cargalo a mano.');
     }
     const account = await this.accounts.getPostableAccount(userId, { accountId, creditCardId: null });
     const rows = await readRows(file);
