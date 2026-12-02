@@ -1,6 +1,6 @@
 import { RULE_ACTION_LABELS, type TransactionDetails } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Search } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Search } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

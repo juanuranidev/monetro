@@ -15,7 +15,7 @@ import {
   Wallet,
   WalletCards,
   Workflow,
-} from 'lucide-react';
+} from '@/components/icons';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import {
   Command,

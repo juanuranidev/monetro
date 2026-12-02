@@ -1,7 +1,7 @@
 import { LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, CreditCard, FileSpreadsheet, ListOrdered, Plus } from 'lucide-react';
+import { ArrowLeft, CreditCard, FileSpreadsheet, ListOrdered, Plus } from '@/components/icons';
 import { useState } from 'react';
 import { MonthPicker } from '@/components/month-picker';
 import { EmptyState } from '@/components/page-header';

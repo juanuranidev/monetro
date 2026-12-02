@@ -1,7 +1,7 @@
 import type { RecurringExpense, RecurringOccurrence } from '@monetro/shared';
 import { CURRENCIES, LABELS, todayInBuenosAires } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, Check, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Money } from '@/components/money';

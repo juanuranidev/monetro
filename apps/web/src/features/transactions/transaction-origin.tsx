@@ -1,6 +1,6 @@
 import type { Transaction, TransactionOrigin as Origin } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, Mail, PencilLine, Scale } from 'lucide-react';
+import { ExternalLink, Mail, PencilLine, Scale } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';

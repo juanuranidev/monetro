@@ -1,6 +1,6 @@
 import type { Account } from '@monetro/shared';
 import { useNavigate } from '@tanstack/react-router';
-import { CreditCard, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { CreditCard, MoreHorizontal, Pencil, Trash2 } from '@/components/icons';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';

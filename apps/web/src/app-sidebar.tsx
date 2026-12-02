@@ -17,7 +17,7 @@ import {
   Tags,
   WalletCards,
   Workflow,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';

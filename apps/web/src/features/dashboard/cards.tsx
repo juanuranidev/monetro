@@ -11,7 +11,7 @@ import {
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, CheckCheck } from 'lucide-react';
+import { ArrowRight, CheckCheck } from '@/components/icons';
 import { type ReactNode, useState } from 'react';
 import {
   Area,

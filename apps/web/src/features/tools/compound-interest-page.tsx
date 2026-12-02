@@ -6,7 +6,7 @@ import {
   simulateCompoundInterestSchema,
 } from '@monetro/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { TrendingUp } from 'lucide-react';
+import { TrendingUp } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { EmptyState, PageHeader } from '@/components/page-header';

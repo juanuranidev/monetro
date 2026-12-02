@@ -1,4 +1,4 @@
-import { Mail, ServerCog, WalletCards } from 'lucide-react';
+import { Mail, ServerCog, WalletCards } from '@/components/icons';
 import type { ReactNode } from 'react';
 import { ThemeToggle } from '@/components/theme-toggle';
 

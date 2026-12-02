@@ -1,5 +1,5 @@
 import type { CompoundInterestSimulation, Currency } from '@monetro/shared';
-import { Info } from 'lucide-react';
+import { Info } from '@/components/icons';
 import { type ReactNode } from 'react';
 import {
   Area,

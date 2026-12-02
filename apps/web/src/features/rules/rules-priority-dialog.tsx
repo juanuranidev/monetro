@@ -28,7 +28,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GripVertical } from 'lucide-react';
+import { GripVertical } from '@/components/icons';
 import { useState } from 'react';
 import { SelectField } from '@/components/select-field';
 import {

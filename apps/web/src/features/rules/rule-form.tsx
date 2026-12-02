@@ -12,7 +12,7 @@ import {
   TRANSACTION_TYPES,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react';
+import { Plus, X } from '@/components/icons';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { FormActions } from '@/components/form-dialog';

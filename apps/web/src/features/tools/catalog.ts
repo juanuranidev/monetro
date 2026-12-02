@@ -1,4 +1,4 @@
-import { TrendingUp } from 'lucide-react';
+import { TrendingUp } from '@/components/icons';
 
 /** Herramientas disponibles. Cada una tiene su pantalla (ruta) y su subitem en la sidebar. */
 export const TOOLS = [

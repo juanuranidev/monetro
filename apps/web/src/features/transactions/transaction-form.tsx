@@ -9,7 +9,7 @@ import {
   transactionStatusSchema,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@/components/icons';
 import { useEffect, useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';

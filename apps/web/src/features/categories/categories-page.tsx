@@ -1,6 +1,6 @@
 import type { Category, CategoryUsage } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { MoreHorizontal, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, Tags, Trash2 } from '@/components/icons';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState, PageHeader } from '@/components/page-header';

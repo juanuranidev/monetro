@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { currentMonth, formatMonth, shiftMonth } from '@/lib/format';
 import { cn } from '@/lib/utils';

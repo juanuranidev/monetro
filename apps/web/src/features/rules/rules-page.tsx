@@ -9,7 +9,7 @@ import {
   Trash2,
   Wand2,
   Workflow,
-} from 'lucide-react';
+} from '@/components/icons';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';

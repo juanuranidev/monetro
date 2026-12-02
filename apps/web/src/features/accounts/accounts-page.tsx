@@ -1,7 +1,7 @@
 import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Info, Plus, WalletCards } from 'lucide-react';
+import { Info, Plus, WalletCards } from '@/components/icons';
 import { Money } from '@/components/money';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';

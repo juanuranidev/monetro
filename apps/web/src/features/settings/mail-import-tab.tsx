@@ -8,7 +8,7 @@ import {
   type UserSettings,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Mail, MoreHorizontal, Plus, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
+import { Mail, MoreHorizontal, Plus, RefreshCw, RotateCw, Trash2 } from '@/components/icons';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';

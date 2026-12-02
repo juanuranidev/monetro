@@ -13,7 +13,7 @@ import {
   LABELS,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { LayoutGrid, Pencil, Plus, RotateCcw, WalletCards } from 'lucide-react';
+import { LayoutGrid, Pencil, Plus, RotateCcw, WalletCards } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';

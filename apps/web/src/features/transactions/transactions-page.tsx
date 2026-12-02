@@ -1,6 +1,6 @@
 import type { TransactionType } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ListOrdered, Plus, Search } from 'lucide-react';
+import { ListOrdered, Plus, Search } from '@/components/icons';
 import { useState } from 'react';
 import { MonthPicker } from '@/components/month-picker';
 import { EmptyState, PageHeader } from '@/components/page-header';

@@ -1,6 +1,6 @@
 import type { UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Coins, GraduationCap } from 'lucide-react';
+import { Coins, GraduationCap } from '@/components/icons';
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';

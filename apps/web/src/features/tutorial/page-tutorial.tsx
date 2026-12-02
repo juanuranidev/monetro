@@ -1,6 +1,6 @@
 import { TUTORIAL_KEYS, type TutorialKey } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Lightbulb, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Lightbulb, X } from '@/components/icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';

@@ -5,7 +5,7 @@ import {
   type DashboardCardKey,
   type DashboardLayout,
 } from '@monetro/shared';
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, X } from '@/components/icons';
 import { motion, useReducedMotion } from 'motion/react';
 import { type ReactNode, useSyncExternalStore } from 'react';
 import { GridLayout, useContainerWidth } from 'react-grid-layout';

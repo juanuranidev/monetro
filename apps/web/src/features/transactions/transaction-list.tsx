@@ -1,6 +1,6 @@
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Coins, Eye, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Coins, Eye, MoreHorizontal, Pencil, Trash2 } from '@/components/icons';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';

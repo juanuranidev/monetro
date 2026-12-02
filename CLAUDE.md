@@ -32,7 +32,7 @@ Desarrollo:
 - **Geist** (`@fontsource-variable/geist`, sin Google Fonts), base de 14 px, números tabulares. Los montos destacados usan `<Money>` (NumberFlow).
 - Cuentas y categorías tienen emoji (`EmojiPicker` con una lista curada, sin descargas externas).
 - Altas y ediciones abren un diálogo global (`useOpenDialog`), que se usa desde las páginas, la sidebar y el buscador.
-- Íconos: lucide. Radio base 8 px.
+- Íconos: Tabler (`@tabler/icons-react`, MIT), reexportados desde `apps/web/src/components/icons.ts`. Radio base 8 px.
 
 ## Casos de uso del MVP
 

@@ -1,7 +1,7 @@
 import type { FixedDeposit, FixedDepositStatus } from '@monetro/shared';
 import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Coins, Eye, MoreHorizontal, PiggyBank, Plus, Trash2, Upload } from 'lucide-react';
+import { Coins, Eye, MoreHorizontal, PiggyBank, Plus, Trash2, Upload } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { Money } from '@/components/money';
 import { EmptyState, PageHeader } from '@/components/page-header';
