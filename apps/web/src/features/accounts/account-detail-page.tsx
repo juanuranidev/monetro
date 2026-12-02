@@ -1,4 +1,4 @@
-import { type CreditCard as CreditCardData, LABELS } from '@monetro/shared';
+import { LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft, CreditCard, ListOrdered, Plus, Scale } from 'lucide-react';
@@ -7,23 +7,17 @@ import { Money } from '@/components/money';
 import { MonthPicker } from '@/components/month-picker';
 import { EmptyState } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
-import { formatMoney, currentMonth, monthRange } from '@/lib/format';
+import { currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
-import { CardChip } from './card-row';
+import { CardRow } from './card-row';
 
 export function AccountDetailPage() {
-  const { accountId } = useParams({ from: '/app/cuentas/$accountId' });
+  const { accountId } = useParams({ from: '/app/accounts/$accountId' });
   const openDialog = useOpenDialog();
   const [month, setMonth] = useState(currentMonth);
   const { data: accounts, isPending } = useQuery(accountsQuery);
@@ -43,7 +37,7 @@ export function AccountDetailPage() {
         description="Puede que la hayas borrado."
         action={
           <Button asChild variant="outline">
-            <Link to="/cuentas">Volver a Cuentas</Link>
+            <Link to="/accounts">Volver a Cuentas</Link>
           </Button>
         }
       />
@@ -53,7 +47,7 @@ export function AccountDetailPage() {
   return (
     <>
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-4 text-muted-foreground">
-        <Link to="/cuentas">
+        <Link to="/accounts">
           <ArrowLeft /> Cuentas
         </Link>
       </Button>
@@ -91,7 +85,7 @@ export function AccountDetailPage() {
             >
               <Scale /> Nivelar
             </Button>
-            <AccountMenu account={account} afterDelete="/cuentas" />
+            <AccountMenu account={account} afterDelete="/accounts" />
           </div>
         </div>
         <div className="grid gap-1">
@@ -139,6 +133,7 @@ export function AccountDetailPage() {
           />
         </TabsContent>
 
+        {/* Cada tarjeta es una réplica que lleva a su pantalla, donde están sus movimientos. */}
         <TabsContent value="tarjetas">
           {accountCards.length === 0 ? (
             <EmptyState
@@ -152,75 +147,14 @@ export function AccountDetailPage() {
               }
             />
           ) : (
-            // Una tarjeta por fila: al abrirla aparecen sus consumos del mes con sus totales.
-            <div className="grid gap-6">
-              <div className="flex justify-end">
-                <MonthPicker value={month} onChange={setMonth} />
-              </div>
-              <Accordion
-                type="multiple"
-                defaultValue={accountCards.length === 1 ? [accountCards[0].id] : []}
-                className="grid gap-3"
-              >
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {accountCards.map((card) => (
-                <AccordionItem
-                  key={card.id}
-                  value={card.id}
-                  className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/[0.06] not-last:border-b-0"
-                >
-                  <AccordionTrigger className="items-center gap-3 px-4 py-3 hover:no-underline">
-                    <CardSummary card={card} />
-                  </AccordionTrigger>
-                  <AccordionContent className="px-4">
-                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 border-t pt-4">
-                      <div className="flex justify-end">
-                        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-                          <Link
-                            to="/cuentas/$accountId/tarjetas/$cardId"
-                            params={{ accountId, cardId: card.id }}
-                          >
-                            Ver y editar tarjeta
-                          </Link>
-                        </Button>
-                      </div>
-                      <MovementsPanel
-                        currency={account.currency}
-                        withUsd={false}
-                        filters={{ ...monthRange(month), accountId, creditCardId: card.id }}
-                        empty={
-                          <EmptyState
-                            icon={<CreditCard />}
-                            title="Sin consumos con esta tarjeta este mes"
-                            description="Se pagan con el resumen de la tarjeta: no mueven el saldo de la cuenta hasta entonces."
-                          />
-                        }
-                      />
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
+                <CardRow key={card.id} card={card} />
               ))}
-              </Accordion>
             </div>
           )}
         </TabsContent>
       </Tabs>
     </>
-  );
-}
-
-/** Encabezado de cada tarjeta en el acordeón: marca, nombre, últimos cuatro y límite. */
-function CardSummary({ card }: { card: CreditCardData }) {
-  return (
-    <span className="flex min-w-0 flex-1 items-center gap-3">
-      <CardChip card={card} />
-      <span className="grid min-w-0 gap-0.5">
-        <span className="truncate font-medium">{card.name}</span>
-        <span className="truncate text-xs font-normal text-muted-foreground">
-          {LABELS.cardLevel[card.level]}
-          {card.lastFour && ` terminada en ${card.lastFour}`}
-          {card.limit && ` · Límite ${formatMoney(card.limit, 'ARS')}`}
-        </span>
-      </span>
-    </span>
   );
 }

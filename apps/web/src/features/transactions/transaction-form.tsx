@@ -50,11 +50,14 @@ export function TransactionForm({
   transaction,
   defaultType = 'expense',
   defaultAccountId,
+  defaultCardId,
   onDone,
 }: {
   transaction?: Transaction;
   defaultType?: TransactionType;
   defaultAccountId?: string;
+  /** Alta desde una tarjeta: el consumo es de esa tarjeta. Desde cuentas no hay tarjeta. */
+  defaultCardId?: string;
   onDone: () => void;
 }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
@@ -76,7 +79,7 @@ export function TransactionForm({
           type: defaultType,
           currency: firstAccount?.currency ?? 'ARS',
           accountId: firstAccount?.id,
-          creditCardId: null,
+          creditCardId: defaultCardId ?? null,
           categoryId: null,
           date: todayInput(),
         },
@@ -142,7 +145,6 @@ export function TransactionForm({
       noValidate
       onSubmit={form.handleSubmit((v) => save.mutate(v, { onSuccess: onDone }))}
     >
-      {transaction && <TransactionOrigin transaction={transaction} />}
       {pending && (
         <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
           {transaction?.source === 'email' ? 'Llegó de un aviso del banco. ' : ''}Revisá los datos y
@@ -268,21 +270,24 @@ export function TransactionForm({
             />
           )}
         />
-        <Controller
-          control={form.control}
-          name="creditCardId"
-          render={({ field }) => (
-            <SelectField
-              label="Tarjeta"
-              value={field.value}
-              onChange={field.onChange}
-              emptyLabel={accountCards.length ? 'Sin tarjeta' : 'La cuenta no tiene tarjetas'}
-              options={accountCards.map((c) => ({ value: c.id, label: c.name }))}
-              disabled={accountCards.length === 0}
-              error={errors.creditCardId?.message}
-            />
-          )}
-        />
+        {/* Los consumos con tarjeta se cargan desde la pantalla de la tarjeta, no desde una cuenta. */}
+        {(transaction?.creditCardId || defaultCardId) && (
+          <Controller
+            control={form.control}
+            name="creditCardId"
+            render={({ field }) => (
+              <SelectField
+                label="Tarjeta"
+                value={field.value}
+                onChange={field.onChange}
+                emptyLabel={accountCards.length ? 'Sin tarjeta' : 'La cuenta no tiene tarjetas'}
+                options={accountCards.map((c) => ({ value: c.id, label: c.name }))}
+                disabled={accountCards.length === 0}
+                error={errors.creditCardId?.message}
+              />
+            )}
+          />
+        )}
         {transaction && (
           <Controller
             control={form.control}
@@ -372,6 +377,15 @@ export function TransactionForm({
           description={transaction.description}
           onConfirm={() => remove.mutateAsync(undefined).then(onDone)}
         />
+      )}
+      {/* Origen al final: el mail del banco es información secundaria, no parte de la carga. */}
+      {transaction && (
+        <section className="grid gap-2 border-t pt-4">
+          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Origen
+          </h3>
+          <TransactionOrigin transaction={transaction} />
+        </section>
       )}
     </form>
   );

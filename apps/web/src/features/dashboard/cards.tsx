@@ -605,7 +605,7 @@ function TransactionRows({
 
 const seeAll = (
   <Button variant="ghost" size="sm" asChild>
-    <Link to="/movimientos">
+    <Link to="/transactions">
       Ver todos <ArrowRight />
     </Link>
   </Button>
@@ -867,7 +867,13 @@ function OnlyType({
             <Money amount={total} currency={currency} />
           </span>
           {prev !== 0 && (
-            <Delta current={total} previous={prev} vs={vs} invert={type === 'expense'} format={fmt} />
+            <Delta
+              current={total}
+              previous={prev}
+              vs={vs}
+              invert={type === 'expense'}
+              format={fmt}
+            />
           )}
         </div>
       </CardFrame>

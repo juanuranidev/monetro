@@ -204,7 +204,7 @@ function RuleRow({
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-max min-w-56 whitespace-nowrap">
               <DropdownMenuItem onSelect={() => setDetailOpen(true)}>
                 <Eye /> Ver detalle
               </DropdownMenuItem>

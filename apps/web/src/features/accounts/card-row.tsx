@@ -1,60 +1,156 @@
 import { type CreditCard, LABELS } from '@monetro/shared';
-import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { formatMoney } from '@/lib/format';
+import { useNavigate } from '@tanstack/react-router';
+import { motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
+
+/** Duración de la animación al abrir la tarjeta: corta, para que se sienta como un "tap". */
+const OPEN_DELAY_MS = 260;
 
 /**
- * Tarjeta dentro de la lista de una cuenta: una "cara" chica con la marca, el nombre, los últimos
- * cuatro dígitos y el límite. Abre su página, donde se edita y se borra.
+ * Réplica visual de una tarjeta real: marca, nombre, nivel y últimos cuatro dígitos. Al hacer click
+ * se "levanta" y se da vuelta un poco, y después abre su página (donde se edita y se borra).
  */
-export function CardRow({ card }: { card: CreditCard }) {
+export function CardRow({ card, mini }: { card: CreditCard; mini?: boolean }) {
+  const navigate = useNavigate();
+  const [opening, setOpening] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  // Si la tarjeta se desmonta durante la animación, no navega.
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const open = () => {
+    if (opening) return;
+    setOpening(true);
+    timer.current = window.setTimeout(() => {
+      void navigate({
+        to: '/cuentas/$accountId/tarjetas/$cardId',
+        params: { accountId: card.accountId, cardId: card.id },
+      });
+    }, OPEN_DELAY_MS);
+  };
+
   return (
-    <Link
-      to="/cuentas/$accountId/tarjetas/$cardId"
-      params={{ accountId: card.accountId, cardId: card.id }}
-      className="group relative z-10 flex items-center gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-foreground/[0.06] transition-all hover:bg-muted/70 hover:ring-foreground/[0.12] focus-visible:bg-muted/70 focus-visible:outline-none"
+    <motion.button
+      type="button"
+      onClick={open}
+      aria-label={`Abrir ${card.name}`}
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.97 }}
+      animate={
+        opening
+          ? { scale: 1.04, y: -8, rotateX: 6, rotateZ: -1 }
+          : { scale: 1, y: 0, rotateX: 0, rotateZ: 0 }
+      }
+      transition={{ duration: OPEN_DELAY_MS / 1000, ease: 'easeOut' }}
+      style={{ transformPerspective: 800 }}
+      className={cn(
+        'relative z-10 max-w-full cursor-pointer rounded-2xl text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        mini ? 'w-20' : 'w-40',
+      )}
     >
-      <CardFace card={card} />
-      <span className="grid min-w-0 flex-1 gap-1">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium">{card.name}</span>
-          <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px] font-medium">
-            {LABELS.cardLevel[card.level]}
-          </Badge>
-        </span>
-        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
-          <span className="shrink-0 tracking-[0.12em]">•••• {card.lastFour ?? '····'}</span>
-          {card.limit && (
-            <span className="truncate">· Límite {formatMoney(card.limit, 'ARS')}</span>
-          )}
-        </span>
-      </span>
-      <ChevronRight
-        aria-hidden
-        className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-      />
-    </Link>
+      <CardFace card={card} compact={!mini} mini={mini} />
+    </motion.button>
   );
 }
 
-/** Cara de tarjeta en miniatura: franja de color neutro con la marca. */
-function CardFace({ card }: { card: CreditCard }) {
+/** Tono por nivel: solo neutros (el color de marca lo tiene el esmeralda y el rosa es para gastos). */
+const TONE: Record<CreditCard['level'], { bg: string; text: string }> = {
+  classic: { bg: 'from-zinc-300 via-zinc-400 to-zinc-500', text: 'text-zinc-900' },
+  gold: { bg: 'from-zinc-200 via-zinc-300 to-zinc-400', text: 'text-zinc-900' },
+  platinum: { bg: 'from-zinc-100 via-zinc-300 to-zinc-500', text: 'text-zinc-900' },
+  signature: { bg: 'from-zinc-600 via-zinc-700 to-zinc-900', text: 'text-zinc-50' },
+  black: { bg: 'from-zinc-700 via-zinc-900 to-black', text: 'text-zinc-50' },
+  infinite: { bg: 'from-zinc-800 via-zinc-950 to-black', text: 'text-zinc-50' },
+};
+
+/** Cara de la tarjeta, proporción de tarjeta de crédito (85,6 × 54 mm). */
+export function CardFace({
+  card,
+  className,
+  compact,
+  mini,
+}: {
+  card: CreditCard;
+  className?: string;
+  /** Versión chica: número completo y márgenes más chicos. */
+  compact?: boolean;
+  /** Miniatura para la lista de cuentas: solo los últimos cuatro, sin nivel. */
+  mini?: boolean;
+}) {
+  const tone = TONE[card.level];
   return (
     <span
-      aria-hidden
-      className="relative grid h-9 w-14 shrink-0 place-items-center overflow-hidden rounded-md bg-gradient-to-br from-foreground/[0.14] to-foreground/[0.04] ring-1 ring-foreground/[0.1]"
+      className={cn(
+        'relative grid aspect-[1.586] w-full overflow-hidden rounded-2xl bg-gradient-to-br p-4 shadow-md ring-1 ring-white/15',
+        tone.bg,
+        tone.text,
+        compact && 'p-2.5 rounded-xl',
+        mini && 'p-2 rounded-lg',
+        className,
+      )}
     >
-      <span className="absolute inset-x-0 top-0 h-1.5 bg-foreground/[0.08]" />
-      <span className="text-[10px] font-semibold tracking-wide text-foreground/70">
-        {brandLabel(card.brand)}
+      {/* Brillo sutil de superficie: da volumen sin usar color. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-white/15 blur-2xl"
+      />
+      <span className="relative flex items-start justify-between gap-2">
+        <span
+          aria-hidden
+          className={cn(
+            'rounded-sm bg-gradient-to-br from-white/70 to-white/20 ring-1 ring-black/10',
+            mini ? 'h-3.5 w-4' : 'h-4.5 w-6',
+          )}
+        >
+          <span className="block h-full w-full bg-[linear-gradient(90deg,transparent_45%,rgba(0,0,0,0.12)_46%,rgba(0,0,0,0.12)_54%,transparent_55%)]" />
+        </span>
+        <BrandMark brand={card.brand} />
+      </span>
+      <span className="relative mt-auto grid min-w-0 gap-1">
+        <span
+          className={cn(
+            'font-mono tabular-nums',
+            mini && 'text-[9px]',
+            !mini && compact && 'text-[10px] tracking-[0.1em]',
+            !mini && !compact && 'text-sm tracking-[0.18em]',
+          )}
+        >
+          {mini
+            ? `•••• ${card.lastFour ?? '····'}`
+            : compact
+              ? `•••• •••• •••• ${card.lastFour ?? '····'}`
+              : `•••• •••• •••• ${card.lastFour ?? '····'}`}
+        </span>
+        {!mini && (
+          <span className="flex min-w-0 items-center justify-between gap-2 text-xs">
+            <span className="truncate font-medium">{card.name}</span>
+            <span className="shrink-0 opacity-75">{LABELS.cardLevel[card.level]}</span>
+          </span>
+        )}
       </span>
     </span>
   );
 }
 
-const brandLabel = (brand: CreditCard['brand']) =>
-  brand === 'mastercard' ? 'MC' : brand.slice(0, 4).toUpperCase();
+/** Marca de la tarjeta: texto para casi todas, dos círculos superpuestos para Mastercard. */
+function BrandMark({ brand }: { brand: CreditCard['brand'] }) {
+  if (brand === 'mastercard') {
+    return (
+      <span aria-hidden className="flex items-center">
+        <span className="size-5 rounded-full bg-current opacity-80" />
+        <span className="-ml-2 size-5 rounded-full bg-current opacity-50" />
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className="text-[11px] leading-none font-bold tracking-wider uppercase italic"
+    >
+      {LABELS.cardBrand[brand]}
+    </span>
+  );
+}
 
 export function CardChip({ card }: { card: CreditCard }) {
   return (

@@ -155,14 +155,9 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     steps: [
       {
         target: 'settings-tabs',
-        title: 'Perfil e importación',
-        body: 'Perfil tiene tu nombre y tu foto. Importación por mail configura cómo entran los avisos del banco.',
+        title: 'Perfil, preferencias e importación',
+        body: 'Perfil tiene tu nombre y tu foto. Preferencias tiene cómo se muestran los montos y los tutoriales, para volver a verlos. Importación por mail configura cómo entran los avisos del banco.',
         example: 'Cambia tu nombre o sube una foto de hasta 2 MB.',
-      },
-      {
-        target: 'settings-tutorials',
-        title: 'Volver a ver los tutoriales',
-        body: 'Reinicia las guías: vuelven a aparecer al entrar a cada pantalla. Está al final de Perfil.',
       },
     ],
   },

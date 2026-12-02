@@ -18,7 +18,7 @@ import {
   WalletCards,
   Workflow,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
 import { TOOLS } from '@/features/tools/catalog';
@@ -55,15 +55,15 @@ import { accountsQuery, balancesQuery, dollarRateQuery } from '@/lib/queries';
 
 const DASHBOARD = { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true } as const;
 const MOVEMENTS = {
-  to: '/movimientos',
+  to: '/transactions',
   label: 'Movimientos',
   icon: ListOrdered,
   exact: false,
 } as const;
 const MORE = [
-  { to: '/categorias', label: 'Categorías', icon: Tags, exact: false },
-  { to: '/reglas', label: 'Reglas', icon: Workflow, exact: false },
-  { to: '/configuracion', label: 'Configuración', icon: Settings, exact: false },
+  { to: '/categories', label: 'Categorías', icon: Tags, exact: false },
+  { to: '/rules', label: 'Reglas', icon: Workflow, exact: false },
+  { to: '/settings', label: 'Configuración', icon: Settings, exact: false },
 ] as const;
 
 const initials = (name: string) =>
@@ -162,23 +162,32 @@ function NavLink({
   );
 }
 
+/** Estado abierto/colapsado de un grupo del sidebar, recordado entre sesiones (abierto por defecto). */
+function useStoredOpen(key: string) {
+  const [open, setOpen] = useState(() => localStorage.getItem(key) !== 'false');
+  useEffect(() => {
+    localStorage.setItem(key, String(open));
+  }, [key, open]);
+  return [open, setOpen] as const;
+}
+
 /** Cuentas, con cada cuenta: cada cuenta es un subitem con su saldo. La flecha las colapsa. */
 function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
   const openDialog = useOpenDialog();
   const matchRoute = useMatchRoute();
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useStoredOpen('monetro.sidebar.cuentas');
 
   return (
     <>
       <SidebarMenuItem>
         <SidebarMenuButton
           asChild
-          isActive={!!matchRoute({ to: '/cuentas', fuzzy: true })}
+          isActive={!!matchRoute({ to: '/accounts', fuzzy: true })}
           tooltip="Cuentas"
         >
-          <Link to="/cuentas" onClick={onNavigate}>
+          <Link to="/accounts" onClick={onNavigate}>
             <WalletCards />
             <span className="flex-1">Cuentas</span>
           </Link>
@@ -204,11 +213,11 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
                 asChild
                 className="h-auto py-1.5 pl-8"
                 isActive={
-                  !!matchRoute({ to: '/cuentas/$accountId', params: { accountId: account.id } })
+                  !!matchRoute({ to: '/accounts/$accountId', params: { accountId: account.id } })
                 }
               >
                 <Link
-                  to="/cuentas/$accountId"
+                  to="/accounts/$accountId"
                   params={{ accountId: account.id }}
                   onClick={onNavigate}
                 >
@@ -253,10 +262,10 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
-        isActive={!!matchRoute({ to: '/plazos-fijos' })}
+        isActive={!!matchRoute({ to: '/fixed-deposits' })}
         tooltip="Plazos fijos"
       >
-        <Link to="/plazos-fijos" onClick={onNavigate}>
+        <Link to="/fixed-deposits" onClick={onNavigate}>
           <PiggyBank />
           <span className="flex-1">Plazos fijos</span>
         </Link>
@@ -272,10 +281,10 @@ function RecurringExpensesMenu({ onNavigate }: { onNavigate: () => void }) {
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
-        isActive={!!matchRoute({ to: '/gastos-recurrentes' })}
+        isActive={!!matchRoute({ to: '/recurring-expenses' })}
         tooltip="Gastos recurrentes"
       >
-        <Link to="/gastos-recurrentes" onClick={onNavigate}>
+        <Link to="/recurring-expenses" onClick={onNavigate}>
           <CalendarClock />
           <span className="flex-1">Gastos recurrentes</span>
         </Link>
@@ -287,17 +296,13 @@ function RecurringExpensesMenu({ onNavigate }: { onNavigate: () => void }) {
 /** Herramientas: el ítem lleva a la lista; debajo, un subitem por herramienta. La flecha las colapsa. */
 function ToolsMenu({ onNavigate }: { onNavigate: () => void }) {
   const matchRoute = useMatchRoute();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useStoredOpen('monetro.sidebar.herramientas');
 
   return (
     <>
       <SidebarMenuItem>
-        <SidebarMenuButton
-          asChild
-          isActive={!!matchRoute({ to: '/herramientas' })}
-          tooltip="Herramientas"
-        >
-          <Link to="/herramientas" onClick={onNavigate}>
+        <SidebarMenuButton asChild isActive={!!matchRoute({ to: '/tools' })} tooltip="Herramientas">
+          <Link to="/tools" onClick={onNavigate}>
             <Calculator />
             <span className="flex-1">Herramientas</span>
           </Link>

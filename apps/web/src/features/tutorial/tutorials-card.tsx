@@ -1,24 +1,28 @@
-import { GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useResetTutorials } from './tutorial-queries';
 
-/** Sección de Perfil para volver a mostrar los tutoriales de cada pantalla. */
-export function TutorialsCard() {
+/** Preferencia "Tutoriales": volver a mostrar la guía de cada pantalla. */
+export function TutorialsPreference() {
   const reset = useResetTutorials();
   return (
-    <Card data-tutorial="settings-tutorials">
-      <CardHeader>
-        <CardTitle>Tutoriales</CardTitle>
-        <CardDescription>
-          Cada pantalla tiene una guía corta que se muestra la primera vez que entras.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <div className="grid gap-8">
+      <div className="grid gap-1.5">
+        <h3 className="text-base font-semibold">Tutoriales</h3>
+        <p className="text-sm text-muted-foreground">
+          Cada pantalla tiene una guía corta que se muestra la primera vez que entrás.
+        </p>
+      </div>
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">Volver a ver todos los tutoriales</span>
+          <p className="text-sm text-muted-foreground">
+            Reinicia las guías: vuelven a aparecer al entrar a cada pantalla.
+          </p>
+        </div>
         <Button variant="outline" onClick={() => reset.mutate()} disabled={reset.isPending}>
-          <GraduationCap /> Volver a ver los tutoriales
+          Volver a ver los tutoriales
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

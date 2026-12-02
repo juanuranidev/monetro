@@ -1,15 +1,17 @@
 import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Plus, WalletCards } from 'lucide-react';
+import { Info, Plus, WalletCards } from 'lucide-react';
 import { Money } from '@/components/money';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
-import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
+import { formatMoney } from '@/lib/format';
+import { accountsQuery, balancesQuery, cardsQuery, dollarRateQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
@@ -19,15 +21,19 @@ export function AccountsPage() {
   const { data: accounts = [], isPending } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
+  const { data: dollar } = useQuery(dollarRateQuery);
   const balanceOf = (id: string) => balances.find((b) => b.accountId === id)?.balance;
 
-  const totals = CURRENCIES.map((currency) => ({
-    currency,
-    total: accounts
+  // Totales para mostrar: todo en pesos (las cuentas en dólares se convierten con la cotización del
+  // día) y ese mismo total dividido por el dólar venta del día. Las cuentas excluidas no suman.
+  const sumOf = (currency: (typeof CURRENCIES)[number]) =>
+    accounts
       .filter((a) => a.currency === currency && !a.excludeFromStats)
-      .reduce((sum, a) => sum + Number(balanceOf(a.id) ?? 0), 0),
-    count: accounts.filter((a) => a.currency === currency).length,
-  })).filter((t) => t.count > 0);
+      .reduce((sum, a) => sum + Number(balanceOf(a.id) ?? 0), 0);
+  const rate = dollar?.sell ? Number(dollar.sell) : null;
+  const pesosTotal = sumOf('ARS') + (rate ? sumOf('USD') * rate : 0);
+  const dollarsTotal = rate ? pesosTotal / rate : null;
+  const hasAccounts = accounts.length > 0;
 
   return (
     <>
@@ -44,16 +50,30 @@ export function AccountsPage() {
         }
       />
 
-      {totals.length > 0 && (
-        <div className="mb-6 flex flex-wrap gap-x-8 gap-y-2 rounded-lg px-4 py-3 ring-1 ring-foreground/[0.06]">
-          {totals.map((t) => (
-            <div key={t.currency} className="flex items-baseline gap-3">
-              <span className="text-sm text-muted-foreground">
-                Total en {LABELS.currency[t.currency].toLowerCase()}
-              </span>
-              <Money amount={t.total} currency={t.currency} className="text-xl font-semibold" />
-            </div>
-          ))}
+      {hasAccounts && (
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+          <TotalCard
+            label="Total en pesos"
+            tip="La suma de tus cuentas en pesos. Las cuentas en dólares se convierten a pesos con la cotización del día."
+            value={<Money amount={pesosTotal} currency="ARS" />}
+            detail="Suma de todas tus cuentas"
+          />
+          <TotalCard
+            label="Calculado en dólares"
+            tip="Tu total en pesos dividido por el dólar venta del día (Ámbito). Usa la cotización de hoy, no la de cada fecha."
+            value={
+              dollarsTotal === null ? (
+                <span className="text-muted-foreground">—</span>
+              ) : (
+                <Money amount={dollarsTotal} currency="USD" />
+              )
+            }
+            detail={
+              rate
+                ? `Dólar venta de hoy: ${formatMoney(dollar?.sell ?? '0', 'ARS')}`
+                : 'Falta la cotización para calcularlo'
+            }
+          />
         </div>
       )}
 
@@ -75,7 +95,10 @@ export function AccountsPage() {
           }
         />
       ) : (
-        <div data-tutorial="accounts-list" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div
+          data-tutorial="accounts-list"
+          className="grid min-h-96 content-start gap-4 md:grid-cols-2 xl:grid-cols-3"
+        >
           {accounts.map((account) => {
             const balance = balanceOf(account.id);
             const accountCards = cards.filter((c) => c.accountId === account.id);
@@ -92,14 +115,16 @@ export function AccountsPage() {
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       {/* El enlace cubre toda la card; lo de encima (tarjetas, menú) se clickea aparte. */}
                       <Link
-                        to="/cuentas/$accountId"
+                        to="/accounts/$accountId"
                         params={{ accountId: account.id }}
                         className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none"
                       >
                         {account.name}
                       </Link>
                       {account.alias && (
-                        <span className="truncate text-sm text-muted-foreground">{account.alias}</span>
+                        <span className="truncate text-sm text-muted-foreground">
+                          {account.alias}
+                        </span>
                       )}
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
                         {LABELS.currency[account.currency]}
@@ -122,9 +147,9 @@ export function AccountsPage() {
                     />
                   )}
                   {accountCards.length > 0 && (
-                    <div className="grid gap-3 border-t pt-4">
+                    <div className="flex flex-wrap gap-3 border-t pt-4">
                       {accountCards.map((card) => (
-                        <CardRow key={card.id} card={card} />
+                        <CardRow key={card.id} card={card} mini />
                       ))}
                     </div>
                   )}
@@ -135,5 +160,40 @@ export function AccountsPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** Card de total compacta: etiqueta con explicación en tooltip, monto y una línea de detalle. */
+function TotalCard({
+  label,
+  tip,
+  value,
+  detail,
+}: {
+  label: string;
+  tip: string;
+  value: React.ReactNode;
+  detail: string;
+}) {
+  return (
+    <div className="grid gap-1 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/[0.06]">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        {label}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Qué es ${label.toLowerCase()}`}
+              className="text-muted-foreground/70 hover:text-foreground"
+            >
+              <Info className="size-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-64">{tip}</TooltipContent>
+        </Tooltip>
+      </div>
+      <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+      <span className="text-xs text-muted-foreground">{detail}</span>
+    </div>
   );
 }

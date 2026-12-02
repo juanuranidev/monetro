@@ -40,7 +40,7 @@ const loginRoute = createRoute({
 
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/registro',
+  path: '/register',
   beforeLoad: loggedOutOnly,
   component: RegisterPage,
 });
@@ -63,68 +63,111 @@ const dashboardRoute = createRoute({
 
 const accountDetailRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/cuentas/$accountId',
+  path: '/accounts/$accountId',
   component: AccountDetailPage,
 });
 
 const cardDetailRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/cuentas/$accountId/tarjetas/$cardId',
+  path: '/accounts/$accountId/cards/$cardId',
   component: CardDetailPage,
 });
 
 const transactionsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/movimientos',
+  path: '/transactions',
   component: TransactionsPage,
 });
 
 const accountsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/cuentas',
+  path: '/accounts',
   component: AccountsPage,
 });
 
 const fixedDepositsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/plazos-fijos',
+  path: '/fixed-deposits',
   component: FixedDepositsPage,
 });
 
 const recurringExpensesRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/gastos-recurrentes',
+  path: '/recurring-expenses',
   component: RecurringExpensesPage,
 });
 
 const toolsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/herramientas',
+  path: '/tools',
   component: ToolsPage,
 });
 
 const compoundInterestRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/herramientas/interes-compuesto',
+  path: '/tools/compound-interest',
   component: CompoundInterestPage,
 });
 
 const rulesRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/reglas',
+  path: '/rules',
   component: RulesPage,
 });
 
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/configuracion',
+  path: '/settings',
   component: SettingsPage,
 });
 
 const categoriesRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/categorias',
+  path: '/categories',
   component: CategoriesPage,
+});
+
+/**
+ * URLs viejas en español: redirigen a la nueva para que los marcadores y links guardados sigan
+ * funcionando. Sin componente: solo redirigen.
+ */
+const legacyRedirects = [
+  { from: '/registro', to: '/register' },
+  { from: '/movimientos', to: '/transactions' },
+  { from: '/cuentas', to: '/accounts' },
+  { from: '/plazos-fijos', to: '/fixed-deposits' },
+  { from: '/gastos-recurrentes', to: '/recurring-expenses' },
+  { from: '/herramientas', to: '/tools' },
+  { from: '/herramientas/interes-compuesto', to: '/tools/compound-interest' },
+  { from: '/reglas', to: '/rules' },
+  { from: '/configuracion', to: '/settings' },
+  { from: '/categorias', to: '/categories' },
+] as const;
+
+const legacyRoutes = legacyRedirects.map(({ from, to }) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: from,
+    beforeLoad: () => {
+      throw redirect({ to, replace: true });
+    },
+  }),
+);
+
+const legacyAccountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/cuentas/$accountId',
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/accounts/$accountId', params, replace: true });
+  },
+});
+
+const legacyCardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/cuentas/$accountId/tarjetas/$cardId',
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/accounts/$accountId/cards/$cardId', params, replace: true });
+  },
 });
 
 export function createAppRouter(queryClient: QueryClient) {
@@ -146,6 +189,9 @@ export function createAppRouter(queryClient: QueryClient) {
         rulesRoute,
         settingsRoute,
       ]),
+      ...legacyRoutes,
+      legacyAccountRoute,
+      legacyCardRoute,
     ]),
     context: { queryClient },
   });

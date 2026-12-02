@@ -11,13 +11,13 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
 import { currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, cardsQuery } from '@/lib/queries';
-import { CardChip } from './card-row';
+import { CardFace } from './card-row';
 import { CardMenu } from './card-menu';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Una tarjeta: sus consumos del mes (que se pagan con el resumen) y sus acciones. */
 export function CardDetailPage() {
-  const { accountId, cardId } = useParams({ from: '/app/cuentas/$accountId/tarjetas/$cardId' });
+  const { accountId, cardId } = useParams({ from: '/app/accounts/$accountId/cards/$cardId' });
   const openDialog = useOpenDialog();
   const [month, setMonth] = useState(currentMonth);
   const { data: accounts, isPending: loadingAccounts } = useQuery(accountsQuery);
@@ -35,7 +35,7 @@ export function CardDetailPage() {
         description="Puede que la hayas borrado."
         action={
           <Button asChild variant="outline">
-            <Link to="/cuentas">Volver a Cuentas</Link>
+            <Link to="/accounts">Volver a Cuentas</Link>
           </Button>
         }
       />
@@ -46,7 +46,7 @@ export function CardDetailPage() {
     <>
       <PageTutorial tutorial="tarjetas" />
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-4 text-muted-foreground">
-        <Link to="/cuentas/$accountId" params={{ accountId }}>
+        <Link to="/accounts/$accountId" params={{ accountId }}>
           <ArrowLeft /> {account.name}
         </Link>
       </Button>
@@ -55,7 +55,7 @@ export function CardDetailPage() {
         data-tutorial="card-summary"
         className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
       >
-        <CardChip card={card} />
+        <CardFace card={card} className="w-40 shrink-0 p-3" />
         <div className="grid min-w-0 flex-1 gap-0.5">
           <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em]">
             {card.name}
@@ -66,12 +66,15 @@ export function CardDetailPage() {
           </span>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => openDialog({ kind: 'card-statement-import', cardId: card.id })}>
+          <Button
+            variant="outline"
+            onClick={() => openDialog({ kind: 'card-statement-import', cardId: card.id })}
+          >
             <FileSpreadsheet /> Cargar resumen
           </Button>
           <Button
             data-tutorial="card-new"
-            onClick={() => openDialog({ kind: 'transaction', accountId })}
+            onClick={() => openDialog({ kind: 'transaction', accountId, creditCardId: card.id })}
           >
             <Plus /> Movimiento
           </Button>
@@ -81,7 +84,9 @@ export function CardDetailPage() {
 
       <div className="grid gap-6 border-t pt-6">
         <MovementsPanel
+          currency={account.currency}
           withUsd={false}
+          cardView
           toolbar={<MonthPicker value={month} onChange={setMonth} />}
           filters={{ ...monthRange(month), creditCardId: card.id }}
           empty={
@@ -92,7 +97,9 @@ export function CardDetailPage() {
               action={
                 <Button
                   data-tutorial="card-new"
-                  onClick={() => openDialog({ kind: 'transaction', accountId })}
+                  onClick={() =>
+                    openDialog({ kind: 'transaction', accountId, creditCardId: card.id })
+                  }
                 >
                   <Plus /> Nuevo movimiento
                 </Button>

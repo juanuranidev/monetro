@@ -82,12 +82,12 @@ const CREATE: { label: string; icon: ReactNode; request: DialogRequest; keywords
 
 const PAGES = [
   { label: 'Dashboard', to: '/', icon: <LayoutDashboard /> },
-  { label: 'Movimientos', to: '/movimientos', icon: <ListOrdered /> },
-  { label: 'Cuentas', to: '/cuentas', icon: <WalletCards /> },
-  { label: 'Plazos fijos', to: '/plazos-fijos', icon: <PiggyBank /> },
-  { label: 'Categorías', to: '/categorias', icon: <Tags /> },
-  { label: 'Reglas', to: '/reglas', icon: <Workflow /> },
-  { label: 'Configuración e importación por mail', to: '/configuracion', icon: <Settings /> },
+  { label: 'Movimientos', to: '/transactions', icon: <ListOrdered /> },
+  { label: 'Cuentas', to: '/accounts', icon: <WalletCards /> },
+  { label: 'Plazos fijos', to: '/fixed-deposits', icon: <PiggyBank /> },
+  { label: 'Categorías', to: '/categories', icon: <Tags /> },
+  { label: 'Reglas', to: '/rules', icon: <Workflow /> },
+  { label: 'Configuración e importación por mail', to: '/settings', icon: <Settings /> },
 ] as const;
 
 /** Buscador global (Ctrl/⌘ + K): navegar, crear cosas y cambiar el tema. */
@@ -154,7 +154,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
                       onSelect={() =>
                         run(() =>
                           navigate({
-                            to: '/cuentas/$accountId',
+                            to: '/accounts/$accountId',
                             params: { accountId: account.id },
                           }),
                         )

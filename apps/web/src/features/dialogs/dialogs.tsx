@@ -28,7 +28,14 @@ import { RuleForm } from '@/features/rules/rule-form';
 import { TransactionForm } from '@/features/transactions/transaction-form';
 
 export type DialogRequest =
-  | { kind: 'transaction'; transaction?: Transaction; type?: TransactionType; accountId?: string }
+  | {
+      kind: 'transaction';
+      transaction?: Transaction;
+      type?: TransactionType;
+      accountId?: string;
+      /** Desde la pantalla de una tarjeta: el movimiento queda asociado a esa tarjeta. */
+      creditCardId?: string;
+    }
   | { kind: 'account'; account?: Account }
   | { kind: 'level-account'; account: Account }
   | { kind: 'card'; card?: CreditCard; accountId?: string }
@@ -103,7 +110,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       {children}
       <FormDialog
         title={request ? titleFor(request) : ''}
-        description={request ? DESCRIPTIONS[request.kind] ?? '' : undefined}
+        description={request ? (DESCRIPTIONS[request.kind] ?? '') : undefined}
         open={!!request}
         onOpenChange={(open) => !open && close()}
       >
@@ -112,6 +119,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
             transaction={request.transaction}
             defaultType={request.type}
             defaultAccountId={request.accountId}
+            defaultCardId={request.creditCardId}
             onDone={close}
           />
         )}

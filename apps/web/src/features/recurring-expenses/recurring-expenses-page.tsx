@@ -1,19 +1,11 @@
 import type { RecurringExpense, RecurringOccurrence } from '@monetro/shared';
 import { CURRENCIES, LABELS, todayInBuenosAires } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import {
-  CalendarClock,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { CalendarClock, Check, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Money } from '@/components/money';
+import { MonthPicker } from '@/components/month-picker';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -54,22 +46,6 @@ const STATUS = {
 
 const REFRESH = [['recurring-expenses'], ['transactions'], ['balances'], ['dashboard']];
 
-/** "AAAA-MM" corrido `n` meses. */
-const shiftPeriod = (period: string, n: number) => {
-  const [y, m] = period.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
-};
-
-/** "Diciembre de 2026": mayúscula solo en la primera letra. */
-const monthLabel = (period: string) => {
-  const text = new Intl.DateTimeFormat('es-AR', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${period}-01T00:00:00Z`));
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-
 /** Fecha del vencimiento en Buenos Aires, a mediodía para que no cambie de día. */
 const dueLabel = (dueDate: string) => formatDate(`${dueDate}T12:00:00-03:00`);
 
@@ -108,7 +84,11 @@ export function RecurringExpensesPage() {
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
-  const totals = CURRENCIES.map((currency) => {
+  // Las monedas de las cuentas del usuario (o las que tienen gastos este mes), aunque el mes esté vacío.
+  const shownCurrencies = CURRENCIES.filter(
+    (c) => accounts.some((a) => a.currency === c) || occurrences.some((o) => o.currency === c),
+  );
+  const totals = (shownCurrencies.length ? shownCurrencies : ['ARS' as const]).map((currency) => {
     const items = occurrences.filter((o) => o.currency === currency);
     const overdue = items.filter((o) => o.status === 'overdue');
     return {
@@ -118,7 +98,7 @@ export function RecurringExpensesPage() {
       count: items.length,
       overdueCount: overdue.length,
     };
-  }).filter((t) => t.count > 0);
+  });
 
   return (
     <>
@@ -163,32 +143,13 @@ export function RecurringExpensesPage() {
         />
       ) : (
         <>
-          <div className="mb-6 flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Mes anterior"
-              onClick={() => setPeriod((p) => shiftPeriod(p, -1))}
-            >
-              <ChevronLeft />
-            </Button>
-            <span className="min-w-40 text-center text-sm font-medium">{monthLabel(period)}</span>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Mes siguiente"
-              onClick={() => setPeriod((p) => shiftPeriod(p, 1))}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-
-          {totals.length > 0 && (
-            <div className="mb-6 grid w-full max-w-2xl gap-1.5">
+          {/* Totales a la izquierda y el mes a la derecha, en la misma fila que en movimientos y cuentas. */}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="grid min-w-0 flex-1 basis-full gap-1.5 sm:basis-auto md:max-w-2xl">
               {totals.map((t) => (
                 <div
                   key={t.currency}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-card px-3.5 py-2 text-sm ring-1 ring-foreground/[0.06]"
+                  className="flex h-8 items-center justify-between gap-x-4 rounded-lg bg-card px-3.5 text-sm whitespace-nowrap ring-1 ring-foreground/[0.06]"
                 >
                   <span className="text-xs font-medium text-muted-foreground">
                     A pagar en {LABELS.currency[t.currency].toLowerCase()}
@@ -208,7 +169,10 @@ export function RecurringExpensesPage() {
                 </div>
               ))}
             </div>
-          )}
+            <div className="ml-auto">
+              <MonthPicker value={period} onChange={setPeriod} />
+            </div>
+          </div>
 
           {loadingMonth ? (
             <Skeleton className="h-64 rounded-xl" />

@@ -30,7 +30,7 @@ export function LoginPage() {
       footer={
         <>
           ¿No tenés cuenta?&nbsp;
-          <Link to="/registro" className="text-primary hover:underline">
+          <Link to="/register" className="text-primary hover:underline">
             Crear cuenta
           </Link>
         </>

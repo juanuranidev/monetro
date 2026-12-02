@@ -99,7 +99,7 @@ export function DashboardPage() {
     <>
       <PageTutorial tutorial="dashboard" />
       {/* Título a la izquierda y filtro de período a la derecha. */}
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-1.5">
           <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">Resumen</h1>
           <p className="text-sm text-muted-foreground">
@@ -131,7 +131,7 @@ export function DashboardPage() {
             <SelectTrigger
               data-tutorial="dashboard-period"
               aria-label="Período"
-              className="w-44 rounded-full"
+              className="h-8 w-44 rounded-lg"
             >
               <SelectValue />
             </SelectTrigger>

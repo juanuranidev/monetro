@@ -1,42 +1,129 @@
 import type { UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Coins, GraduationCap } from 'lucide-react';
+import { useState } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
-import { settingsQuery, useApiMutation } from '@/lib/queries';
+import { formatMoney } from '@/lib/format';
+import { dollarRateQuery, settingsQuery, useApiMutation } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+import { TutorialsPreference } from '@/features/tutorial/tutorials-card';
 
-export function PreferencesCard() {
+/** Monto de ejemplo para la vista previa: un movimiento de supermercado. */
+const SAMPLE_ARS = '1500';
+
+/** Opciones de preferencias: el menú de la izquierda. Para agregar una, sumá una entrada acá. */
+const SECTIONS = [
+  { key: 'montos', label: 'Montos', icon: Coins },
+  { key: 'tutoriales', label: 'Tutoriales', icon: GraduationCap },
+] as const;
+
+/**
+ * Preferencias en dos paneles, como el menú de configuración de macOS: a la izquierda las opciones,
+ * a la derecha la opción elegida con su control y una vista previa.
+ */
+export function PreferencesTab() {
+  const [selected, setSelected] = useState<(typeof SECTIONS)[number]['key']>('montos');
+  return (
+    <Card>
+      <CardContent className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+        <nav aria-label="Opciones de preferencias" className="grid content-start gap-1">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              aria-current={selected === s.key ? 'true' : undefined}
+              onClick={() => setSelected(s.key)}
+              className={cn(
+                'flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                selected === s.key
+                  ? 'bg-muted font-medium text-foreground'
+                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+              )}
+            >
+              <s.icon className="size-4" />
+              {s.label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0">
+          {selected === 'montos' && <MontosPreference />}
+          {selected === 'tutoriales' && <TutorialsPreference />}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Opción "Montos": el equivalente en dólares debajo de cada monto en pesos, con vista previa. */
+function MontosPreference() {
   const { data: settings } = useQuery(settingsQuery);
+  const { data: dollar } = useQuery(dollarRateQuery);
   const save = useApiMutation(
     (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
     [['settings']],
     'Preferencia guardada',
   );
+  const showUsd = !!settings?.showUsdEquivalent;
+  const rate = dollar?.sell ? Number(dollar.sell) : null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Preferencias</CardTitle>
-        <CardDescription>Cómo se muestran los montos.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between gap-6">
-          <div className="grid gap-1">
-            <Label htmlFor="show-usd-equivalent">Mostrar el equivalente en dólares</Label>
-            <p className="text-xs text-muted-foreground">
-              Debajo de cada monto en pesos de los movimientos, en letra chica, con la cotización
-              del dólar del día.
-            </p>
-          </div>
-          <Switch
-            id="show-usd-equivalent"
-            checked={!!settings?.showUsdEquivalent}
-            disabled={!settings || save.isPending}
-            onCheckedChange={(checked) => save.mutate({ showUsdEquivalent: checked })}
-          />
+    <div className="grid gap-8">
+      <div className="grid gap-1.5">
+        <h3 className="text-base font-semibold">Montos</h3>
+        <p className="text-sm text-muted-foreground">Cómo se muestran los montos en pesos.</p>
+      </div>
+
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1.5">
+          <Label htmlFor="show-usd-equivalent">Mostrar el equivalente en dólares</Label>
+          <p className="text-sm text-muted-foreground">
+            Debajo de cada monto en pesos se muestra su equivalente con la cotización del dólar de
+            ese día. Si un día no tiene cotización cargada, la podés cargar desde el botón de
+            opciones del movimiento: “Cargar dólar del día”.
+          </p>
         </div>
-      </CardContent>
-    </Card>
+        <Switch
+          id="show-usd-equivalent"
+          checked={showUsd}
+          disabled={!settings || save.isPending}
+          onCheckedChange={(checked) => save.mutate({ showUsdEquivalent: checked })}
+        />
+      </div>
+
+      <section className="grid gap-3 border-t pt-6">
+        <div className="grid gap-1">
+          <h4 className="text-sm font-medium">Vista previa</h4>
+          <p className="text-xs text-muted-foreground">
+            Así se ve un movimiento de ejemplo con la opción elegida.
+          </p>
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/40 px-4 py-3">
+          <div className="grid min-w-0 gap-0.5">
+            <span className="truncate text-sm font-medium">Supermercado</span>
+            <span className="text-xs text-muted-foreground">Sin categoría · Santander</span>
+          </div>
+          <div className="grid shrink-0 justify-items-end">
+            <span className="text-sm font-medium text-negative tabular-nums">
+              −{formatMoney(SAMPLE_ARS, 'ARS')}
+            </span>
+            {showUsd && (
+              <span className="text-[10px] text-muted-foreground tabular-nums">
+                {rate ? formatMoney(String(Number(SAMPLE_ARS) / rate), 'USD') : 'US$ —'}
+              </span>
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {showUsd
+            ? rate
+              ? `Cotización de hoy (venta): ${formatMoney(String(rate), 'ARS')} por dólar.`
+              : 'Todavía no hay cotización del dólar: el equivalente aparece cuando la haya.'
+            : 'Con la opción apagada, los montos solo se muestran en pesos.'}
+        </p>
+      </section>
+    </div>
   );
 }

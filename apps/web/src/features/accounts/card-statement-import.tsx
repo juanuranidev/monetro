@@ -67,8 +67,8 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
   return (
     <div className="grid gap-5">
       <p className="text-sm text-muted-foreground">
-        Subí el Excel del resumen de {card?.name ?? 'la tarjeta'}. Monetro compara cada consumo con el
-        resumen y te muestra qué cambia antes de aplicarlo.
+        Subí el Excel del resumen de {card?.name ?? 'la tarjeta'}. Monetro compara cada consumo con
+        el resumen y te muestra qué cambia antes de aplicarlo.
       </p>
 
       <div className="grid gap-2">
@@ -100,14 +100,22 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
           <div className="grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4">
             <Stat label="Cierre" value={formatDate(preview.statement.closingDate)} />
             <Stat label="Vencimiento" value={formatDate(preview.statement.dueDate)} />
-            <Stat label="Consumos del resumen" value={formatMoney(preview.statement.cardTotalPesos, 'ARS')} />
-            <Stat label="Total a pagar" value={formatMoney(preview.statement.totalPayable, 'ARS')} />
+            <Stat
+              label="Consumos del resumen"
+              value={formatMoney(preview.statement.cardTotalPesos, 'ARS')}
+            />
+            <Stat
+              label="Total a pagar"
+              value={formatMoney(preview.statement.totalPayable, 'ARS')}
+            />
           </div>
 
           {preview.warnings.length > 0 && (
             <div className="grid gap-1 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
               <p className="font-medium">
-                {preview.canApply ? 'Revisá antes de aplicar:' : 'No se aplica nada hasta corregirlo:'}
+                {preview.canApply
+                  ? 'Revisá antes de aplicar:'
+                  : 'No se aplica nada hasta corregirlo:'}
               </p>
               <ul className="list-inside list-disc">
                 {preview.warnings.map((w) => (
@@ -159,7 +167,10 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
             <div className="grid gap-1 text-sm">
               <p className="font-medium">Pago del resumen</p>
               {payments.map((p) => (
-                <p key={`${p.occurredAt}-${p.amount}`} className="tabular-nums text-muted-foreground">
+                <p
+                  key={`${p.occurredAt}-${p.amount}`}
+                  className="tabular-nums text-muted-foreground"
+                >
                   {formatDate(p.occurredAt)} · sale de la cuenta {formatMoney(p.amount, 'ARS')}
                 </p>
               ))}
@@ -225,8 +236,12 @@ function OperationRow({
         {description}
         {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
       </td>
-      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{shown ? formatMoney(amount, cur) : '—'}</td>
-      <td className="hidden px-3 py-2 whitespace-nowrap tabular-nums sm:table-cell">{day ? formatDate(day) : '—'}</td>
+      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+        {shown ? formatMoney(amount, cur) : '—'}
+      </td>
+      <td className="hidden px-3 py-2 whitespace-nowrap tabular-nums sm:table-cell">
+        {day ? formatDate(day) : '—'}
+      </td>
       <td className="px-3 py-2">
         {op.kind === 'missing' && op.transactionId && (
           <input

@@ -49,7 +49,7 @@ export function CardMenu({ card }: { card: CreditCard }) {
         description="Sus consumos quedan guardados."
         onConfirm={async () => {
           await remove.mutateAsync(undefined);
-          await navigate({ to: '/cuentas/$accountId', params: { accountId: card.accountId } });
+          await navigate({ to: '/accounts/$accountId', params: { accountId: card.accountId } });
         }}
       />
     </>

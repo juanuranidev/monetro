@@ -71,8 +71,8 @@ export function CompoundKpis({ simulation }: { simulation: CompoundInterestSimul
   const { currency } = simulation;
   return (
     <>
-      {/* Seis cards: 2 columnas hasta xl, 3 en pantallas anchas (dos filas). content-start evita que las filas se estiren. */}
-      <div className="grid grid-cols-2 content-start gap-3 xl:grid-cols-3">
+      {/* Seis cards en 2 columnas siempre (tres filas). content-start evita que las filas se estiren. */}
+      <div className="grid grid-cols-2 content-start gap-3">
         <Kpi label="Capital inicial" hint="El monto que colocás al arrancar.">
           <Money amount={simulation.principal} currency={currency} />
         </Kpi>

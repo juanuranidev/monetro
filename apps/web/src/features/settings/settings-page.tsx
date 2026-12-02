@@ -5,9 +5,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { accountsQuery, importsQuery, mailboxesQuery } from '@/lib/queries';
 import { toast } from 'sonner';
 import { MailImportTab, type SyncBaseline } from './mail-import-tab';
-import { PreferencesCard } from './preferences-card';
+import { PreferencesTab } from './preferences-card';
 import { ProfileTab } from './profile-tab';
-import { TutorialsCard } from '@/features/tutorial/tutorials-card';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 // Una revisión que no termina en dos minutos sigue en cola: se avisa y se libera el botón.
@@ -60,17 +59,19 @@ export function SettingsPage() {
         title="Configuración"
         description="Tu perfil y cómo Monetro carga los movimientos que llegan por mail."
       />
-      <Tabs defaultValue="perfil" className="max-w-3xl gap-6">
+      <Tabs defaultValue="perfil" className="max-w-4xl gap-6">
         <TabsList data-tutorial="settings-tabs">
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
+          <TabsTrigger value="preferencias">Preferencias</TabsTrigger>
           <TabsTrigger value="importacion">Importación por mail</TabsTrigger>
         </TabsList>
         <TabsContent value="perfil">
           <div className="grid gap-6">
             <ProfileTab />
-            <PreferencesCard />
-            <TutorialsCard />
           </div>
+        </TabsContent>
+        <TabsContent value="preferencias">
+          <PreferencesTab />
         </TabsContent>
         <TabsContent value="importacion">
           <MailImportTab

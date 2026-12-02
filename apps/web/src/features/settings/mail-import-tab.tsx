@@ -32,6 +32,7 @@ import { settingsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { ConnectMailboxForm } from './connect-mailbox-form';
 import { bankOf } from './bank-mail';
+import { AssignImportDialog } from './assign-import-dialog';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export type SyncBaseline = { lastSyncAt: string | null; lastError: string | null; since: number };
@@ -55,6 +56,7 @@ const STATUS: Record<ImportStatus, { label: string; className: string }> = {
   imported: { label: 'Importado', className: 'border-positive/40 text-positive' },
   ignored: { label: 'Ignorado', className: 'text-muted-foreground' },
   failed: { label: 'Falló', className: 'border-negative/40 text-negative' },
+  pending_assignment: { label: 'Pendiente', className: 'border-warning/50 text-warning' },
 };
 
 export function MailImportTab({
@@ -241,6 +243,7 @@ function ImportRow({ item, label }: { item: ImportedEmail; label?: string }) {
     'El aviso se vuelve a revisar en la próxima sincronización',
   );
   const retryable = (item.status === 'ignored' || item.status === 'failed') && !item.transactionId;
+  const [assigning, setAssigning] = useState(false);
   return (
     <div className="flex items-center gap-3 py-2.5 text-sm">
       <Badge variant="outline" className={cn('w-20 justify-center', STATUS[item.status].className)}>
@@ -266,6 +269,14 @@ function ImportRow({ item, label }: { item: ImportedEmail; label?: string }) {
         >
           <RotateCw className="size-4" />
         </Button>
+      )}
+      {item.status === 'pending_assignment' && (
+        <>
+          <Button size="sm" variant="outline" onClick={() => setAssigning(true)}>
+            Asignar
+          </Button>
+          <AssignImportDialog item={item} open={assigning} onOpenChange={setAssigning} />
+        </>
       )}
     </div>
   );

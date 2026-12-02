@@ -49,10 +49,13 @@ export function TransactionList({
   transactions,
   loading,
   empty,
+  header,
 }: {
   transactions: Row[];
   loading?: boolean;
   empty?: React.ReactNode;
+  /** Barra de filtros dentro de la tabla (arriba). Sin ella, el listado es solo la tabla. */
+  header?: React.ReactNode;
 }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
@@ -63,7 +66,16 @@ export function TransactionList({
   const [detailId, setDetailId] = useState<string | null>(null);
 
   if (loading) return <ListSkeleton />;
-  if (transactions.length === 0) return <>{empty}</>;
+  // Con barra de filtros, también el estado vacío queda dentro de la tabla: así se puede cambiar el filtro.
+  if (transactions.length === 0)
+    return header ? (
+      <Card className="gap-0 overflow-hidden py-0">
+        {header}
+        {empty}
+      </Card>
+    ) : (
+      <>{empty}</>
+    );
 
   const showBalance = transactions.some((t) => t.balanceAfter != null);
   // Dólar del día (venta, igual que el dashboard). Solo para montos en pesos.
@@ -72,6 +84,7 @@ export function TransactionList({
   return (
     <>
       <Card className="gap-0 overflow-hidden py-0">
+        {header}
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
