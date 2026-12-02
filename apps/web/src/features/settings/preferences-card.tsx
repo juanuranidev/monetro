@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney, todayInput } from '@/lib/format';
+import { formatDateWith, formatMoney, todayInput } from '@/lib/format';
 import { dollarRateQuery, settingsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { TutorialsPreference } from '@/features/tutorial/tutorials-card';
@@ -140,15 +140,19 @@ function MontosPreference() {
   );
 }
 
-/** Opción "Fechas": cómo se muestra la fecha de los movimientos (siempre día, mes y año). */
+/** Opción "Fechas": cómo se muestra la fecha de los movimientos. Se elige, se ve la vista previa y se guarda. */
 function DatePreference() {
   const { data: settings } = useQuery(settingsQuery);
+  const saved: DateFormat = settings?.dateFormat ?? 'dd mmm yyyy';
+  // Elección sin guardar: la vista previa la muestra al instante; la app no cambia hasta guardar.
+  const [selected, setSelected] = useState<DateFormat | null>(null);
+  const chosen = selected ?? saved;
+  const dirty = selected !== null && selected !== saved;
   const save = useApiMutation(
     (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
     [['settings']],
-    'Preferencia guardada',
+    'Formato de fecha guardado',
   );
-  const current = settings?.dateFormat ?? 'dd mmm yyyy';
   const today = todayInput();
 
   return (
@@ -168,10 +172,10 @@ function DatePreference() {
             <Button
               key={option.value}
               type="button"
-              variant={current === option.value ? 'default' : 'outline'}
-              aria-pressed={current === option.value}
-              disabled={!settings || save.isPending}
-              onClick={() => save.mutate({ dateFormat: option.value })}
+              variant={chosen === option.value ? 'default' : 'outline'}
+              aria-pressed={chosen === option.value}
+              disabled={!settings}
+              onClick={() => setSelected(option.value)}
               className="tabular-nums"
             >
               {option.label}
@@ -184,17 +188,36 @@ function DatePreference() {
         <div className="grid gap-1">
           <h4 className="text-sm font-medium">Vista previa</h4>
           <p className="text-xs text-muted-foreground">
-            Así se ve la fecha de un movimiento de hoy con la opción elegida.
+            Así se ve la fecha de un movimiento de hoy con el formato elegido.
           </p>
         </div>
         <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/40 px-4 py-3">
           <div className="grid min-w-0 gap-0.5">
             <span className="truncate text-sm font-medium">Supermercado</span>
-            <span className="text-xs text-muted-foreground tabular-nums">{formatDate(today)}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {formatDateWith(today, chosen)}
+            </span>
           </div>
           <span className="text-sm font-medium text-negative tabular-nums">
             −{formatMoney(SAMPLE_ARS, 'ARS')}
           </span>
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          {dirty && (
+            <Button type="button" variant="ghost" onClick={() => setSelected(null)}>
+              Descartar
+            </Button>
+          )}
+          <Button
+            type="button"
+            disabled={!dirty || save.isPending}
+            onClick={async () => {
+              await save.mutateAsync({ dateFormat: chosen });
+              setSelected(null);
+            }}
+          >
+            {save.isPending ? 'Guardando…' : 'Guardar formato'}
+          </Button>
         </div>
       </section>
     </div>

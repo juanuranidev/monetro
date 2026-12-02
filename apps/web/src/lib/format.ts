@@ -3,26 +3,14 @@ import type { Currency, DateFormat } from '@monetro/shared';
 const TZ = 'America/Argentina/Buenos_Aires';
 
 /**
- * Formato de fecha elegido en Configuración. Vive fuera de React para que `formatDate` lo lea desde
- * cualquier lugar; al cambiar, el listener remonta la app para que las fechas se vuelvan a pintar.
+ * Formato de fecha elegido en Configuración. Se guarda en el usuario y se aplica al cargar la app y al
+ * guardar la preferencia; las pantallas que ya están abiertas lo toman al volver a pintarse.
  */
 let currentDateFormat: DateFormat = 'dd mmm yyyy';
-let dateFormatVersion = 0;
-const dateFormatListeners = new Set<() => void>();
 
 export function setDateFormat(format: DateFormat) {
-  if (format === currentDateFormat) return;
   currentDateFormat = format;
-  dateFormatVersion++;
-  dateFormatListeners.forEach((listener) => listener());
 }
-
-export const subscribeDateFormat = (listener: () => void) => {
-  dateFormatListeners.add(listener);
-  return () => dateFormatListeners.delete(listener);
-};
-
-export const getDateFormatVersion = () => dateFormatVersion;
 
 /** Solo para mostrar: los montos viajan y se guardan como string decimal. */
 export const formatMoney = (amount: string, currency: Currency) =>
@@ -32,9 +20,10 @@ export const formatMoney = (amount: string, currency: Currency) =>
  * Fechas YYYY-MM-DD sin hora: al mediodía UTC, para que no caigan al día anterior en Argentina.
  * Se muestra según el formato elegido en Configuración. Siempre día, mes y año, en ese orden.
  */
-export const formatDate = (iso: string) => {
+/** La fecha con un formato dado (la vista previa usa el elegido, aunque todavía no esté guardado). */
+export const formatDateWith = (iso: string, format: DateFormat) => {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso);
-  if (currentDateFormat === 'dd mmm yyyy')
+  if (format === 'dd mmm yyyy')
     return new Intl.DateTimeFormat('es-AR', {
       timeZone: TZ,
       day: '2-digit',
@@ -49,10 +38,13 @@ export const formatDate = (iso: string) => {
   }).formatToParts(date);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   const separator = { 'dd/mm/yyyy': '/', 'dd-mm-yyyy': '-', 'dd.mm.yyyy': '.', 'dd mm yyyy': ' ' }[
-    currentDateFormat
+    format
   ];
   return [part('day'), part('month'), part('year')].join(separator);
 };
+
+/** Fechas YYYY-MM-DD sin hora: al mediodía UTC, para que no caigan al día anterior en Argentina. */
+export const formatDate = (iso: string) => formatDateWith(iso, currentDateFormat);
 
 /** ISO → "AAAA-MM-DD" en hora de Argentina, para un `<input type="date">`. */
 export const toDateInput = (iso: string) =>
