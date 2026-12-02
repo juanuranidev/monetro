@@ -6,16 +6,22 @@ import type { TransactionType } from './transaction-type.js';
  */
 
 export interface AccountImportMovement {
+  /** Posición en el Excel: identifica la fila al elegir cuáles se importan. */
+  index: number;
   /** AAAA-MM-DD. */
   date: string;
   description: string;
   type: TransactionType;
   /** Positivo: el tipo dice si suma o resta. */
   amount: string;
-  /** Ya hay un movimiento igual en la cuenta (fecha, monto y descripción): no se crea. */
+  /** Ya hay un movimiento igual en la cuenta (fecha, monto y descripción). */
   duplicate: boolean;
   /** Es el movimiento de un plazo fijo que ya se crea desde la tabla de plazos: no se crea dos veces. */
   coveredByFixedDeposit: boolean;
+  /** Si se puede elegir importarlo. Los cubiertos por un plazo fijo no. */
+  selectable: boolean;
+  /** Si se importa al confirmar. */
+  selected: boolean;
 }
 
 export interface AccountImportFixedDeposit {
@@ -28,19 +34,30 @@ export interface AccountImportFixedDeposit {
   duplicate: boolean;
 }
 
+/** Cuenta de Santander en pesos a la que se puede asignar la importación cuando el CBU no coincide. */
+export interface AccountImportCandidate {
+  id: string;
+  name: string;
+  cbu: string | null;
+}
+
 export interface AccountImportPreview {
   bank: { id: string; name: string };
   account: {
     name: string;
     cbu: string;
-    /** Si la cuenta ya existe (mismo CBU): se reutiliza y no se cambia el saldo inicial. */
+    /** Cuenta donde se carga: la del mismo CBU o la elegida. Null si se crea una cuenta nueva. */
     existingId: string | null;
+    /** Si la cuenta se reutiliza porque el CBU coincide. */
+    matchedByCbu: boolean;
+    /** Cuentas de Santander en pesos a las que se puede asignar, si el CBU no coincide con ninguna. */
+    candidates: AccountImportCandidate[];
     currency: 'ARS';
     /** Saldo del resumen al cierre. */
     bankBalance: string;
     /** Saldo inicial que se va a cargar (null si la cuenta ya existe). */
     initialBalance: string | null;
-    /** Saldo que va a dar Monetro al terminar: tiene que coincidir con el del banco. Null si la cuenta ya existe. */
+    /** Saldo que va a dar Monetro con los movimientos seleccionados (null si la cuenta ya existe). */
     finalBalance: string | null;
   };
   movements: AccountImportMovement[];

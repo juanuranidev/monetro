@@ -6,6 +6,8 @@ import { AccountImportApi } from './account-import.api.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
+type ImportBody = { status?: unknown; targetAccountId?: unknown; selected?: unknown };
+
 type Files = { statement?: Express.Multer.File[]; movements?: Express.Multer.File[] };
 
 /** El resumen (PDF) es obligatorio; el Excel de movimientos es opcional. */
@@ -37,9 +39,13 @@ export class AccountImportController {
   @Post('preview')
   @HttpCode(200)
   @UseInterceptors(interceptor)
-  preview(@UserId() userId: string, @UploadedFiles() files: Files | undefined) {
+  preview(
+    @UserId() userId: string,
+    @UploadedFiles() files: Files | undefined,
+    @Body() body: ImportBody,
+  ) {
     const { statement, movements } = readFiles(files);
-    return this.imports.preview(userId, statement, movements);
+    return this.imports.preview(userId, statement, movements, body ?? {});
   }
 
   @Post('apply')
@@ -48,9 +54,9 @@ export class AccountImportController {
   apply(
     @UserId() userId: string,
     @UploadedFiles() files: Files | undefined,
-    @Body() body: { status?: unknown },
+    @Body() body: ImportBody,
   ) {
     const { statement, movements } = readFiles(files);
-    return this.imports.apply(userId, statement, movements, body?.status);
+    return this.imports.apply(userId, statement, movements, body?.status, body ?? {});
   }
 }

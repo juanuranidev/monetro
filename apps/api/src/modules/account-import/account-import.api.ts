@@ -3,12 +3,13 @@ import { Decimal } from 'decimal.js';
 import readXlsxFile from 'read-excel-file/node';
 import { extractText, getDocumentProxy } from 'unpdf';
 import {
+  ACCOUNT_IMPORT_STATUSES,
+  type AccountImportCandidate,
   type AccountImportFixedDeposit,
   type AccountImportMovement,
   type AccountImportPreview,
   type AccountImportResult,
   type AccountImportStatus,
-  ACCOUNT_IMPORT_STATUSES,
   todayInBuenosAires,
 } from '@monetro/shared';
 import { z } from 'zod';
@@ -27,6 +28,16 @@ import {
 const atNoon = (day: string) => `${day}T12:00:00-03:00`;
 
 const statusSchema = z.enum(ACCOUNT_IMPORT_STATUSES).default('pending_review');
+const selectedSchema = z.array(z.number().int().min(0));
+const targetSchema = z.uuid();
+
+/** Opciones que elige la persona en el modal: a qué cuenta cargar y qué movimientos importar. */
+export interface ImportOptions {
+  /** Cuenta elegida si el CBU no coincide con ninguna. Null: cuenta nueva. */
+  targetAccountId?: unknown;
+  /** Índices de los movimientos a importar. Sin valor: los que no son duplicados. */
+  selected?: unknown;
+}
 
 async function readPdfText(file: Buffer): Promise<string> {
   try {
@@ -58,12 +69,13 @@ const keyOf = (day: string, type: string, amount: string, description: string) =
 const signed = (m: { type: string; amount: string }) =>
   m.type === 'income' ? new Decimal(m.amount) : new Decimal(m.amount).neg();
 
-/** Lo que se crea, calculado a partir de los archivos. La confirmación lo vuelve a calcular. */
+/** Lo que se crea, calculado a partir de los archivos y de las opciones elegidas. */
 interface Plan {
   preview: AccountImportPreview;
   bankId: string;
-  existingId: string | null;
-  /** Solo lo que se crea (sin duplicados ni plazos ya cubiertos). */
+  /** Cuenta donde se carga (la existente). Null: se crea una cuenta nueva. */
+  targetId: string | null;
+  /** Solo lo que se crea (sin movimientos no elegidos ni plazos ya cargados). */
   movements: MovementRow[];
   fixedDeposits: StatementFixedDeposit[];
   initialBalance: string | null;
@@ -82,9 +94,10 @@ export class AccountImportApi {
   async preview(
     userId: string,
     statement: Buffer,
-    movements?: Buffer,
+    movements: Buffer | undefined,
+    options: ImportOptions,
   ): Promise<AccountImportPreview> {
-    return (await this.plan(userId, statement, movements)).preview;
+    return (await this.plan(userId, statement, movements, options)).preview;
   }
 
   /**
@@ -96,9 +109,10 @@ export class AccountImportApi {
     statement: Buffer,
     movements: Buffer | undefined,
     status: unknown,
+    options: ImportOptions,
   ): Promise<AccountImportResult> {
     const chosen: AccountImportStatus = statusSchema.parse(status);
-    const plan = await this.plan(userId, statement, movements);
+    const plan = await this.plan(userId, statement, movements, options);
 
     const created = {
       accountId: null as string | null,
@@ -106,7 +120,7 @@ export class AccountImportApi {
       transactions: [] as string[],
     };
     try {
-      let accountId = plan.existingId;
+      let accountId = plan.targetId;
       if (!accountId) {
         const account = await this.accounts.createAccount(userId, {
           name: 'Santander',
@@ -168,7 +182,12 @@ export class AccountImportApi {
     }
   }
 
-  private async plan(userId: string, statementFile: Buffer, movementsFile?: Buffer): Promise<Plan> {
+  private async plan(
+    userId: string,
+    statementFile: Buffer,
+    movementsFile: Buffer | undefined,
+    options: ImportOptions,
+  ): Promise<Plan> {
     const statement = readSantanderStatement(await readPdfText(statementFile));
     const excel = movementsFile ? readSantanderMovements(await readExcelRows(movementsFile)) : null;
     if (excel?.accountNumber && excel.accountNumber !== statement.accountNumber) {
@@ -182,17 +201,38 @@ export class AccountImportApi {
     if (!bank)
       throw new DomainError('VALIDATION_ERROR', 'Santander no está en el catálogo de bancos.');
 
-    const existing =
-      (await this.accounts.listAccounts(userId)).find((a) => a.cbu === statement.cbu) ?? null;
+    // Reutiliza la cuenta solo si el CBU coincide. Si no, la persona puede elegir una cuenta del mismo banco.
+    const all = await this.accounts.listAccounts(userId);
+    const byCbu = all.find((a) => a.cbu === statement.cbu) ?? null;
+    const requestedId = options.targetAccountId
+      ? targetSchema.parse(options.targetAccountId)
+      : null;
+    const chosen = byCbu ? null : (all.find((a) => a.id === requestedId) ?? null);
+    if (!byCbu && requestedId && !chosen) {
+      throw new DomainError('VALIDATION_ERROR', 'La cuenta elegida ya no existe. Elegí otra.');
+    }
+    if (chosen && (chosen.bankId !== bank.id || chosen.currency !== 'ARS')) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        'La cuenta elegida tiene que ser de Santander y en pesos.',
+      );
+    }
+    const target = byCbu ?? chosen;
+    const candidates: AccountImportCandidate[] = byCbu
+      ? []
+      : all
+          .filter((a) => a.bankId === bank.id && a.currency === 'ARS')
+          .map((a) => ({ id: a.id, name: a.name, cbu: a.cbu }));
+
     const movements = excel?.movements ?? [];
 
     // Movimientos que ya están en la cuenta: cada uno existente cubre a uno igual del Excel.
     const existingTx = new Map<string, number>();
-    if (existing && movements.length > 0) {
+    if (target && movements.length > 0) {
       const days = movements.map((m) => m.date).sort();
       const found = await this.transactions.findOnAccount(
         userId,
-        existing.id,
+        target.id,
         `${days[0]}T00:00:00-03:00`,
         `${days[days.length - 1]}T23:59:59-03:00`,
       );
@@ -207,9 +247,9 @@ export class AccountImportApi {
       }
     }
 
-    // Plazos fijos ya cargados en esta cuenta: mismo inicio, vencimiento, capital y TNA.
-    const existingFd = existing
-      ? (await this.fixedDeposits.list(userId)).filter((fd) => fd.accountId === existing.id)
+    // Plazos fijos ya cargados en la cuenta: mismo inicio, vencimiento, capital y TNA.
+    const existingFd = target
+      ? (await this.fixedDeposits.list(userId)).filter((fd) => fd.accountId === target.id)
       : [];
     const fdRows: AccountImportFixedDeposit[] = statement.fixedDeposits.map((fd) => ({
       startDate: fd.startDate,
@@ -226,7 +266,8 @@ export class AccountImportApi {
       ),
     }));
 
-    const movementRows: AccountImportMovement[] = movements.map((m) => {
+    const picked = selectedSchema.optional().parse(parseList(options.selected));
+    const movementRows: AccountImportMovement[] = movements.map((m, index) => {
       const k = keyOf(m.date, m.type, m.amount, m.description);
       const duplicate = (existingTx.get(k) ?? 0) > 0;
       if (duplicate) existingTx.set(k, existingTx.get(k)! - 1);
@@ -237,23 +278,28 @@ export class AccountImportApi {
         statement.fixedDeposits.some(
           (fd) => fd.startDate === m.date && new Decimal(fd.principal).eq(m.amount),
         );
+      const selectable = !coveredByFixedDeposit;
+      const selected = selectable && (picked ? picked.includes(index) : !duplicate);
       return {
+        index,
         date: m.date,
         description: m.description,
         type: m.type,
         amount: m.amount,
         duplicate,
         coveredByFixedDeposit,
+        selectable,
+        selected,
       };
     });
 
-    const toCreateMovements = movementRows.filter((m) => !m.duplicate && !m.coveredByFixedDeposit);
+    const toCreateMovements = movementRows.filter((m) => m.selected);
     const toCreateFd = statement.fixedDeposits.filter((_, i) => !fdRows[i]!.duplicate);
 
-    // Cuenta nueva: el saldo inicial hace que el saldo final sea el del banco. Los plazos fijos que se
-    // crean salen de la cuenta con su movimiento de salida, así que suman al saldo inicial.
+    // Cuenta nueva: el saldo inicial hace que el saldo final sea el del banco con lo que se importa.
+    // Los plazos fijos que se crean salen de la cuenta con su movimiento de salida, así que suman.
     let initialBalance: string | null = null;
-    if (!existing) {
+    if (!target) {
       const movementsSum = toCreateMovements.reduce(
         (acc, m) => acc.plus(signed(m)),
         new Decimal(0),
@@ -271,7 +317,7 @@ export class AccountImportApi {
 
     return {
       bankId: bank.id,
-      existingId: existing?.id ?? null,
+      targetId: target?.id ?? null,
       movements: toCreateMovements.map(({ date, description, type, amount }) => ({
         date,
         description,
@@ -283,13 +329,15 @@ export class AccountImportApi {
       preview: {
         bank: { id: bank.id, name: bank.name },
         account: {
-          name: existing?.name ?? 'Santander',
+          name: target?.name ?? 'Santander',
           cbu: statement.cbu,
-          existingId: existing?.id ?? null,
+          existingId: target?.id ?? null,
+          matchedByCbu: !!byCbu,
+          candidates,
           currency: 'ARS',
           bankBalance: statement.balance,
           initialBalance,
-          finalBalance: existing ? null : statement.balance,
+          finalBalance: target ? null : new Decimal(statement.balance).toFixed(4),
         },
         movements: movementRows,
         fixedDeposits: fdRows,
@@ -301,5 +349,16 @@ export class AccountImportApi {
         },
       },
     };
+  }
+}
+
+/** Un campo de formulario puede llegar como JSON en texto o ya como lista. */
+function parseList(raw: unknown): unknown {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  if (typeof raw !== 'string') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new DomainError('VALIDATION_ERROR', 'La lista de movimientos elegidos no es válida.');
   }
 }

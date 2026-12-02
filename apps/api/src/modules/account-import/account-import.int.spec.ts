@@ -147,6 +147,72 @@ describe('importación de cuenta desde archivos de Santander', () => {
     });
   });
 
+  it('sin CBU coincidente, ofrece las cuentas del mismo banco y carga en la elegida', async () => {
+    const auth = await signUp('elige');
+    const banks = (await request(app.getHttpServer()).get('/api/banks').set(auth).expect(200))
+      .body as { id: string; slug: string | null }[];
+    const santander = banks.find((b) => b.slug === 'santander')!;
+    const other = await request(app.getHttpServer())
+      .post('/api/accounts')
+      .set(auth)
+      .send({
+        name: 'Mi caja',
+        currency: 'ARS',
+        initialBalance: '0',
+        cbu: '0720000000000000000099',
+        bankId: santander.id,
+      })
+      .expect(201);
+
+    const preview = await upload(auth, '/api/account-import/preview', {
+      statement,
+      movements,
+    }).expect(200);
+    expect(preview.body.account).toMatchObject({ matchedByCbu: false, existingId: null });
+    expect(preview.body.account.candidates).toEqual([
+      { id: other.body.id, name: 'Mi caja', cbu: '0720000000000000000099' },
+    ]);
+
+    const into = await upload(
+      auth,
+      '/api/account-import/apply',
+      { statement, movements },
+      { status: 'confirmed', targetAccountId: other.body.id },
+    ).expect(200);
+    expect(into.body).toMatchObject({
+      accountId: other.body.id,
+      accountCreated: false,
+      movementsCreated: 2,
+      fixedDepositsCreated: 1,
+    });
+  });
+
+  it('importa solo los movimientos elegidos', async () => {
+    const auth = await signUp('elegidos');
+    const res = await upload(
+      auth,
+      '/api/account-import/apply',
+      { statement, movements },
+      { status: 'confirmed', selected: '[0]' },
+    ).expect(200);
+    expect(res.body).toMatchObject({ accountCreated: true, movementsCreated: 1 });
+  });
+
+  it('no deja elegir una cuenta de otro banco', async () => {
+    const auth = await signUp('otro-banco');
+    const created = await request(app.getHttpServer())
+      .post('/api/accounts')
+      .set(auth)
+      .send({ name: 'Efectivo', currency: 'ARS', initialBalance: '0' })
+      .expect(201);
+    await upload(
+      auth,
+      '/api/account-import/preview',
+      { statement, movements },
+      { targetAccountId: created.body.id },
+    ).expect(400);
+  });
+
   it('un archivo que no es un PDF o un Excel no crea nada', async () => {
     const auth = await signUp('invalido');
     await upload(auth, '/api/account-import/preview', {

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { BankLogo } from '@/components/bank-logo';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
@@ -23,18 +25,22 @@ const REFRESH = [['accounts'], ['balances'], ['transactions'], ['fixed-deposits'
 /** Bancos que tienen plantilla de exportación. Hoy solo Santander. */
 const IMPORTABLE_SLUGS = ['santander'];
 
+/** "new": crear una cuenta nueva. Cualquier otro valor es el id de una cuenta del mismo banco. */
+const NEW_ACCOUNT = 'new';
+
 const STATUS_OPTIONS: { value: AccountImportStatus; label: string; hint: string }[] = [
-  {
-    value: 'pending_review',
-    label: 'Pendientes de revisar',
-    hint: 'Recomendado: los movimientos quedan para revisar antes de sumar al saldo.',
-  },
+  { value: 'pending_review', label: 'Pendientes', hint: 'Para revisar antes de sumar al saldo.' },
   { value: 'confirmed', label: 'Confirmados', hint: 'Suman al saldo y a los totales enseguida.' },
 ];
 
+interface Choice {
+  target: string;
+  selected: number[] | undefined;
+}
+
 /**
  * Importar una cuenta desde los archivos del banco. Paso 1: banco y archivos. Paso 2: el modal final con
- * todo lo que se va a crear; nada se escribe hasta confirmar. La API vuelve a leer los archivos al confirmar.
+ * todo lo que se va a crear; nada se escribe hasta confirmar. La API vuelve a leer los archivos en cada paso.
  */
 export function AccountImportDialog({
   open,
@@ -49,6 +55,8 @@ export function AccountImportDialog({
   const [statement, setStatement] = useState<File | null>(null);
   const [movements, setMovements] = useState<File | null>(null);
   const [preview, setPreview] = useState<AccountImportPreview | null>(null);
+  const [target, setTarget] = useState<string>(NEW_ACCOUNT);
+  const [selected, setSelected] = useState<number[]>([]);
   const [status, setStatus] = useState<AccountImportStatus>('pending_review');
 
   const bank = importable.find((b) => b.id === (bankId || importable[0]?.id));
@@ -59,32 +67,54 @@ export function AccountImportDialog({
       setStatement(null);
       setMovements(null);
       setPreview(null);
+      setTarget(NEW_ACCOUNT);
+      setSelected([]);
       setStatus('pending_review');
     }
   };
 
-  const body = () => {
+  const body = (choice: Choice) => {
     const form = new FormData();
     form.append('statement', statement!);
     if (movements) form.append('movements', movements);
-    form.append('status', status);
+    if (choice.target !== NEW_ACCOUNT) form.append('targetAccountId', choice.target);
+    if (choice.selected) form.append('selected', JSON.stringify(choice.selected));
     return form;
   };
 
+  /** Cada cambio (cuenta, movimientos elegidos) vuelve a calcular la vista previa en la API. */
   const look = useApiMutation(
-    () => api<AccountImportPreview>('/account-import/preview', { method: 'POST', body: body() }),
+    (choice: Choice) =>
+      api<AccountImportPreview>('/account-import/preview', { method: 'POST', body: body(choice) }),
     [],
   );
   const apply = useApiMutation(
-    () => api('/account-import/apply', { method: 'POST', body: body() }),
+    (choice: Choice) => {
+      const form = body(choice);
+      form.append('status', status);
+      return api('/account-import/apply', { method: 'POST', body: form });
+    },
     REFRESH,
     'Cuenta importada',
   );
 
-  const movementsToCreate =
-    preview?.movements.filter((m) => !m.duplicate && !m.coveredByFixedDeposit) ?? [];
-  const movementsSkipped =
-    preview?.movements.filter((m) => m.duplicate || m.coveredByFixedDeposit) ?? [];
+  const load = (choice: Choice) =>
+    look.mutate(choice, {
+      onSuccess: (data) => {
+        setPreview(data);
+        setTarget(choice.target);
+        setSelected(data.movements.filter((m) => m.selected).map((m) => m.index));
+      },
+    });
+
+  const selectable = preview?.movements.filter((m) => m.selectable) ?? [];
+  const allSelected = selectable.length > 0 && selectable.every((m) => selected.includes(m.index));
+  const choice = (next: Partial<Choice>): Choice => ({
+    target,
+    selected,
+    ...next,
+  });
+  const cbuLast4 = (cbu: string | null) => (cbu ? cbu.slice(-4) : '—');
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -148,7 +178,7 @@ export function AccountImportDialog({
                 </Button>
                 <Button
                   disabled={!statement || !bank || look.isPending}
-                  onClick={() => look.mutate(undefined, { onSuccess: setPreview })}
+                  onClick={() => load({ target: NEW_ACCOUNT, selected: undefined })}
                 >
                   {look.isPending ? 'Leyendo…' : 'Ver qué se va a crear'}
                 </Button>
@@ -156,56 +186,98 @@ export function AccountImportDialog({
             </DialogFooter>
           </div>
         ) : (
-          <div className="grid gap-5">
-            <section className="grid gap-3 rounded-lg border p-4 text-sm sm:grid-cols-2">
-              <div>
-                <p className="text-muted-foreground">Cuenta</p>
-                <p className="font-medium">
-                  {preview.account.existingId
-                    ? `${preview.account.name} (ya existe, se reutiliza)`
-                    : `${preview.account.name} (nueva)`}
-                </p>
-                <p className="text-muted-foreground">
-                  CBU terminado en {preview.account.cbu.slice(-4)}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:text-right">
+          <div className="grid gap-4">
+            <section className="grid gap-3 rounded-lg border p-3 text-sm">
+              <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-muted-foreground">Saldo del banco</p>
-                  <p className="font-medium tabular-nums">
-                    {formatMoney(preview.account.bankBalance, 'ARS')}
+                  <p className="text-muted-foreground">Cuenta</p>
+                  <p className="font-medium">
+                    {preview.account.matchedByCbu
+                      ? `${preview.account.name} (mismo CBU, se reutiliza)`
+                      : preview.account.existingId
+                        ? `Se carga en ${preview.account.candidates.find((c) => c.id === preview.account.existingId)?.name ?? 'la cuenta elegida'}`
+                        : `${preview.account.name} (cuenta nueva)`}
+                  </p>
+                  <p className="text-muted-foreground">
+                    CBU del resumen terminado en {cbuLast4(preview.account.cbu)}
                   </p>
                 </div>
-                {preview.account.initialBalance !== null && (
+                <div className="flex gap-4 text-right">
                   <div>
-                    <p className="text-muted-foreground">Saldo inicial</p>
+                    <p className="text-muted-foreground">Saldo del banco</p>
                     <p className="font-medium tabular-nums">
-                      {formatMoney(preview.account.initialBalance, 'ARS')}
+                      {formatMoney(preview.account.bankBalance, 'ARS')}
                     </p>
                   </div>
-                )}
+                  {preview.account.initialBalance !== null && (
+                    <div>
+                      <p className="text-muted-foreground">Saldo inicial</p>
+                      <p className="font-medium tabular-nums">
+                        {formatMoney(preview.account.initialBalance, 'ARS')}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
+
+              {!preview.account.matchedByCbu && preview.account.candidates.length > 0 && (
+                <div className="grid gap-1 border-t pt-3">
+                  <SelectField
+                    label="El CBU no coincide con ninguna cuenta: elegí dónde cargarla"
+                    value={target}
+                    onChange={(v) => {
+                      if (v) load(choice({ target: v }));
+                    }}
+                    options={[
+                      {
+                        value: NEW_ACCOUNT,
+                        label: `Crear cuenta nueva (${bank?.name ?? 'Santander'})`,
+                      },
+                      ...preview.account.candidates.map((c) => ({
+                        value: c.id,
+                        label: `${c.name} · CBU …${cbuLast4(c.cbu)}`,
+                      })),
+                    ]}
+                  />
+                </div>
+              )}
             </section>
 
             <section className="grid gap-2">
-              <h3 className="text-sm font-medium">
-                Movimientos a crear: {preview.counts.movementsToCreate}
-                {preview.counts.movementsSkipped > 0 && (
-                  <span className="text-muted-foreground">
-                    {' '}
-                    · {preview.counts.movementsSkipped} no se crean
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-medium">
+                  Movimientos: {preview.counts.movementsToCreate} a crear
+                  {preview.counts.movementsSkipped > 0 && (
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · {preview.counts.movementsSkipped} sin importar
+                    </span>
+                  )}
+                </h3>
+                {selectable.length > 0 && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch
+                      size="sm"
+                      checked={allSelected}
+                      disabled={look.isPending}
+                      onCheckedChange={(on) =>
+                        load(choice({ selected: on ? selectable.map((m) => m.index) : [] }))
+                      }
+                    />
+                    Incluir todos
+                  </label>
                 )}
-              </h3>
+              </div>
               {preview.movements.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No subiste movimientos: solo se crea la cuenta y sus plazos.
                 </p>
               ) : (
-                <div className="max-h-72 overflow-auto rounded-lg border">
-                  <table className="w-full min-w-[32rem] text-sm">
-                    <thead className="sticky top-0 bg-background text-left text-muted-foreground">
+                <div className="max-h-80 overflow-auto rounded-lg border">
+                  <table className="w-full min-w-[30rem] text-xs sm:text-sm">
+                    <thead className="sticky top-0 z-10 bg-popover text-left text-muted-foreground">
                       <tr>
+                        <th className="w-8 p-2" />
                         <th className="p-2 font-normal">Fecha</th>
                         <th className="p-2 font-normal">Descripción</th>
                         <th className="p-2 text-right font-normal">Monto</th>
@@ -213,28 +285,42 @@ export function AccountImportDialog({
                       </tr>
                     </thead>
                     <tbody>
-                      {[...movementsToCreate, ...movementsSkipped].map((m, i) => {
-                        const skipped = m.duplicate || m.coveredByFixedDeposit;
+                      {preview.movements.map((m) => {
+                        const isOn = selected.includes(m.index);
+                        const label = m.coveredByFixedDeposit
+                          ? 'Lo crea el plazo fijo'
+                          : m.duplicate
+                            ? 'Ya existe'
+                            : isOn
+                              ? 'Se importa'
+                              : 'No se importa';
                         return (
                           <tr
-                            key={`${m.date}-${m.description}-${i}`}
-                            className={skipped ? 'text-muted-foreground' : ''}
+                            key={m.index}
+                            className={`border-t ${isOn ? '' : 'text-muted-foreground'}`}
                           >
+                            <td className="p-2">
+                              <Checkbox
+                                aria-label={`Importar ${m.description}`}
+                                checked={isOn}
+                                disabled={!m.selectable || look.isPending}
+                                onCheckedChange={(on) => {
+                                  const next = on
+                                    ? [...selected, m.index]
+                                    : selected.filter((i) => i !== m.index);
+                                  load(choice({ selected: next }));
+                                }}
+                              />
+                            </td>
                             <td className="p-2 whitespace-nowrap">{formatDate(m.date)}</td>
                             <td className="p-2">{m.description}</td>
                             <td
-                              className={`p-2 text-right tabular-nums ${m.type === 'income' ? 'text-positive' : 'text-negative'}`}
+                              className={`p-2 text-right whitespace-nowrap tabular-nums ${m.type === 'income' ? 'text-positive' : 'text-negative'}`}
                             >
                               {m.type === 'income' ? '+' : '−'}
                               {formatMoney(m.amount, 'ARS')}
                             </td>
-                            <td className="p-2 whitespace-nowrap">
-                              {m.duplicate
-                                ? 'Ya existe'
-                                : m.coveredByFixedDeposit
-                                  ? 'Lo crea el plazo fijo'
-                                  : 'Se crea'}
-                            </td>
+                            <td className="p-2 whitespace-nowrap">{label}</td>
                           </tr>
                         );
                       })}
@@ -246,7 +332,7 @@ export function AccountImportDialog({
 
             <section className="grid gap-2">
               <h3 className="text-sm font-medium">
-                Plazos fijos a crear: {preview.counts.fixedDepositsToCreate}
+                Plazos fijos: {preview.counts.fixedDepositsToCreate} a crear
                 {preview.counts.fixedDepositsSkipped > 0 && (
                   <span className="text-muted-foreground">
                     {' '}
@@ -257,11 +343,11 @@ export function AccountImportDialog({
               {preview.fixedDeposits.length === 0 ? (
                 <p className="text-sm text-muted-foreground">El resumen no trae plazos fijos.</p>
               ) : (
-                <ul className="grid gap-2">
+                <ul className="grid gap-1.5">
                   {preview.fixedDeposits.map((fd) => (
                     <li
                       key={fd.number}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs sm:text-sm"
                     >
                       <span>
                         {formatDate(fd.startDate)} → {formatDate(fd.maturityDate)} · TNA{' '}
@@ -277,34 +363,37 @@ export function AccountImportDialog({
               )}
             </section>
 
-            <section className="grid gap-2">
-              <Label>Estado de los movimientos</Label>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {STATUS_OPTIONS.map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    onClick={() => setStatus(o.value)}
-                    aria-pressed={status === o.value}
-                    className={`rounded-lg border p-3 text-left text-sm transition-colors ${status === o.value ? 'border-primary bg-primary/5' : 'hover:bg-muted/40'}`}
-                  >
-                    <span className="block font-medium">{o.label}</span>
-                    <span className="text-muted-foreground">{o.hint}</span>
-                  </button>
-                ))}
-              </div>
+            <section className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">Estado de los movimientos:</span>
+              {STATUS_OPTIONS.map((o) => (
+                <Button
+                  key={o.value}
+                  type="button"
+                  size="sm"
+                  variant={status === o.value ? 'default' : 'outline'}
+                  aria-pressed={status === o.value}
+                  onClick={() => setStatus(o.value)}
+                >
+                  {o.label}
+                </Button>
+              ))}
+              <span className="text-xs text-muted-foreground">
+                {STATUS_OPTIONS.find((o) => o.value === status)?.hint}
+              </span>
             </section>
 
             {preview.account.finalBalance !== null && (
-              <p className="text-sm text-muted-foreground">
-                Con los movimientos confirmados, el saldo de la cuenta va a ser{' '}
-                {formatMoney(preview.account.finalBalance, 'ARS')}, el del banco. Los pendientes de
-                revisar no suman al saldo hasta que los confirmes.
+              <p className="text-xs text-muted-foreground">
+                Con los movimientos confirmados, el saldo va a ser{' '}
+                {formatMoney(preview.account.finalBalance, 'ARS')}, el del banco. Los pendientes no
+                suman hasta que los confirmes.
               </p>
             )}
 
             <DialogFooter className="items-center sm:justify-between">
-              <p className="text-sm text-destructive">{apply.error?.message}</p>
+              <p className="text-sm text-destructive">
+                {apply.error?.message ?? look.error?.message}
+              </p>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -314,12 +403,8 @@ export function AccountImportDialog({
                   Volver
                 </Button>
                 <Button
-                  disabled={apply.isPending}
-                  onClick={() =>
-                    apply.mutate(undefined, {
-                      onSuccess: () => close(false),
-                    })
-                  }
+                  disabled={apply.isPending || look.isPending}
+                  onClick={() => apply.mutate(choice({}), { onSuccess: () => close(false) })}
                 >
                   {apply.isPending ? 'Importando…' : 'Confirmar e importar'}
                 </Button>
