@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { cn } from 'cn';
 
 /**
- * Logos en `public/logos`: el isotipo de Santander (JPG, fondo blanco) y el logo de Galicia de su
- * sitio oficial (PNG con transparencia). Se muestran sobre un chip blanco. `color` es el color del
- * banco, que se usa para la inicial cuando no hay logo.
+ * Isotipos en `public/logos`: el de Santander (WebP) y el de Galicia (PNG). Se muestran sobre un
+ * chip blanco. `color` es el color del banco, que se usa para la inicial cuando no hay logo.
  */
 const BANK_LOGOS: Record<string, { src: string; color: string }> = {
-  santander: { src: '/logos/santander.jpg', color: '#EC0000' },
+  santander: { src: '/logos/santander.webp', color: '#EC0000' },
   galicia: { src: '/logos/galicia.png', color: '#FF7A00' },
 };
 
