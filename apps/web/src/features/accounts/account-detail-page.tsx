@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
 import { currentMonth, monthRange } from '@/lib/format';
-import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
+import { accountsQuery, balancesQuery, cardsQuery, fixedDepositsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
 import { PatrimonySparkline } from './patrimony-sparkline';
@@ -25,10 +25,21 @@ export function AccountDetailPage() {
   const { data: accounts, isPending } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
+  const { data: deposits = [] } = useQuery(fixedDepositsQuery);
 
   const account = accounts?.find((a) => a.id === accountId);
   const balance = balances.find((b) => b.accountId === accountId)?.balance;
   const accountCards = cards.filter((c) => c.accountId === accountId);
+  // Plazos vigentes o vencidos sin cobrar de esta cuenta: su valor hoy (capital más interés devengado).
+  // Se suman en centavos para no arrastrar errores de punto flotante.
+  const held = deposits.filter(
+    (d) => d.accountId === accountId && d.status !== 'cobrado' && d.currency === account?.currency,
+  );
+  const heldCents = held.reduce((sum, d) => sum + Math.round(Number(d.value) * 100), 0);
+  const totalWithDeposits =
+    balance === undefined
+      ? undefined
+      : ((Math.round(Number(balance) * 100) + heldCents) / 100).toFixed(2);
 
   if (isPending) return <Skeleton className="h-32 rounded-xl" />;
   if (!account) {
@@ -99,7 +110,7 @@ export function AccountDetailPage() {
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div data-tutorial="account-balance" className="grid gap-1">
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Saldo actual
+              Saldo disponible
             </span>
             {balance === undefined ? (
               <Skeleton className="h-11 w-48" />
@@ -109,6 +120,19 @@ export function AccountDetailPage() {
                 currency={account.currency}
                 className="text-5xl font-semibold tracking-tight"
               />
+            )}
+            {held.length > 0 && totalWithDeposits !== undefined && (
+              <div className="mt-2 grid gap-0.5 border-t pt-3">
+                <span className="text-sm text-muted-foreground">
+                  Total con plazos fijos ·{' '}
+                  {held.length === 1 ? '1 plazo vigente' : `${held.length} plazos vigentes`}
+                </span>
+                <Money
+                  amount={totalWithDeposits}
+                  currency={account.currency}
+                  className="text-2xl font-medium tracking-tight"
+                />
+              </div>
             )}
           </div>
           <PatrimonySparkline />

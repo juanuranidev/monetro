@@ -87,7 +87,8 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
         target: 'accounts-totals',
         title: 'Totales',
         body: 'Arriba se suman tus cuentas en pesos (las que están en dólares se convierten con la cotización del día) y ese total también se muestra en dólares. Las cuentas excluidas de estadísticas no suman.',
-        example: 'Con una cuenta en dólares de US$500 y el dólar a $1.000, el total en pesos suma $500.000.',
+        example:
+          'Con una cuenta en dólares de US$500 y el dólar a $1.000, el total en pesos suma $500.000.',
       },
       {
         target: 'accounts-new',
@@ -102,8 +103,8 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     steps: [
       {
         target: 'account-balance',
-        title: 'Saldo actual',
-        body: 'Es lo que tiene esta cuenta hoy: saldo inicial, más ingresos, menos gastos confirmados sin tarjeta. A la derecha ves el patrimonio mes a mes de todas tus cuentas.',
+        title: 'Saldo disponible',
+        body: 'Es lo que tiene esta cuenta hoy para usar: saldo inicial, más ingresos, menos gastos confirmados sin tarjeta. Debajo ves el total con los plazos fijos vigentes. A la derecha, el patrimonio mes a mes de todas tus cuentas.',
         example: 'Un gasto pendiente de revisar no mueve el saldo hasta que lo confirmes.',
       },
       {
@@ -260,7 +261,8 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
         target: 'tools-list',
         title: 'Cálculos sueltos',
         body: 'Cada herramienta tiene su pantalla. No guardan nada: cambiás los datos y se recalcula.',
-        example: 'Calculadora de interés compuesto: cuánto crece un capital reinvirtiendo los intereses.',
+        example:
+          'Calculadora de interés compuesto: cuánto crece un capital reinvirtiendo los intereses.',
       },
     ],
   },
