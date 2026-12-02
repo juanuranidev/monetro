@@ -19,6 +19,7 @@ export const users = pgTable(
     importMode: text({ enum: IMPORT_MODES }).notNull().default('pending_review'),
     showUsdEquivalent: boolean().notNull().default(false),
     dateFormat: text({ enum: DATE_FORMATS }).notNull().default('dd mmm yyyy'),
+    fullDescriptions: boolean().notNull().default(false),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),
     // Tutoriales de pantalla ya vistos o salteados.

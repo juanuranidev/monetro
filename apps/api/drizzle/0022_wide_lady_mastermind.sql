@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "full_descriptions" boolean DEFAULT false NOT NULL;

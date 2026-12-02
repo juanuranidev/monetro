@@ -75,6 +75,8 @@ export const userSettingsSchema = z.object({
   /** Muestra debajo de cada monto en pesos su equivalente en dólares (cotización del día). */
   showUsdEquivalent: z.boolean(),
   dateFormat: z.enum(DATE_FORMATS),
+  /** Muestra la descripción completa en la lista (varias líneas) en vez de recortarla en una. */
+  fullDescriptions: z.boolean(),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 

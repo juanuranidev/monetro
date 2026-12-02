@@ -72,6 +72,7 @@ describe('tutoriales por usuario', () => {
       importMode: 'pending_review',
       showUsdEquivalent: false,
       dateFormat: 'dd mmm yyyy',
+      fullDescriptions: false,
     });
 
     await http()
@@ -82,29 +83,40 @@ describe('tutoriales por usuario', () => {
         importMode: 'pending_review',
         showUsdEquivalent: true,
         dateFormat: 'dd mmm yyyy',
+        fullDescriptions: false,
       });
 
     await http()
       .patch('/api/users/me/settings')
       .set(auth)
       .send({ importMode: 'confirmed' })
-      .expect(200, { importMode: 'confirmed', showUsdEquivalent: true, dateFormat: 'dd mmm yyyy' });
+      .expect(200, {
+        importMode: 'confirmed',
+        showUsdEquivalent: true,
+        dateFormat: 'dd mmm yyyy',
+        fullDescriptions: false,
+      });
   });
 
   it('guarda el formato de fecha elegido y solo acepta los de la lista', async () => {
     await http()
       .patch('/api/users/me/settings')
       .set(auth)
-      .send({ dateFormat: 'dd/mm/yyyy' })
+      .send({ dateFormat: 'dd/mm/yyyy', fullDescriptions: false })
       .expect(200);
     await http()
       .get('/api/users/me/settings')
       .set(auth)
-      .expect(200, { importMode: 'confirmed', showUsdEquivalent: true, dateFormat: 'dd/mm/yyyy' });
+      .expect(200, {
+        importMode: 'confirmed',
+        showUsdEquivalent: true,
+        dateFormat: 'dd/mm/yyyy',
+        fullDescriptions: false,
+      });
     await http()
       .patch('/api/users/me/settings')
       .set(auth)
-      .send({ dateFormat: 'mm/dd/yyyy' })
+      .send({ dateFormat: 'mm/dd/yyyy', fullDescriptions: false })
       .expect(400);
   });
 

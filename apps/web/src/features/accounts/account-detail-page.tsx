@@ -127,6 +127,7 @@ export function AccountDetailPage() {
           <MovementsPanel
             currency={account.currency}
             withUsd={false}
+            hideAccount
             toolbar={<MonthPicker value={month} onChange={setMonth} />}
             filters={{ ...monthRange(month), accountId, card: 'none' }}
             empty={

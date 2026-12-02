@@ -1,6 +1,6 @@
 import type { DateFormat, UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, Coins, GraduationCap } from '@/components/icons';
+import { AlignLeft, CalendarClock, Coins, GraduationCap } from '@/components/icons';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -28,6 +28,7 @@ const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string }[] = [
 const SECTIONS = [
   { key: 'montos', label: 'Montos', icon: Coins },
   { key: 'fechas', label: 'Fechas', icon: CalendarClock },
+  { key: 'descripciones', label: 'Descripciones', icon: AlignLeft },
   { key: 'tutoriales', label: 'Tutoriales', icon: GraduationCap },
 ] as const;
 
@@ -62,6 +63,7 @@ export function PreferencesTab() {
         <div className="min-w-0">
           {selected === 'montos' && <MontosPreference />}
           {selected === 'fechas' && <DatePreference />}
+          {selected === 'descripciones' && <DescriptionPreference />}
           {selected === 'tutoriales' && <TutorialsPreference />}
         </div>
       </CardContent>
@@ -218,6 +220,66 @@ function DatePreference() {
           >
             {save.isPending ? 'Guardando…' : 'Guardar formato'}
           </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Opción "Descripciones": cómo se ve el texto largo de un movimiento en la lista. */
+function DescriptionPreference() {
+  const { data: settings } = useQuery(settingsQuery);
+  const save = useApiMutation(
+    (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
+    [['settings']],
+    'Preferencia guardada',
+  );
+  const full = !!settings?.fullDescriptions;
+  const sample =
+    'Transf recibida cvu mismo titular De juan ignacio urani cuevas / mercado pago /20431417651';
+
+  return (
+    <div className="grid gap-8">
+      <div className="grid gap-1.5">
+        <h3 className="text-base font-semibold">Descripciones</h3>
+        <p className="text-sm text-muted-foreground">
+          Cómo se muestra el texto largo de cada movimiento en la lista.
+        </p>
+      </div>
+
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1.5">
+          <Label htmlFor="full-descriptions">Mostrar la descripción completa</Label>
+          <p className="text-sm text-muted-foreground">
+            Apagada, cada descripción ocupa una línea y se corta con puntos suspensivos. Prendida,
+            se ve entera aunque ocupe varias líneas.
+          </p>
+        </div>
+        <Switch
+          id="full-descriptions"
+          checked={full}
+          disabled={!settings || save.isPending}
+          onCheckedChange={(checked) => save.mutate({ fullDescriptions: checked })}
+        />
+      </div>
+
+      <section className="grid gap-3 border-t pt-6">
+        <div className="grid gap-1">
+          <h4 className="text-sm font-medium">Vista previa</h4>
+          <p className="text-xs text-muted-foreground">Así se ve una descripción larga.</p>
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/40 px-4 py-3">
+          <span
+            className={cn(
+              'min-w-0 text-sm font-medium',
+              full ? 'break-words' : 'max-w-[260px] truncate',
+            )}
+          >
+            {sample}
+          </span>
+          <span className="shrink-0 text-sm font-medium text-positive tabular-nums">
+            +{formatMoney('500000', 'ARS')}
+          </span>
         </div>
       </section>
     </div>

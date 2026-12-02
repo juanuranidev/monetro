@@ -25,6 +25,7 @@ export function MovementsPanel({
   toolbar,
   header,
   cardView,
+  hideAccount,
 }: {
   filters: Filters;
   empty: ReactNode;
@@ -38,6 +39,8 @@ export function MovementsPanel({
   header?: ReactNode;
   /** Pantalla de tarjeta de crédito: sin neto, con los gastos en USD en su lugar. */
   cardView?: boolean;
+  /** Vista de una cuenta: sin la columna Cuenta. */
+  hideAccount?: boolean;
 }) {
   const key = JSON.stringify(filters);
   const [pageSize, setPageSize] = useState<number>(TRANSACTION_PAGE_SIZES[1]);
@@ -79,6 +82,7 @@ export function MovementsPanel({
           loading={isPending}
           empty={empty}
           header={header}
+          hideAccount={hideAccount}
         />
         {data && data.total > 0 && (
           <Pagination

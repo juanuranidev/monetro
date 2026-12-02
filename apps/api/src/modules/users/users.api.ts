@@ -56,6 +56,7 @@ export class UsersApi {
         importMode: users.importMode,
         showUsdEquivalent: users.showUsdEquivalent,
         dateFormat: users.dateFormat,
+        fullDescriptions: users.fullDescriptions,
       })
       .from(users)
       .where(eq(users.id, id));

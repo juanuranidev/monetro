@@ -50,12 +50,15 @@ export function TransactionList({
   loading,
   empty,
   header,
+  hideAccount,
 }: {
   transactions: Row[];
   loading?: boolean;
   empty?: React.ReactNode;
   /** Barra de filtros dentro de la tabla (arriba). Sin ella, el listado es solo la tabla. */
   header?: React.ReactNode;
+  /** En la vista de una cuenta no hace falta la columna Cuenta: ya se sabe cuál es. */
+  hideAccount?: boolean;
 }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
@@ -92,6 +95,8 @@ export function TransactionList({
   const showBalance = transactions.some((t) => t.balanceAfter != null);
   // Dólar del día (venta, igual que el dashboard). Solo para montos en pesos.
   const usdEquivalent = settings?.showUsdEquivalent && dollar?.sell ? dollar.sell : null;
+  // Descripción completa (varias líneas) o recortada en una.
+  const fullDescriptions = !!settings?.fullDescriptions;
 
   return (
     <>
@@ -117,7 +122,7 @@ export function TransactionList({
                 <TableHead>Descripción</TableHead>
                 <TableHead className="text-center">Monto</TableHead>
                 <TableHead>Categoría</TableHead>
-                <TableHead>Cuenta</TableHead>
+                {!hideAccount && <TableHead>Cuenta</TableHead>}
                 {showBalance && <TableHead className="text-right">Saldo</TableHead>}
                 <TableHead className="pr-5 text-right">
                   <span className="sr-only">Opciones</span>
@@ -136,9 +141,18 @@ export function TransactionList({
                     <TableCell className="pl-5 tabular-nums text-muted-foreground">
                       {formatDate(day)}
                     </TableCell>
-                    <TableCell className="max-w-[300px]">
-                      <span className="flex items-center gap-2">
-                        <span className="truncate font-medium">{t.description}</span>
+                    <TableCell className={fullDescriptions ? 'min-w-[240px]' : 'max-w-[300px]'}>
+                      <span
+                        className={cn('flex items-center gap-2', fullDescriptions && 'flex-wrap')}
+                      >
+                        <span
+                          className={cn(
+                            'font-medium',
+                            fullDescriptions ? 'break-words' : 'truncate',
+                          )}
+                        >
+                          {t.description}
+                        </span>
                         {pending && (
                           <Badge variant="outline" className="border-warning/50 text-warning">
                             Pendiente
@@ -172,9 +186,11 @@ export function TransactionList({
                     <TableCell className="text-muted-foreground">
                       {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {[card?.name ?? account?.name].filter(Boolean).join(' · ')}
-                    </TableCell>
+                    {!hideAccount && (
+                      <TableCell className="text-muted-foreground">
+                        {[card?.name ?? account?.name].filter(Boolean).join(' · ')}
+                      </TableCell>
+                    )}
                     {showBalance && (
                       <TableCell className="text-right tabular-nums">
                         {t.balanceAfter != null ? (
