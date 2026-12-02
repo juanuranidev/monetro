@@ -61,6 +61,48 @@ describe('readSantanderMovements', () => {
     ]);
   });
 
+  it('lee montos en texto con punto decimal, con coma argentina y celdas numéricas', () => {
+    // Datos inventados. El Excel real guarda los montos como texto "999999.99" (punto decimal).
+    const amounts: [unknown, string, 'income' | 'expense'][] = [
+      ['500000.00', '500000.0000', 'income'],
+      ['-50000.00', '50000.0000', 'expense'],
+      ['500.000,00', '500000.0000', 'income'],
+      ['50.000,00', '50000.0000', 'income'],
+      ['1.234.567,89', '1234567.8900', 'income'],
+      ['-1234567.89', '1234567.8900', 'expense'],
+      [500000, '500000.0000', 'income'],
+      [-1234.5, '1234.5000', 'expense'],
+    ];
+    const rows = amounts.map(([amount], i) => [
+      null,
+      '25/11/2026',
+      '',
+      `Mov ${i}`,
+      '',
+      amount,
+      null,
+      null,
+    ]);
+    const sheet = [
+      [null, null, null, null, null, null, null, null],
+      [
+        null,
+        'Fecha',
+        'Sucursal origen',
+        'Descripción',
+        'Referencia',
+        'Caja de Ahorro',
+        'Cuenta Corriente',
+        'Saldo',
+      ],
+      ...rows,
+    ];
+    const out = readSantanderMovements(sheet).movements;
+    expect(out.map((m) => [m.amount, m.type])).toEqual(
+      amounts.map(([, amount, type]) => [amount, type]),
+    );
+  });
+
   it('rechaza una planilla sin encabezado de movimientos', () => {
     expect(() => readSantanderMovements([[null, 'Hola']])).toThrow(DomainError);
   });

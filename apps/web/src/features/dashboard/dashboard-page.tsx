@@ -66,7 +66,6 @@ export function DashboardPage() {
   if (!loadingAccounts && accounts.length === 0) {
     return (
       <>
-        <PageTutorial tutorial="dashboard" />
         <PageHeader title="Resumen" />
         <EmptyState
           icon={<WalletCards />}
@@ -97,7 +96,8 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageTutorial tutorial="dashboard" />
+      {/* El tutorial espera a que haya cuentas: sobre la pantalla vacía no tiene nada que señalar. */}
+      {!loadingAccounts && <PageTutorial tutorial="dashboard" />}
       {/* Título a la izquierda y filtro de período a la derecha. */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-1.5">

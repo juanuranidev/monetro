@@ -37,16 +37,22 @@ export function excelDate(v: Cell): string | null {
   return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso ? null : iso;
 }
 
-/** Monto con signo: número del Excel o texto "-1.234,56". Null si la celda está vacía. */
+/**
+ * Monto con signo: número del Excel, o texto. El Excel de Santander guarda texto con punto decimal
+ * ("-999999.99"); también se acepta formato argentino ("-1.234.567,89") y miles con punto ("1.500").
+ * Null si la celda está vacía o no es un monto.
+ */
 function excelAmount(v: Cell): Decimal | null {
   if (typeof v === 'number') return new Decimal(v);
   const s = text(v);
   if (!s) return null;
   const negative = s.startsWith('-');
-  const normal = s
-    .replace(/[^0-9,.]/g, '')
-    .replace(/\./g, '')
-    .replace(',', '.');
+  const body = s.replace(/[^0-9,.]/g, '');
+  let normal: string;
+  if (body.includes(',')) normal = body.replace(/\./g, '').replace(',', '.');
+  else if (/^\d+\.\d+$/.test(body)) normal = body;
+  else if (/^\d{1,3}(\.\d{3})+$/.test(body)) normal = body.replace(/\./g, '');
+  else normal = body;
   if (!/^\d+(\.\d+)?$/.test(normal)) return null;
   const value = new Decimal(normal);
   return negative ? value.neg() : value;
