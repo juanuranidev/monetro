@@ -58,53 +58,48 @@ export function TransactionsPage() {
         }
       />
 
-      <div
-        data-tutorial="tx-filters"
-        className="mb-4 flex flex-wrap items-center justify-between gap-3"
-      >
+      <div data-tutorial="tx-filters" className="mb-4 flex flex-wrap items-center gap-2">
         <MonthPicker value={month} onChange={setMonth} />
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Buscar por descripción"
-              placeholder="Buscar"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-44 pl-8"
-            />
-          </div>
-          {pendingCount > 0 && (
-            <Toggle
-              variant="outline"
-              pressed={onlyPending}
-              onPressedChange={setOnlyPending}
-              className="rounded-full border-dashed data-[state=on]:border-solid data-[state=on]:border-warning/50 data-[state=on]:bg-warning/10 data-[state=on]:text-warning"
-            >
-              Pendientes ({pendingCount})
-            </Toggle>
-          )}
-          <ToggleGroup
-            type="single"
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Buscar por descripción"
+            placeholder="Buscar"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-44 pl-8"
+          />
+        </div>
+        {pendingCount > 0 && (
+          <Toggle
             variant="outline"
-            className="rounded-full"
-            value={type}
-            onValueChange={(v) => v && setType(v as TransactionType | 'all')}
-            aria-label="Tipo"
+            pressed={onlyPending}
+            onPressedChange={setOnlyPending}
+            className="rounded-full border-dashed data-[state=on]:border-solid data-[state=on]:border-warning/50 data-[state=on]:bg-warning/10 data-[state=on]:text-warning"
           >
-            <ToggleGroupItem value="all">Todos</ToggleGroupItem>
-            <ToggleGroupItem value="expense">Gastos</ToggleGroupItem>
-            <ToggleGroupItem value="income">Ingresos</ToggleGroupItem>
-          </ToggleGroup>
-          <div className="w-48 [&_label]:sr-only">
-            <SelectField
-              label="Cuenta"
-              value={accountId}
-              onChange={setAccountId}
-              emptyLabel="Todas las cuentas"
-              options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))}
-            />
-          </div>
+            Pendientes ({pendingCount})
+          </Toggle>
+        )}
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          className="rounded-full"
+          value={type}
+          onValueChange={(v) => v && setType(v as TransactionType | 'all')}
+          aria-label="Tipo"
+        >
+          <ToggleGroupItem value="all">Todos</ToggleGroupItem>
+          <ToggleGroupItem value="expense">Gastos</ToggleGroupItem>
+          <ToggleGroupItem value="income">Ingresos</ToggleGroupItem>
+        </ToggleGroup>
+        <div className="w-48 [&_label]:sr-only">
+          <SelectField
+            label="Cuenta"
+            value={accountId}
+            onChange={setAccountId}
+            emptyLabel="Todas las cuentas"
+            options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))}
+          />
         </div>
       </div>
 

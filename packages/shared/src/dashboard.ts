@@ -73,6 +73,7 @@ export const DASHBOARD_CARDS = {
     h: 2,
     minW: 2,
     minH: 2,
+    maxH: 2,
   },
   expense_total: {
     group: 'summary',
@@ -82,6 +83,7 @@ export const DASHBOARD_CARDS = {
     h: 2,
     minW: 2,
     minH: 2,
+    maxH: 2,
   },
   summary: {
     group: 'summary',
@@ -256,10 +258,18 @@ export const DASHBOARD_CARDS = {
     h: number;
     minW: number;
     minH: number;
+    /** Tope de alto para cards sin gráfico: no se pueden estirar. */
+    maxH?: number;
   }
 >;
 
 export type DashboardCardKey = keyof typeof DASHBOARD_CARDS;
+
+/** Alto máximo en filas de una card: el tope propio si tiene, o el de la grilla. */
+export function dashboardCardMaxH(key: DashboardCardKey): number {
+  const meta = DASHBOARD_CARDS[key];
+  return ('maxH' in meta ? meta.maxH : undefined) ?? DASHBOARD_MAX_H;
+}
 export const DASHBOARD_CARD_KEYS = Object.keys(DASHBOARD_CARDS) as [
   DashboardCardKey,
   ...DashboardCardKey[],

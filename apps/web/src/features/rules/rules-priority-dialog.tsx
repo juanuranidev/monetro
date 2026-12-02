@@ -177,15 +177,23 @@ export function RulePriorityDialog({
               <ToggleGroup
                 type="single"
                 variant="outline"
-                size="sm"
+                className="grid w-full grid-cols-2"
                 value={sample.type}
                 onValueChange={(v) => v && setSample({ ...sample, type: v as TransactionType })}
               >
-                {(['expense', 'income'] as const).map((t) => (
-                  <ToggleGroupItem key={t} value={t}>
-                    {LABELS.transactionType[t]}
-                  </ToggleGroupItem>
-                ))}
+                {/* Gasto en rosa (lo que sale) e ingreso en esmeralda (lo que entra): el seleccionado se ve. */}
+                <ToggleGroupItem
+                  value="expense"
+                  className="w-full data-[state=on]:border-negative/40 data-[state=on]:bg-negative/15 data-[state=on]:text-negative"
+                >
+                  {LABELS.transactionType.expense}
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="income"
+                  className="w-full data-[state=on]:border-positive/40 data-[state=on]:bg-positive/15 data-[state=on]:text-positive"
+                >
+                  {LABELS.transactionType.income}
+                </ToggleGroupItem>
               </ToggleGroup>
             </div>
             <SelectField

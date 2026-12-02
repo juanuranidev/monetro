@@ -9,17 +9,14 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { FormActions } from '@/components/form-dialog';
-import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/form-field';
 import { SelectField } from '@/components/select-field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { normalizeAmount, withAmountFormat } from '@/lib/format';
-import {
-  accountsQuery,
-  categoriesQuery,
-  useApiMutation,
-} from '@/lib/queries';
+import { accountsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
 
 type Values = z.input<typeof createRecurringExpenseSchema>;
 type Output = z.output<typeof createRecurringExpenseSchema>;
@@ -71,37 +68,20 @@ export function RecurringExpenseForm({
     [['recurring-expenses']],
     expense ? 'Gasto recurrente actualizado' : 'Gasto recurrente cargado',
   );
-  // Al editar se pregunta antes de guardar: el cambio puede quedarse solo en este gasto o seguir a los meses que faltan.
-  const [ask, setAsk] = useState<Output | null>(null);
+  // Al editar, un checkbox decide si el cambio también sigue a los meses que faltan pagar.
+  const [applyToFuture, setApplyToFuture] = useState(false);
   const { errors } = form.formState;
-
-  const saveWith = (body: Output, applyToFuture: boolean) =>
-    save.mutate({ ...body, applyToFuture }, { onSuccess: onDone });
-
-  if (ask) {
-    return (
-      <div className="grid gap-5">
-        <p className="text-sm">
-          ¿Querés que el cambio también se aplique a los meses que faltan pagar?
-        </p>
-        <FormError error={save.error} />
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={() => saveWith(ask, false)} disabled={save.isPending}>
-            Solo este gasto
-          </Button>
-          <Button onClick={() => saveWith(ask, true)} disabled={save.isPending}>
-            Este y los futuros
-          </Button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <form
       className="grid gap-5"
       noValidate
-      onSubmit={form.handleSubmit((v) => (expense ? setAsk(v) : saveWith(v, false)))}
+      onSubmit={form.handleSubmit((v) =>
+        save.mutate(
+          { ...v, applyToFuture: expense ? applyToFuture : false },
+          { onSuccess: onDone },
+        ),
+      )}
     >
       <FormField
         label="Nombre"
@@ -182,6 +162,22 @@ export function RecurringExpenseForm({
         Sin "hasta", el gasto sigue todos los meses. Por ahora solo marca lo que toca pagar: no crea
         movimientos.
       </p>
+      {expense && (
+        <div className="-mt-2 flex items-start gap-2">
+          <Checkbox
+            id="apply-to-future"
+            checked={applyToFuture}
+            onCheckedChange={(v) => setApplyToFuture(v === true)}
+            className="mt-0.5"
+          />
+          <div className="grid gap-0.5">
+            <Label htmlFor="apply-to-future">Aplicar también a los meses que faltan pagar</Label>
+            <p className="text-xs text-muted-foreground">
+              Sin marcarlo, el cambio queda solo en este gasto.
+            </p>
+          </div>
+        </div>
+      )}
       <FormError error={save.error} />
       <FormActions
         pending={save.isPending}

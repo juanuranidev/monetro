@@ -1,8 +1,13 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { currentMonth, formatMonth, shiftMonth } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
-/** Selector de mes: una píldora con el mes en el centro, flechas a los costados y un atajo a hoy. */
+/**
+ * Selector de mes con el mismo alto y borde que los filtros de la fila (h-8, borde `input`).
+ * El ancho es fijo: el texto del mes y el botón "Hoy" tienen lugar reservado, así que al cambiar de
+ * mes o aparecer "Hoy" los botones no se mueven.
+ */
 export function MonthPicker({
   value,
   onChange,
@@ -14,18 +19,18 @@ export function MonthPicker({
   const isCurrent = value === current;
 
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-full bg-card p-1 shadow-xs ring-1 ring-foreground/[0.08]">
+    <div className="inline-flex h-8 items-center gap-0.5 rounded-lg border border-input bg-transparent px-0.5 dark:bg-input/30">
       <Button
         variant="ghost"
         size="icon"
-        className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+        className="size-6 rounded-md text-muted-foreground hover:text-foreground"
         aria-label="Mes anterior"
         onClick={() => onChange(shiftMonth(value, -1))}
       >
         <ChevronLeft />
       </Button>
       <span
-        className="min-w-44 px-2 text-center text-sm font-semibold tracking-tight tabular-nums select-none"
+        className="w-44 text-center text-sm font-medium whitespace-nowrap tabular-nums select-none"
         aria-live="polite"
       >
         {formatMonth(value)}
@@ -33,23 +38,27 @@ export function MonthPicker({
       <Button
         variant="ghost"
         size="icon"
-        className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+        className="size-6 rounded-md text-muted-foreground hover:text-foreground"
         aria-label="Mes siguiente"
         onClick={() => onChange(shiftMonth(value, 1))}
         disabled={value >= current}
       >
         <ChevronRight />
       </Button>
-      {!isCurrent && (
+      {/* Lugar fijo para "Hoy": cuando es el mes actual queda oculto, sin correr los botones. */}
+      <div className="ml-0.5 w-14">
         <Button
           variant="secondary"
           size="sm"
-          className="ml-1 h-8 rounded-full px-3 text-xs"
+          className={cn('h-6 w-full rounded-md px-0 text-xs', isCurrent && 'invisible')}
           onClick={() => onChange(current)}
+          disabled={isCurrent}
+          aria-hidden={isCurrent}
+          tabIndex={isCurrent ? -1 : undefined}
         >
           Hoy
         </Button>
-      )}
+      </div>
     </div>
   );
 }

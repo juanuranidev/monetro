@@ -1,7 +1,7 @@
 import {
   DASHBOARD_CARDS,
   DASHBOARD_COLS,
-  DASHBOARD_MAX_H,
+  dashboardCardMaxH,
   type DashboardCardKey,
   type DashboardLayout,
 } from '@monetro/shared';
@@ -118,7 +118,11 @@ export function DashboardGrid({
           return (
             <div
               key={c.cardKey}
-              style={{ height: heightOf(Math.max(meta.minH, Math.min(c.h, 9))) }}
+              style={{
+                height: heightOf(
+                  Math.max(meta.minH, Math.min(c.h, dashboardCardMaxH(c.cardKey), 9)),
+                ),
+              }}
             >
               <Frame
                 editing={editing}
@@ -169,11 +173,12 @@ export function DashboardGrid({
             x: c.x,
             y: c.y,
             w: c.w,
-            h: c.h,
+            // Un layout guardado con más alto se muestra con el tope de la card (sin gráfico).
+            h: Math.min(c.h, dashboardCardMaxH(c.cardKey)),
             minW: DASHBOARD_CARDS[c.cardKey].minW,
             minH: DASHBOARD_CARDS[c.cardKey].minH,
             maxW: DASHBOARD_COLS,
-            maxH: DASHBOARD_MAX_H,
+            maxH: dashboardCardMaxH(c.cardKey),
           }))}
           gridConfig={{
             cols: DASHBOARD_COLS,
