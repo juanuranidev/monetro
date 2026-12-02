@@ -9,7 +9,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Controller, type FieldErrors, type Resolver, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
-import { cn } from 'cn';
 import { BankLogo } from '@/components/bank-logo';
 import { EmojiPicker } from '@/components/emoji-picker';
 import { SelectField } from '@/components/select-field';
@@ -25,9 +24,6 @@ import { amountInput, normalizeAmount, withAmountFormat } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
 
 const NEW_BANK = '__nuevo__';
-/** MVP: solo se pueden crear cuentas en pesos. El resto del catálogo se muestra como próximamente. */
-const AVAILABLE_CURRENCIES: readonly string[] = ['ARS'];
-
 type Values = z.input<typeof createAccountWithFixedDepositSchema>;
 type Output = z.output<typeof createAccountWithFixedDepositSchema>;
 
@@ -73,6 +69,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
       : {
           alias: null,
           emoji: '🏦',
+          currency: 'ARS',
           initialBalance: '0',
           excludeFromStats: false,
           cbu: null,
@@ -137,141 +134,125 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         </div>
       </div>
 
-      <FormField
-        label="Alias (opcional)"
-        placeholder="La del sueldo"
-        error={errors.alias?.message}
-        {...form.register('alias', {
-          setValueAs: (v: string | null | undefined) => v?.trim() || null,
-        })}
-      />
-
-      <div
-        className={cn(
-          'grid min-w-0 gap-3 rounded-lg border bg-muted/30 p-3',
-          errors.currency && 'border-destructive/50',
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <Label id="currency-label">Moneda principal</Label>
-          {!account && <span className="text-xs text-muted-foreground">Obligatoria</span>}
+      <div className="grid gap-2">
+        <div className="grid grid-cols-2 items-start gap-4">
+          <FormField
+            label="Alias (opcional)"
+            placeholder="La del sueldo"
+            error={errors.alias?.message}
+            {...form.register('alias', {
+              setValueAs: (v: string | null | undefined) => v?.trim() || null,
+            })}
+          />
+          <FormField
+            label="CBU (opcional)"
+            placeholder="22 números"
+            inputMode="numeric"
+            error={errors.cbu?.message}
+            {...form.register('cbu', { setValueAs: (v: string | null) => v?.trim() || null })}
+          />
         </div>
-        <Controller
-          control={form.control}
-          name="currency"
-          render={({ field }) => (
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              className="w-full"
-              aria-labelledby="currency-label"
-              aria-invalid={!!errors.currency}
-              value={field.value ?? ''}
-              onValueChange={(v) => v && field.onChange(v)}
-              disabled={!!account}
-            >
-              {CURRENCIES.map((c) => {
-                const available = AVAILABLE_CURRENCIES.includes(c);
-                return (
+        <p className="text-xs text-muted-foreground">
+          Una transferencia al CBU de esta cuenta, desde otra de tus cuentas, es transferencia entre
+          cuentas: no suma en estadísticas.
+        </p>
+      </div>
+
+      {/* Moneda: al crear, la cuenta queda en ARS (default). Al editar se muestra y no se cambia. */}
+      {account && (
+        <div className="grid min-w-0 gap-3 rounded-lg border bg-muted/30 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <Label id="currency-label">Moneda principal</Label>
+          </div>
+          <Controller
+            control={form.control}
+            name="currency"
+            render={({ field }) => (
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                className="w-full"
+                aria-labelledby="currency-label"
+                value={field.value ?? ''}
+                onValueChange={(v) => v && field.onChange(v)}
+                disabled
+              >
+                {CURRENCIES.map((c) => (
                   <ToggleGroupItem
                     key={c}
                     value={c}
-                    disabled={!available && field.value !== c}
                     className="flex h-auto min-w-0 flex-1 flex-col gap-0.5 py-2 data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
                   >
                     <span className="font-medium">
                       {LABELS.currency[c]} ({c})
                     </span>
-                    {!available && (
-                      <span className="text-[11px] font-normal text-muted-foreground">
-                        Próximamente
-                      </span>
-                    )}
                   </ToggleGroupItem>
-                );
-              })}
-            </ToggleGroup>
-          )}
-        />
-        {errors.currency ? (
-          <p role="alert" className="text-sm leading-snug text-destructive">
-            {errors.currency.message}
-          </p>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            {account
-              ? 'La moneda no se puede cambiar porque los movimientos ya están en esa moneda.'
-              : 'Todos los movimientos de la cuenta van en esta moneda.'}
-          </p>
-        )}
-      </div>
-
-      <Controller
-        control={form.control}
-        name="bankId"
-        render={({ field }) => (
-          <SelectField
-            label="Banco"
-            value={creatingBank ? NEW_BANK : field.value}
-            onChange={(v) => {
-              const isNew = v === NEW_BANK;
-              setCreatingBank(isNew);
-              creatingRef.current = isNew;
-              setBankError(null);
-              field.onChange(isNew ? null : v);
-            }}
-            placeholder="Elegí un banco"
-            options={[
-              ...banks.map((b) => ({
-                value: b.id,
-                label: (
-                  <span className="flex min-w-0 items-center gap-2">
-                    <BankLogo slug={b.slug} name={b.name} />
-                    <span className="truncate">
-                      {b.name}
-                      {b.status === 'proximamente' ? ' (próximamente)' : ''}
-                    </span>
-                  </span>
-                ),
-              })),
-              { value: NEW_BANK, label: '+ Banco propio…' },
-            ]}
-            error={errors.bankId?.message}
+                ))}
+              </ToggleGroup>
+            )}
           />
-        )}
-      />
-      {creatingBank && (
-        <FormField
-          label="Nombre del banco"
-          placeholder="Mi banco"
-          error={bankError ?? undefined}
-          value={bankName}
-          onChange={(e) => {
-            setBankName(e.target.value);
-            setBankError(null);
-          }}
-        />
+          <p className="text-xs text-muted-foreground">
+            La moneda no se puede cambiar porque los movimientos ya están en esa moneda.
+          </p>
+        </div>
       )}
 
-      <FormField
-        label="Saldo inicial"
-        inputMode="decimal"
-        error={errors.initialBalance?.message}
-        {...withAmountFormat(form.register('initialBalance', { setValueAs: normalizeAmount }))}
-      />
+      <div className="grid grid-cols-2 items-start gap-4">
+        <div className="grid min-w-0 gap-3">
+          <Controller
+            control={form.control}
+            name="bankId"
+            render={({ field }) => (
+              <SelectField
+                label="Banco"
+                value={creatingBank ? NEW_BANK : field.value}
+                onChange={(v) => {
+                  const isNew = v === NEW_BANK;
+                  setCreatingBank(isNew);
+                  creatingRef.current = isNew;
+                  setBankError(null);
+                  field.onChange(isNew ? null : v);
+                }}
+                placeholder="Elegí un banco"
+                options={[
+                  ...banks.map((b) => ({
+                    value: b.id,
+                    label: (
+                      <span className="flex min-w-0 items-center gap-2">
+                        <BankLogo slug={b.slug} name={b.name} />
+                        <span className="truncate">
+                          {b.name}
+                          {b.status === 'proximamente' ? ' (próximamente)' : ''}
+                        </span>
+                      </span>
+                    ),
+                  })),
+                  { value: NEW_BANK, label: '+ Banco propio…' },
+                ]}
+                error={errors.bankId?.message}
+              />
+            )}
+          />
+          {creatingBank && (
+            <FormField
+              label="Nombre del banco"
+              placeholder="Mi banco"
+              error={bankError ?? undefined}
+              value={bankName}
+              onChange={(e) => {
+                setBankName(e.target.value);
+                setBankError(null);
+              }}
+            />
+          )}
+        </div>
 
-      <div className="grid gap-2">
         <FormField
-          label="CBU (opcional)"
-          placeholder="22 números"
-          inputMode="numeric"
-          error={errors.cbu?.message}
-          {...form.register('cbu', { setValueAs: (v: string | null) => v?.trim() || null })}
+          label="Saldo inicial"
+          inputMode="decimal"
+          error={errors.initialBalance?.message}
+          {...withAmountFormat(form.register('initialBalance', { setValueAs: normalizeAmount }))}
         />
-        <p className="text-xs text-muted-foreground">
-          Una transferencia a este CBU, desde otra de tus cuentas, es transferencia entre cuentas: no
-          suma en estadísticas.
-        </p>
       </div>
 
       <Controller

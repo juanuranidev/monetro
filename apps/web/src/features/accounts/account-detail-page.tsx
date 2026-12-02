@@ -110,21 +110,19 @@ export function AccountDetailPage() {
         </div>
       </header>
 
-      <Tabs defaultValue="movimientos" className="gap-6">
-        {/* Segunda fila: pestañas a la izquierda, mes a la derecha. Separada del encabezado. */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
-          <TabsList className="h-9">
-            <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
-            <TabsTrigger value="tarjetas">Tarjetas ({accountCards.length})</TabsTrigger>
-          </TabsList>
-          <MonthPicker value={month} onChange={setMonth} />
-        </div>
+      {/* Pestañas en su propia fila; totales y selector de mes comparten la fila de cada pestaña. */}
+      <Tabs defaultValue="movimientos" className="gap-6 border-t pt-6">
+        <TabsList>
+          <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
+          <TabsTrigger value="tarjetas">Tarjetas ({accountCards.length})</TabsTrigger>
+        </TabsList>
 
         {/* Sin tarjeta: lo que mueve el saldo de la cuenta, con el saldo corrido de cada día. */}
         <TabsContent value="movimientos" className="grid gap-6">
           <MovementsPanel
             currency={account.currency}
             withUsd={false}
+            toolbar={<MonthPicker value={month} onChange={setMonth} />}
             filters={{ ...monthRange(month), accountId, card: 'none' }}
             empty={
               <EmptyState
@@ -155,11 +153,15 @@ export function AccountDetailPage() {
             />
           ) : (
             // Una tarjeta por fila: al abrirla aparecen sus consumos del mes con sus totales.
-            <Accordion
-              type="multiple"
-              defaultValue={accountCards.length === 1 ? [accountCards[0].id] : []}
-              className="grid gap-3"
-            >
+            <div className="grid gap-6">
+              <div className="flex justify-end">
+                <MonthPicker value={month} onChange={setMonth} />
+              </div>
+              <Accordion
+                type="multiple"
+                defaultValue={accountCards.length === 1 ? [accountCards[0].id] : []}
+                className="grid gap-3"
+              >
               {accountCards.map((card) => (
                 <AccordionItem
                   key={card.id}
@@ -197,7 +199,8 @@ export function AccountDetailPage() {
                   </AccordionContent>
                 </AccordionItem>
               ))}
-            </Accordion>
+              </Accordion>
+            </div>
           )}
         </TabsContent>
       </Tabs>

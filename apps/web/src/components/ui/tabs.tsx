@@ -3,8 +3,8 @@ import { cn } from 'cn';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 
 /**
- * Pestañas de toda la app. Una sola variante, con el mismo lenguaje que el selector de meses:
- * una cápsula con fondo suave y la pestaña activa levantada sobre una tarjeta.
+ * Pestañas de toda la app. Una sola variante con forma de pestaña (no de botón): una línea fina
+ * debajo de la fila y, en la pestaña activa, una barra neutra sobre esa línea. Sin fondo ni píldora.
  */
 function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
   return (
@@ -21,7 +21,7 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'inline-flex h-10 max-w-full w-fit items-center gap-1 overflow-x-auto rounded-full bg-muted/60 p-1 text-muted-foreground ring-1 ring-foreground/[0.06] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        'inline-flex w-full max-w-full items-end gap-6 overflow-x-auto border-b border-foreground/[0.08] text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         className,
       )}
       {...props}
@@ -34,7 +34,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm data-[state=active]:ring-1 data-[state=active]:ring-foreground/[0.06] tabular-nums [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+        'relative inline-flex h-10 shrink-0 items-center justify-center gap-1.5 px-0.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-t-sm disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 data-[state=active]:after:opacity-100 tabular-nums [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
         className,
       )}
       {...props}

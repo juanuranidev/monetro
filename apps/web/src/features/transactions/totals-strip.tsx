@@ -1,4 +1,5 @@
 import type { TransactionTotalsUsd } from '@monetro/shared';
+import { cn } from 'cn';
 import { Money } from '@/components/money';
 import type { Totals } from './summary';
 
@@ -11,13 +12,15 @@ import type { Totals } from './summary';
 export function TotalsStrip({
   totals,
   usd,
+  className,
 }: {
   totals: Totals[];
   usd?: TransactionTotalsUsd | null;
+  className?: string;
 }) {
   if (totals.length === 0 && !usd) return null;
   return (
-    <div className="grid w-full max-w-2xl gap-1.5">
+    <div className={cn('grid w-full max-w-2xl gap-1.5', className)}>
       {usd && (
         <TotalsRow
           label="USD"
@@ -51,7 +54,7 @@ function TotalsRow({
   net: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg bg-card px-3.5 py-2 text-sm ring-1 ring-foreground/[0.06]">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-lg bg-card px-3.5 py-2 text-sm ring-1 ring-foreground/[0.06]">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <Stat label="Ingresos">{income}</Stat>
       <Stat label="Gastos">{expense}</Stat>

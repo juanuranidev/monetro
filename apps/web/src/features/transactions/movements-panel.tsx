@@ -19,6 +19,7 @@ export function MovementsPanel({
   empty,
   currency,
   withUsd = true,
+  toolbar,
 }: {
   filters: Filters;
   empty: ReactNode;
@@ -26,6 +27,8 @@ export function MovementsPanel({
   currency?: Currency;
   /** Línea extra con los totales en USD. Cuentas y tarjetas la apagan. */
   withUsd?: boolean;
+  /** Controles del filtro (p. ej. el selector de mes): van en la misma fila que los totales. */
+  toolbar?: ReactNode;
 }) {
   const key = JSON.stringify(filters);
   const [pageSize, setPageSize] = useState<number>(TRANSACTION_PAGE_SIZES[1]);
@@ -38,11 +41,17 @@ export function MovementsPanel({
 
   return (
     <div className="grid gap-4">
-      {data && (
-        <TotalsStrip
-          totals={toTotals(data.totals).filter((t) => !currency || t.currency === currency)}
-          usd={withUsd ? data.totalsUsd : null}
-        />
+      {(data || toolbar) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {data && (
+            <TotalsStrip
+              className="min-w-0 flex-1 basis-full sm:basis-auto"
+              totals={toTotals(data.totals).filter((t) => !currency || t.currency === currency)}
+              usd={withUsd ? data.totalsUsd : null}
+            />
+          )}
+          {toolbar && <div className="ml-auto">{toolbar}</div>}
+        </div>
       )}
       <TransactionList transactions={data?.items ?? []} loading={isPending} empty={empty} />
       {data && data.total > 0 && (

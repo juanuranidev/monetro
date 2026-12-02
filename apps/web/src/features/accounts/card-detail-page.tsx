@@ -79,13 +79,10 @@ export function CardDetailPage() {
         </div>
       </div>
 
-      <div className="grid gap-6">
-        <div className="flex items-center justify-between gap-3 border-t pt-6">
-          <span className="text-sm font-medium">Consumos</span>
-          <MonthPicker value={month} onChange={setMonth} />
-        </div>
+      <div className="grid gap-6 border-t pt-6">
         <MovementsPanel
           withUsd={false}
+          toolbar={<MonthPicker value={month} onChange={setMonth} />}
           filters={{ ...monthRange(month), creditCardId: card.id }}
           empty={
             <EmptyState
