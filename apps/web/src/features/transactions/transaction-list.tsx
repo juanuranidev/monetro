@@ -117,7 +117,7 @@ export function TransactionList({
       <Card className="gap-0 overflow-hidden py-0">
         {header}
         {selectedIds.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-2.5 text-sm">
+          <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-3 rounded-full border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg">
             <span>
               {selectedIds.length === 1 ? '1 seleccionado' : `${selectedIds.length} seleccionados`}
             </span>
