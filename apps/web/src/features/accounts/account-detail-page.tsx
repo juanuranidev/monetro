@@ -15,6 +15,7 @@ import { currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
+import { PatrimonySparkline } from './patrimony-sparkline';
 
 export function AccountDetailPage() {
   const { accountId } = useParams({ from: '/app/accounts/$accountId' });
@@ -88,19 +89,23 @@ export function AccountDetailPage() {
             <AccountMenu account={account} afterDelete="/accounts" />
           </div>
         </div>
-        <div className="grid gap-1">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Saldo actual
-          </span>
-          {balance === undefined ? (
-            <Skeleton className="h-11 w-48" />
-          ) : (
-            <Money
-              amount={balance}
-              currency={account.currency}
-              className="text-5xl font-semibold tracking-tight"
-            />
-          )}
+        {/* Patrimonio mes a mes a la izquierda; el saldo de la cuenta queda a la derecha. */}
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <PatrimonySparkline />
+          <div className="ml-auto grid gap-1 text-right">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Saldo actual
+            </span>
+            {balance === undefined ? (
+              <Skeleton className="h-11 w-48" />
+            ) : (
+              <Money
+                amount={balance}
+                currency={account.currency}
+                className="text-5xl font-semibold tracking-tight"
+              />
+            )}
+          </div>
         </div>
       </header>
 

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { cn } from 'cn';
 
 /**
- * Isotipos en `public/logos`: el de Santander (WebP) y el de Galicia (PNG). Se muestran sobre un
- * chip blanco. `color` es el color del banco, que se usa para la inicial cuando no hay logo.
+ * Isotipos en `public/logos`: el de Santander (WebP) y el de Galicia (PNG). Ocupan el mismo cuadrado
+ * de 20 px que la inicial, sin chip extra. `color` es el color del banco, que se usa para la inicial
+ * cuando no hay logo.
  */
 const BANK_LOGOS: Record<string, { src: string; color: string }> = {
   santander: { src: '/logos/santander.webp', color: '#EC0000' },
@@ -31,14 +32,14 @@ export function BankLogo({
       <span
         aria-hidden
         className={cn(
-          'flex h-5 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[5px] bg-white px-1.5',
+          'grid size-5 shrink-0 place-items-center overflow-hidden rounded-[5px]',
           className,
         )}
       >
         <img
           src={logo.src}
           alt=""
-          className="max-h-full max-w-full object-contain"
+          className="size-full object-contain"
           onError={() => setFailed(true)}
         />
       </span>

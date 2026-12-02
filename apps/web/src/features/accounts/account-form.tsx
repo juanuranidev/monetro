@@ -1,10 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  type Account,
-  CURRENCIES,
-  createAccountWithFixedDepositSchema,
-  LABELS,
-} from '@monetro/shared';
+import { type Account, createAccountWithFixedDepositSchema } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Controller, type FieldErrors, type Resolver, useForm, useWatch } from 'react-hook-form';
@@ -17,7 +12,6 @@ import { FormField } from '@/components/form-field';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { amountInput, normalizeAmount, withAmountFormat } from '@/lib/format';
@@ -157,45 +151,6 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
           cuentas: no suma en estadísticas.
         </p>
       </div>
-
-      {/* Moneda: al crear, la cuenta queda en ARS (default). Al editar se muestra y no se cambia. */}
-      {account && (
-        <div className="grid min-w-0 gap-3 rounded-lg border bg-muted/30 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <Label id="currency-label">Moneda principal</Label>
-          </div>
-          <Controller
-            control={form.control}
-            name="currency"
-            render={({ field }) => (
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                className="w-full"
-                aria-labelledby="currency-label"
-                value={field.value ?? ''}
-                onValueChange={(v) => v && field.onChange(v)}
-                disabled
-              >
-                {CURRENCIES.map((c) => (
-                  <ToggleGroupItem
-                    key={c}
-                    value={c}
-                    className="flex h-auto min-w-0 flex-1 flex-col gap-0.5 py-2 data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
-                  >
-                    <span className="font-medium">
-                      {LABELS.currency[c]} ({c})
-                    </span>
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-          />
-          <p className="text-xs text-muted-foreground">
-            La moneda no se puede cambiar porque los movimientos ya están en esa moneda.
-          </p>
-        </div>
-      )}
 
       <div className="grid grid-cols-2 items-start gap-4">
         <div className="grid min-w-0 gap-3">

@@ -58,11 +58,7 @@ export const useOpenDialog = () => use(DialogsContext);
 function titleFor(r: DialogRequest) {
   switch (r.kind) {
     case 'transaction':
-      return r.transaction
-        ? 'Editar movimiento'
-        : r.type === 'income'
-          ? 'Nuevo ingreso'
-          : 'Nuevo gasto';
+      return r.transaction ? 'Editar movimiento' : 'Nuevo movimiento';
     case 'account':
       return r.account ? 'Editar cuenta' : 'Nueva cuenta';
     case 'level-account':

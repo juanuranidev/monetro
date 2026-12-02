@@ -270,6 +270,24 @@ export function TransactionForm({
             />
           )}
         />
+        {/* Al lado de la cuenta: el CBU elige la cuenta destino de la transferencia. */}
+        {!transaction && !income && !creditCardId && (
+          <div className="grid content-start gap-2">
+            <FormField
+              label="CBU de destino (opcional)"
+              placeholder="22 números"
+              inputMode="numeric"
+              error={errors.destinationCbu?.message}
+              {...form.register('destinationCbu', {
+                setValueAs: (v: string | null) => v?.trim() || null,
+              })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Si es el CBU de otra de tus cuentas en la misma moneda, es una transferencia: también
+              entra en esa cuenta y no suma en estadísticas.
+            </p>
+          </div>
+        )}
         {/* Los consumos con tarjeta se cargan desde la pantalla de la tarjeta, no desde una cuenta. */}
         {(transaction?.creditCardId || defaultCardId) && (
           <Controller
@@ -307,24 +325,6 @@ export function TransactionForm({
           />
         )}
       </div>
-
-      {!transaction && !income && !creditCardId && (
-        <div className="grid gap-2">
-          <FormField
-            label="CBU de destino (opcional)"
-            placeholder="22 números"
-            inputMode="numeric"
-            error={errors.destinationCbu?.message}
-            {...form.register('destinationCbu', {
-              setValueAs: (v: string | null) => v?.trim() || null,
-            })}
-          />
-          <p className="text-xs text-muted-foreground">
-            Si es el CBU de otra de tus cuentas en la misma moneda, es una transferencia: también
-            entra en esa cuenta y no suma en estadísticas.
-          </p>
-        </div>
-      )}
 
       <Controller
         control={form.control}
