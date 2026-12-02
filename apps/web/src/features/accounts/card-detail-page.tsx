@@ -85,6 +85,7 @@ export function CardDetailPage() {
           <MonthPicker value={month} onChange={setMonth} />
         </div>
         <MovementsPanel
+          withUsd={false}
           filters={{ ...monthRange(month), creditCardId: card.id }}
           empty={
             <EmptyState

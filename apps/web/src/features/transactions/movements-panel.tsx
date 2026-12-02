@@ -1,4 +1,4 @@
-import type { ListTransactionsQuery } from '@monetro/shared';
+import type { Currency, ListTransactionsQuery } from '@monetro/shared';
 import { TRANSACTION_PAGE_SIZES } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -14,7 +14,19 @@ type Filters = Omit<ListTransactionsQuery, 'limit' | 'offset'>;
  * Listado paginado de movimientos con sus totales y el pie de paginación. Cuando cambia el
  * filtro vuelve a la primera página.
  */
-export function MovementsPanel({ filters, empty }: { filters: Filters; empty: ReactNode }) {
+export function MovementsPanel({
+  filters,
+  empty,
+  currency,
+  withUsd = true,
+}: {
+  filters: Filters;
+  empty: ReactNode;
+  /** Muestra los totales solo en esta moneda (la de la cuenta). */
+  currency?: Currency;
+  /** Línea extra con los totales en USD. Cuentas y tarjetas la apagan. */
+  withUsd?: boolean;
+}) {
   const key = JSON.stringify(filters);
   const [pageSize, setPageSize] = useState<number>(TRANSACTION_PAGE_SIZES[1]);
   const [pageState, setPageState] = useState({ key, page: 0 });
@@ -26,7 +38,12 @@ export function MovementsPanel({ filters, empty }: { filters: Filters; empty: Re
 
   return (
     <div className="grid gap-4">
-      {data && <TotalsStrip totals={toTotals(data.totals)} usd={data.totalsUsd} />}
+      {data && (
+        <TotalsStrip
+          totals={toTotals(data.totals).filter((t) => !currency || t.currency === currency)}
+          usd={withUsd ? data.totalsUsd : null}
+        />
+      )}
       <TransactionList transactions={data?.items ?? []} loading={isPending} empty={empty} />
       {data && data.total > 0 && (
         <Pagination

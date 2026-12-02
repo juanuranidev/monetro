@@ -120,6 +120,8 @@ export function AccountDetailPage() {
         {/* Sin tarjeta: lo que mueve el saldo de la cuenta, con el saldo corrido de cada día. */}
         <TabsContent value="movimientos" className="grid gap-6">
           <MovementsPanel
+            currency={account.currency}
+            withUsd={false}
             filters={{ ...monthRange(month), accountId, card: 'none' }}
             empty={
               <EmptyState
@@ -177,6 +179,8 @@ export function AccountDetailPage() {
                         </Button>
                       </div>
                       <MovementsPanel
+                        currency={account.currency}
+                        withUsd={false}
                         filters={{ ...monthRange(month), accountId, creditCardId: card.id }}
                         empty={
                           <EmptyState

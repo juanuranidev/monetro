@@ -858,6 +858,21 @@ function OnlyType({
   } satisfies ChartConfig;
   const points = data.days.map((d) => ({ date: d.date, amount: Number(d[type]) }));
   const fmt = (n: number) => formatMoney(String(n), currency);
+  if (!chart) {
+    // Solo número: una fila compacta, valor a la izquierda y variación a la derecha.
+    return (
+      <CardFrame title={title} className="justify-center gap-1 pb-1">
+        <div className="flex items-end justify-between gap-3">
+          <span className="text-xl leading-tight font-semibold tracking-[-.02em] tabular-nums">
+            <Money amount={total} currency={currency} />
+          </span>
+          {prev !== 0 && (
+            <Delta current={total} previous={prev} vs={vs} invert={type === 'expense'} format={fmt} />
+          )}
+        </div>
+      </CardFrame>
+    );
+  }
   return (
     <CardFrame title={title}>
       <div className="grid gap-1">
