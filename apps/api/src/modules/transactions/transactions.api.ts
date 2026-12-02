@@ -342,6 +342,20 @@ export class TransactionsApi {
   }
 
   /**
+   * Excluye o incluye de estadísticas a varios movimientos. Un consumo con tarjeta no se puede excluir
+   * (update lo deja sin excluir): se cuenta igual, como antes.
+   */
+  async setExcludeFromStats(userId: string, ids: string[], excludeFromStats: boolean) {
+    let updated = 0;
+    for (const id of ids) {
+      if (!(await this.repo.find(userId, id))) continue;
+      await this.update(userId, id, { excludeFromStats });
+      updated++;
+    }
+    return { updated };
+  }
+
+  /**
    * Aplica una regla a todos los movimientos que ya existen y coinciden. A pedido del usuario:
    * acá sí pisa la categoría y la descripción que tuvieran. Devuelve cuántos cambió.
    */

@@ -111,6 +111,40 @@ describe('cuentas, categorías y movimientos', () => {
       .expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));
   });
 
+  it('excluye o incluye varios movimientos en estadísticas a la vez', async () => {
+    const api = as(await signUp('estadisticas-masivo'));
+    const account = (
+      await api
+        .post('/api/accounts', { name: 'Estadísticas', currency: 'ARS', initialBalance: '0' })
+        .expect(201)
+    ).body;
+    const base = {
+      type: 'expense',
+      amount: '10',
+      currency: 'ARS',
+      description: 'Compra',
+      occurredAt: '2026-11-20T12:00:00-03:00',
+      accountId: account.id,
+    };
+    const a = (await api.post('/api/transactions', base).expect(201)).body;
+    const b = (await api.post('/api/transactions', base).expect(201)).body;
+    const flags = async () =>
+      (await api.get(`/api/transactions?accountId=${account.id}`).expect(200)).body.items.map(
+        (t: { excludeFromStats: boolean }) => t.excludeFromStats,
+      );
+
+    const out = await api
+      .post('/api/transactions/set-stats', { ids: [a.id, b.id], excludeFromStats: true })
+      .expect(200);
+    expect(out.body).toEqual({ updated: 2 });
+    expect(await flags()).toEqual([true, true]);
+
+    await api
+      .post('/api/transactions/set-stats', { ids: [a.id], excludeFromStats: false })
+      .expect(200);
+    expect((await flags()).sort()).toEqual([false, true]);
+  });
+
   it('cada usuario arranca con sus categorías y no repite nombres', async () => {
     const { body } = await as(auth).get('/api/categories').expect(200);
     expect(body.map((c: { name: string }) => c.name)).toContain('Supermercado');

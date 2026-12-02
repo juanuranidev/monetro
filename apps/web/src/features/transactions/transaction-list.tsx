@@ -73,6 +73,15 @@ export function TransactionList({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const selectedIds = transactions.filter((t) => selected.has(t.id)).map((t) => t.id);
   const allSelected = transactions.length > 0 && selectedIds.length === transactions.length;
+  const setStats = useApiMutation(
+    (excludeFromStats: boolean) =>
+      api<{ updated: number }>('/transactions/set-stats', {
+        method: 'POST',
+        body: { ids: selectedIds, excludeFromStats },
+      }),
+    [['transactions'], ['dashboard'], ['balances']],
+    'Estadísticas actualizadas',
+  );
   const setCategory = useApiMutation(
     (categoryId: string | null) =>
       api<{ updated: number }>('/transactions/set-category', {
@@ -117,7 +126,7 @@ export function TransactionList({
       <Card className="gap-0 overflow-hidden py-0">
         {header}
         {selectedIds.length > 0 && (
-          <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-3 rounded-full border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg">
+          <div className="fixed bottom-6 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-2xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg">
             <span>
               {selectedIds.length === 1 ? '1 seleccionado' : `${selectedIds.length} seleccionados`}
             </span>
@@ -149,6 +158,22 @@ export function TransactionList({
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={setStats.isPending}
+                onClick={() => setStats.mutate(false, { onSuccess: () => setSelected(new Set()) })}
+              >
+                Contar en estadísticas
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={setStats.isPending}
+                onClick={() => setStats.mutate(true, { onSuccess: () => setSelected(new Set()) })}
+              >
+                Excluir de estadísticas
+              </Button>
               <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
                 Cancelar
               </Button>

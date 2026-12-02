@@ -54,6 +54,13 @@ export const setCategorySchema = z.object({
 });
 export type SetCategoryInput = z.input<typeof setCategorySchema>;
 
+/** Contar (false) o excluir (true) de estadísticas a varios movimientos a la vez. */
+export const setStatsSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(100),
+  excludeFromStats: z.boolean(),
+});
+export type SetStatsInput = z.input<typeof setStatsSchema>;
+
 /** Nivelar: el saldo real que informa el banco, puede ser negativo (descubierto). La diferencia la calcula la API, no el cliente. */
 export const adjustBalanceSchema = z.object({
   bankBalance: z

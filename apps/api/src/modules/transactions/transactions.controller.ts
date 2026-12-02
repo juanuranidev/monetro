@@ -6,6 +6,8 @@ import {
   confirmPendingSchema,
   type SetCategoryInput,
   setCategorySchema,
+  type SetStatsInput,
+  setStatsSchema,
   type CreateTransactionInput,
   createTransactionSchema,
   type ListTransactionsQuery,
@@ -71,6 +73,12 @@ export class TransactionsController {
     @Body({ schema: setCategorySchema }) body: SetCategoryInput,
   ) {
     return this.transactions.setCategory(userId, body.ids, body.categoryId);
+  }
+
+  @Post('set-stats')
+  @HttpCode(200)
+  setStats(@UserId() userId: string, @Body({ schema: setStatsSchema }) body: SetStatsInput) {
+    return this.transactions.setExcludeFromStats(userId, body.ids, body.excludeFromStats);
   }
 
   @Get(':id/details')
