@@ -1,5 +1,6 @@
 export * from './accounts.js';
 export * from './banks.js';
+export * from './card-statements.js';
 export * from './auth.js';
 export * from './catalogs.js';
 export * from './categories.js';

@@ -46,6 +46,8 @@ const toCard = (row: typeof creditCards.$inferSelect): CreditCard => ({
   level: row.level,
   lastFour: row.lastFour,
   limit: row.limit,
+  closingDay: row.closingDay,
+  dueDay: row.dueDay,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -155,6 +157,18 @@ export class AccountsApi {
   // --- Para otros módulos
 
   /** Tarjeta del usuario con esos últimos 4 números, para asignar avisos importados. */
+  /** Días de cierre y vencimiento que deja el último resumen cargado. */
+  async setStatementDays(userId: string, cardId: string, days: { closingDay: number; dueDay: number }) {
+    const rows = await this.db
+      .update(creditCards)
+      .set({ ...days, updatedAt: new Date() })
+      .where(
+        and(eq(creditCards.id, cardId), eq(creditCards.userId, userId), isNull(creditCards.deletedAt)),
+      )
+      .returning({ id: creditCards.id });
+    if (rows.length === 0) throw cardNotFound();
+  }
+
   async findCardByLastFour(userId: string, lastFour: string) {
     const [row] = await this.db
       .select({ id: creditCards.id, accountId: creditCards.accountId })

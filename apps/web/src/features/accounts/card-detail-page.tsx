@@ -1,7 +1,7 @@
 import { LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, CreditCard, ListOrdered, Plus } from 'lucide-react';
+import { ArrowLeft, CreditCard, FileSpreadsheet, ListOrdered, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { MonthPicker } from '@/components/month-picker';
 import { EmptyState } from '@/components/page-header';
@@ -66,6 +66,9 @@ export function CardDetailPage() {
           </span>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => openDialog({ kind: 'card-statement-import', cardId: card.id })}>
+            <FileSpreadsheet /> Cargar resumen
+          </Button>
           <Button
             data-tutorial="card-new"
             onClick={() => openDialog({ kind: 'transaction', accountId })}

@@ -14,7 +14,12 @@ import { formatDate, formatMoney, toDateInput } from '@/lib/format';
 import { accountsQuery, cardsQuery, categoriesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-const SOURCE_LABELS = { manual: 'Manual', email: 'Mail del banco', adjustment: 'Ajuste de saldo' };
+const SOURCE_LABELS = {
+  manual: 'Manual',
+  email: 'Mail del banco',
+  adjustment: 'Ajuste de saldo',
+  statement: 'Resumen de tarjeta',
+};
 
 /**
  * Detalle de un movimiento, solo lectura: monto, dólar oficial del día y las reglas que

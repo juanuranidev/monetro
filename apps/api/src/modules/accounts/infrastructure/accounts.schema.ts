@@ -1,5 +1,5 @@
 import { CARD_BRANDS, CARD_LEVELS, CURRENCIES } from '@monetro/shared';
-import { boolean, index, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 const timestamps = {
@@ -45,6 +45,9 @@ export const creditCards = pgTable(
     level: text({ enum: CARD_LEVELS }).notNull(),
     lastFour: text(),
     limit: numeric({ precision: 20, scale: 4 }),
+    /** Del último resumen cargado. Lo escribe la carga de resúmenes, no el usuario. */
+    closingDay: integer(),
+    dueDay: integer(),
     ...timestamps,
   },
   (t) => [index('credit_cards_user_id_idx').on(t.userId)],

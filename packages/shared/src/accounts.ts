@@ -89,6 +89,9 @@ export interface CreditCard {
   level: z.infer<typeof cardLevelSchema>;
   lastFour: string | null;
   limit: string | null;
+  /** Día de cierre y de vencimiento del último resumen cargado. Null hasta cargar uno. */
+  closingDay: number | null;
+  dueDay: number | null;
   createdAt: string;
 }
 

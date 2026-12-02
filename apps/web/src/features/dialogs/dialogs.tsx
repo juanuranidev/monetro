@@ -16,6 +16,7 @@ import { CategoryForm } from '@/features/categories/category-form';
 import { FixedDepositDetail } from '@/features/fixed-deposits/fixed-deposit-detail';
 import { FixedDepositForm } from '@/features/fixed-deposits/fixed-deposit-form';
 import { FixedDepositImport } from '@/features/fixed-deposits/fixed-deposit-import';
+import { CardStatementImport } from '@/features/accounts/card-statement-import';
 import { FixedDepositSettle } from '@/features/fixed-deposits/fixed-deposit-settle';
 import { RuleForm } from '@/features/rules/rule-form';
 import { TransactionForm } from '@/features/transactions/transaction-form';
@@ -30,7 +31,8 @@ export type DialogRequest =
   | { kind: 'fixed-deposit'; accountId?: string }
   | { kind: 'fixed-deposit-detail'; deposit: FixedDeposit }
   | { kind: 'fixed-deposit-settle'; deposit: FixedDeposit }
-  | { kind: 'fixed-deposit-import' };
+  | { kind: 'fixed-deposit-import' }
+  | { kind: 'card-statement-import'; cardId: string };
 
 const DialogsContext = createContext<(request: DialogRequest) => void>(() => {});
 
@@ -63,6 +65,8 @@ function titleFor(r: DialogRequest) {
       return 'Cobrar ganancias';
     case 'fixed-deposit-import':
       return 'Importar plazos fijos';
+    case 'card-statement-import':
+      return 'Cargar resumen de tarjeta';
   }
 }
 
@@ -81,7 +85,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       {children}
       <FormDialog
         title={request ? titleFor(request) : ''}
-        description={request ? DESCRIPTIONS[request.kind] : undefined}
+        description={request ? DESCRIPTIONS[request.kind] ?? '' : undefined}
         open={!!request}
         onOpenChange={(open) => !open && close()}
       >
@@ -114,6 +118,9 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
           <FixedDepositSettle deposit={request.deposit} onDone={close} />
         )}
         {request?.kind === 'fixed-deposit-import' && <FixedDepositImport onDone={close} />}
+        {request?.kind === 'card-statement-import' && (
+          <CardStatementImport cardId={request.cardId} onDone={close} />
+        )}
       </FormDialog>
     </DialogsContext>
   );

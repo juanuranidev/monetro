@@ -9,8 +9,8 @@ export const TRANSACTION_STATUSES = ['confirmed', 'pending_review'] as const;
 export const transactionStatusSchema = z.enum(TRANSACTION_STATUSES);
 export type TransactionStatus = z.infer<typeof transactionStatusSchema>;
 
-/** `adjustment`: lo creó "Nivelar" para igualar la cuenta con el saldo real del banco. */
-export const TRANSACTION_SOURCES = ['manual', 'email', 'adjustment'] as const;
+/** `adjustment`: lo creó "Nivelar" para igualar la cuenta con el saldo real del banco. `statement`: lo creó o corrigió la carga de un resumen de tarjeta. */
+export const TRANSACTION_SOURCES = ['manual', 'email', 'adjustment', 'statement'] as const;
 export type TransactionSource = (typeof TRANSACTION_SOURCES)[number];
 
 const transactionFields = {

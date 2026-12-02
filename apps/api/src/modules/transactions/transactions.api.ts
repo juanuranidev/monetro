@@ -12,6 +12,7 @@ import type {
   TransactionDetails,
   TransactionPage,
   TransactionRuleMatch,
+  TransactionSource,
   UpdateTransactionInput,
 } from '@monetro/shared';
 import { adjustBalanceSchema, createTransactionSchema, todayInBuenosAires } from '@monetro/shared';
@@ -144,6 +145,7 @@ export class TransactionsApi {
       destinationCbu?: string | null;
     },
     status: TransactionStatus,
+    source: Extract<TransactionSource, 'email' | 'statement'> = 'email',
   ) {
     const { destinationCbu, ...data } = input;
     const account = await this.accounts.getPostableAccount(userId, data);
@@ -158,11 +160,34 @@ export class TransactionsApi {
         excludeFromStats: !data.creditCardId && (!!target || !!effects.excludeFromStats),
         userId,
         status,
-        source: 'email',
+        source,
       },
       account,
     );
     return this.save(tx, target);
+  }
+
+  /** Movimientos de una tarjeta y de su cuenta (sin tarjeta), para cruzarlos con un resumen. */
+  async listForStatement(userId: string, cardId: string, accountId: string) {
+    const toRef = (tx: Transaction) => {
+      const s = tx.snapshot;
+      return {
+        id: s.id,
+        type: s.type,
+        amount: s.money.toString(),
+        currency: s.money.currency,
+        description: s.description,
+        day: dayOf(s.occurredAt),
+        status: s.status,
+      };
+    };
+    const all = await this.repo.listAll(userId);
+    return {
+      card: all.filter((t) => t.snapshot.creditCardId === cardId).map(toRef),
+      account: all
+        .filter((t) => t.snapshot.accountId === accountId && !t.snapshot.creditCardId)
+        .map(toRef),
+    };
   }
 
   /**
