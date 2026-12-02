@@ -138,6 +138,23 @@ export class TransactionsApi {
     };
   }
 
+  /** Movimientos sin tarjeta de una cuenta entre dos fechas: para detectar duplicados al importar. */
+  async findOnAccount(userId: string, accountId: string, from: string, to: string) {
+    const out: TransactionDto[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const rows = await this.repo.list(userId, {
+        accountId,
+        from,
+        to,
+        card: 'none',
+        limit: 100,
+        offset,
+      });
+      out.push(...rows.map(({ tx }) => toDto(tx)));
+      if (rows.length < 100) return out;
+    }
+  }
+
   /** Alta manual: queda confirmada. Las reglas solo completan lo que el usuario dejó vacío. */
   async create(userId: string, input: CreateTransactionInput) {
     const { destinationCbu, ...data } = createTransactionSchema.parse(input);

@@ -1,0 +1,111 @@
+import { Decimal } from 'decimal.js';
+import { DomainError } from '../../../common/domain-error.js';
+
+/**
+ * Excel "Últimos movimientos" de Santander. Encabezado en alguna fila: Fecha, Descripción y la columna
+ * de la cuenta ("Caja de Ahorro" o "Cuenta Corriente"). Los montos vienen con signo: negativo sale.
+ */
+
+export interface MovementRow {
+  /** AAAA-MM-DD. */
+  date: string;
+  description: string;
+  type: 'income' | 'expense';
+  /** Positivo. */
+  amount: string;
+}
+
+export interface ReadMovements {
+  /** Número de cuenta tal cual viene en el encabezado ("999-999999/9"), para cruzarlo con el resumen. */
+  accountNumber: string | null;
+  movements: MovementRow[];
+}
+
+type Cell = unknown;
+
+const NOT_MOVEMENTS = 'No reconozco este Excel como movimientos de Santander. No se creó nada.';
+
+const text = (v: Cell) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+const fold = (v: Cell) => text(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** "25/11/2026" → "2026-11-25". */
+export function excelDate(v: Cell): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text(v));
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso ? null : iso;
+}
+
+/** Monto con signo: número del Excel o texto "-1.234,56". Null si la celda está vacía. */
+function excelAmount(v: Cell): Decimal | null {
+  if (typeof v === 'number') return new Decimal(v);
+  const s = text(v);
+  if (!s) return null;
+  const negative = s.startsWith('-');
+  const normal = s
+    .replace(/[^0-9,.]/g, '')
+    .replace(/\./g, '')
+    .replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(normal)) return null;
+  const value = new Decimal(normal);
+  return negative ? value.neg() : value;
+}
+
+export function readSantanderMovements(rows: Cell[][]): ReadMovements {
+  const header = rows.findIndex((r) => {
+    const names = (r ?? []).map(fold);
+    return (
+      names.includes('fecha') &&
+      names.includes('descripcion') &&
+      names.some((n) => n.startsWith('caja de ahorro') || n.startsWith('cuenta corriente'))
+    );
+  });
+  if (header < 0) throw new DomainError('VALIDATION_ERROR', NOT_MOVEMENTS);
+
+  const names = (rows[header] ?? []).map(fold);
+  const dateCol = names.indexOf('fecha');
+  const descCol = names.indexOf('descripcion');
+  const amountCol = names.findIndex((n) => n.startsWith('caja de ahorro'));
+  const altAmountCol = names.findIndex((n) => n.startsWith('cuenta corriente'));
+
+  const accountNumber =
+    rows
+      .slice(0, header)
+      .map((r) => r.map(text).join(' '))
+      .map((line) => /Cuenta\s+[úu]nica\s+(\d{3}-\d{6}\/\d)/i.exec(line)?.[1])
+      .find((x) => x) ?? null;
+
+  // Encabezado "Moneda | Pesos": por ahora solo se importan cuentas en pesos.
+  const head = rows
+    .slice(0, header)
+    .flatMap((r) => (r ?? []).map((c, i, all) => [fold(c), fold(all[i + 1])]));
+  const currency = head.find(([label]) => label === 'moneda')?.[1];
+  if (currency !== undefined && currency !== 'pesos') {
+    throw new DomainError(
+      'VALIDATION_ERROR',
+      'Por ahora solo se importan cuentas en pesos. No se creó nada.',
+    );
+  }
+
+  const movements: MovementRow[] = [];
+  for (const row of rows.slice(header + 1)) {
+    const date = excelDate(row[dateCol]);
+    const description = text(row[descCol]);
+    if (!date && !description) continue; // fila vacía
+    const raw = excelAmount(row[amountCol] ?? null) ?? excelAmount(row[altAmountCol] ?? null);
+    if (!date || !description || !raw || raw.isZero()) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        'Hay movimientos que no puedo leer en el Excel. No se creó nada.',
+      );
+    }
+    movements.push({
+      date,
+      description,
+      type: raw.isNeg() ? 'expense' : 'income',
+      amount: raw.abs().toFixed(4),
+    });
+  }
+  return { accountNumber, movements };
+}

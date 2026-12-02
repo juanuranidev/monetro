@@ -1,0 +1,305 @@
+import { Injectable } from '@nestjs/common';
+import { Decimal } from 'decimal.js';
+import readXlsxFile from 'read-excel-file/node';
+import { extractText, getDocumentProxy } from 'unpdf';
+import {
+  type AccountImportFixedDeposit,
+  type AccountImportMovement,
+  type AccountImportPreview,
+  type AccountImportResult,
+  type AccountImportStatus,
+  ACCOUNT_IMPORT_STATUSES,
+  todayInBuenosAires,
+} from '@monetro/shared';
+import { z } from 'zod';
+import { DomainError } from '../../common/domain-error.js';
+import { AccountsApi } from '../accounts/index.js';
+import { BanksApi } from '../banks/index.js';
+import { FixedDepositsApi } from '../fixed-deposits/index.js';
+import { TransactionsApi } from '../transactions/index.js';
+import { type MovementRow, readSantanderMovements } from './domain/santander-movements.js';
+import {
+  type StatementFixedDeposit,
+  readSantanderStatement,
+} from './domain/santander-statement.js';
+
+/** Mediodía en Buenos Aires: un movimiento cae en su día sin depender de la zona horaria. */
+const atNoon = (day: string) => `${day}T12:00:00-03:00`;
+
+const statusSchema = z.enum(ACCOUNT_IMPORT_STATUSES).default('pending_review');
+
+async function readPdfText(file: Buffer): Promise<string> {
+  try {
+    const pdf = await getDocumentProxy(new Uint8Array(file));
+    const { text } = await extractText(pdf, { mergePages: true });
+    return text;
+  } catch {
+    throw new DomainError(
+      'VALIDATION_ERROR',
+      'No pude leer el PDF. Subí el resumen de cuenta de Santander.',
+    );
+  }
+}
+
+async function readExcelRows(file: Buffer): Promise<unknown[][]> {
+  try {
+    const sheets = (await readXlsxFile(file)) as unknown as { data: unknown[][] }[];
+    if (!sheets[0]) throw new Error('sin hojas');
+    return sheets[0].data;
+  } catch {
+    throw new DomainError('VALIDATION_ERROR', 'No pude abrir el Excel de movimientos.');
+  }
+}
+
+/** Clave para detectar un movimiento que ya existe: día, tipo, monto y descripción. */
+const keyOf = (day: string, type: string, amount: string, description: string) =>
+  `${day}|${type}|${new Decimal(amount).toFixed(4)}|${description.trim().toLowerCase()}`;
+
+const signed = (m: { type: string; amount: string }) =>
+  m.type === 'income' ? new Decimal(m.amount) : new Decimal(m.amount).neg();
+
+/** Lo que se crea, calculado a partir de los archivos. La confirmación lo vuelve a calcular. */
+interface Plan {
+  preview: AccountImportPreview;
+  bankId: string;
+  existingId: string | null;
+  /** Solo lo que se crea (sin duplicados ni plazos ya cubiertos). */
+  movements: MovementRow[];
+  fixedDeposits: StatementFixedDeposit[];
+  initialBalance: string | null;
+}
+
+@Injectable()
+export class AccountImportApi {
+  constructor(
+    private readonly accounts: AccountsApi,
+    private readonly banks: BanksApi,
+    private readonly fixedDeposits: FixedDepositsApi,
+    private readonly transactions: TransactionsApi,
+  ) {}
+
+  /** Vista previa: lee los archivos y muestra qué se crearía. No escribe nada. */
+  async preview(
+    userId: string,
+    statement: Buffer,
+    movements?: Buffer,
+  ): Promise<AccountImportPreview> {
+    return (await this.plan(userId, statement, movements)).preview;
+  }
+
+  /**
+   * Confirma la importación. La API vuelve a leer los archivos; si algo falla a mitad, se borra lo que ya
+   * se creó para no dejar una cuenta a medias.
+   */
+  async apply(
+    userId: string,
+    statement: Buffer,
+    movements: Buffer | undefined,
+    status: unknown,
+  ): Promise<AccountImportResult> {
+    const chosen: AccountImportStatus = statusSchema.parse(status);
+    const plan = await this.plan(userId, statement, movements);
+
+    const created = {
+      accountId: null as string | null,
+      fixedDeposits: [] as string[],
+      transactions: [] as string[],
+    };
+    try {
+      let accountId = plan.existingId;
+      if (!accountId) {
+        const account = await this.accounts.createAccount(userId, {
+          name: 'Santander',
+          currency: 'ARS',
+          initialBalance: plan.initialBalance ?? '0',
+          cbu: plan.preview.account.cbu,
+          bankId: plan.bankId,
+        });
+        accountId = account.id;
+        created.accountId = account.id;
+      }
+
+      for (const fd of plan.fixedDeposits) {
+        const saved = await this.fixedDeposits.create(userId, {
+          accountId,
+          label: null,
+          principal: fd.principal,
+          tna: fd.tna,
+          startDate: fd.startDate,
+          maturityDate: fd.maturityDate,
+        });
+        created.fixedDeposits.push(saved.id);
+      }
+
+      for (const m of plan.movements) {
+        const tx = await this.transactions.createFromImport(
+          userId,
+          {
+            type: m.type,
+            amount: m.amount,
+            currency: 'ARS',
+            description: m.description,
+            occurredAt: new Date(atNoon(m.date)),
+            accountId,
+            creditCardId: null,
+          },
+          chosen,
+          'statement',
+        );
+        created.transactions.push(tx.id);
+      }
+
+      return {
+        accountId,
+        accountCreated: created.accountId !== null,
+        movementsCreated: created.transactions.length,
+        fixedDepositsCreated: created.fixedDeposits.length,
+      };
+    } catch (error) {
+      for (const id of created.fixedDeposits.reverse()) {
+        await this.fixedDeposits.remove(userId, id).catch(() => undefined);
+      }
+      for (const id of created.transactions.reverse()) {
+        await this.transactions.remove(userId, id).catch(() => undefined);
+      }
+      if (created.accountId)
+        await this.accounts.deleteAccount(userId, created.accountId).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async plan(userId: string, statementFile: Buffer, movementsFile?: Buffer): Promise<Plan> {
+    const statement = readSantanderStatement(await readPdfText(statementFile));
+    const excel = movementsFile ? readSantanderMovements(await readExcelRows(movementsFile)) : null;
+    if (excel?.accountNumber && excel.accountNumber !== statement.accountNumber) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        'El resumen y el Excel son de cuentas distintas. No se creó nada.',
+      );
+    }
+
+    const bank = (await this.banks.list(userId)).find((b) => b.slug === 'santander');
+    if (!bank)
+      throw new DomainError('VALIDATION_ERROR', 'Santander no está en el catálogo de bancos.');
+
+    const existing =
+      (await this.accounts.listAccounts(userId)).find((a) => a.cbu === statement.cbu) ?? null;
+    const movements = excel?.movements ?? [];
+
+    // Movimientos que ya están en la cuenta: cada uno existente cubre a uno igual del Excel.
+    const existingTx = new Map<string, number>();
+    if (existing && movements.length > 0) {
+      const days = movements.map((m) => m.date).sort();
+      const found = await this.transactions.findOnAccount(
+        userId,
+        existing.id,
+        `${days[0]}T00:00:00-03:00`,
+        `${days[days.length - 1]}T23:59:59-03:00`,
+      );
+      for (const t of found) {
+        const k = keyOf(
+          todayInBuenosAires(new Date(t.occurredAt)),
+          t.type,
+          t.amount,
+          t.description,
+        );
+        existingTx.set(k, (existingTx.get(k) ?? 0) + 1);
+      }
+    }
+
+    // Plazos fijos ya cargados en esta cuenta: mismo inicio, vencimiento, capital y TNA.
+    const existingFd = existing
+      ? (await this.fixedDeposits.list(userId)).filter((fd) => fd.accountId === existing.id)
+      : [];
+    const fdRows: AccountImportFixedDeposit[] = statement.fixedDeposits.map((fd) => ({
+      startDate: fd.startDate,
+      maturityDate: fd.maturityDate,
+      principal: fd.principal,
+      tna: fd.tna,
+      number: fd.number,
+      duplicate: existingFd.some(
+        (e) =>
+          e.startDate === fd.startDate &&
+          e.maturityDate === fd.maturityDate &&
+          new Decimal(e.principal).eq(fd.principal) &&
+          new Decimal(e.tna).eq(fd.tna),
+      ),
+    }));
+
+    const movementRows: AccountImportMovement[] = movements.map((m) => {
+      const k = keyOf(m.date, m.type, m.amount, m.description);
+      const duplicate = (existingTx.get(k) ?? 0) > 0;
+      if (duplicate) existingTx.set(k, existingTx.get(k)! - 1);
+      // Un plazo fijo constituido aparece en el Excel como salida: la crea la tabla de plazos, no el Excel.
+      const coveredByFixedDeposit =
+        m.type === 'expense' &&
+        /plazo fijo|pzo fijo/i.test(m.description) &&
+        statement.fixedDeposits.some(
+          (fd) => fd.startDate === m.date && new Decimal(fd.principal).eq(m.amount),
+        );
+      return {
+        date: m.date,
+        description: m.description,
+        type: m.type,
+        amount: m.amount,
+        duplicate,
+        coveredByFixedDeposit,
+      };
+    });
+
+    const toCreateMovements = movementRows.filter((m) => !m.duplicate && !m.coveredByFixedDeposit);
+    const toCreateFd = statement.fixedDeposits.filter((_, i) => !fdRows[i]!.duplicate);
+
+    // Cuenta nueva: el saldo inicial hace que el saldo final sea el del banco. Los plazos fijos que se
+    // crean salen de la cuenta con su movimiento de salida, así que suman al saldo inicial.
+    let initialBalance: string | null = null;
+    if (!existing) {
+      const movementsSum = toCreateMovements.reduce(
+        (acc, m) => acc.plus(signed(m)),
+        new Decimal(0),
+      );
+      const fdSum = toCreateFd.reduce((acc, f) => acc.plus(f.principal), new Decimal(0));
+      const initial = new Decimal(statement.balance).minus(movementsSum).plus(fdSum);
+      if (initial.isNegative()) {
+        throw new DomainError(
+          'VALIDATION_ERROR',
+          'El saldo inicial saldría negativo: cargá la cuenta a mano.',
+        );
+      }
+      initialBalance = initial.toFixed(4);
+    }
+
+    return {
+      bankId: bank.id,
+      existingId: existing?.id ?? null,
+      movements: toCreateMovements.map(({ date, description, type, amount }) => ({
+        date,
+        description,
+        type,
+        amount,
+      })),
+      fixedDeposits: toCreateFd,
+      initialBalance,
+      preview: {
+        bank: { id: bank.id, name: bank.name },
+        account: {
+          name: existing?.name ?? 'Santander',
+          cbu: statement.cbu,
+          existingId: existing?.id ?? null,
+          currency: 'ARS',
+          bankBalance: statement.balance,
+          initialBalance,
+          finalBalance: existing ? null : statement.balance,
+        },
+        movements: movementRows,
+        fixedDeposits: fdRows,
+        counts: {
+          movementsToCreate: toCreateMovements.length,
+          movementsSkipped: movementRows.length - toCreateMovements.length,
+          fixedDepositsToCreate: toCreateFd.length,
+          fixedDepositsSkipped: fdRows.length - toCreateFd.length,
+        },
+      },
+    };
+  }
+}

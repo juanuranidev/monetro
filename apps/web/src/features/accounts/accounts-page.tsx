@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -12,12 +13,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatMoney } from '@/lib/format';
 import { accountsQuery, balancesQuery, cardsQuery, dollarRateQuery } from '@/lib/queries';
+import { AccountImportDialog } from './account-import-dialog';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function AccountsPage() {
   const openDialog = useOpenDialog();
+  const [importing, setImporting] = useState(false);
   const { data: accounts = [], isPending } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
@@ -43,12 +46,17 @@ export function AccountsPage() {
         description="Tus cuentas, billeteras y tarjetas, con el saldo de cada una."
         actions={
           <>
+            <Button variant="outline" onClick={() => setImporting(true)}>
+              Importar cuenta
+            </Button>
             <Button data-tutorial="accounts-new" onClick={() => openDialog({ kind: 'account' })}>
               <Plus /> Nueva cuenta
             </Button>
           </>
         }
       />
+
+      <AccountImportDialog open={importing} onOpenChange={setImporting} />
 
       {hasAccounts && (
         <div

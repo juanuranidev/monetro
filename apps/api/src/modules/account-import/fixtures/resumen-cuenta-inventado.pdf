@@ -1,0 +1,47 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 626 >>
+stream
+BT /F1 11 Tf 40 780 Td 14 TL
+(Mi resumen de cuenta) Tj T*
+(TITULAR DE PRUEBA) Tj T*
+(CUIL: 20-00000000-0) Tj T*
+(CBU: 0720000000000000000002) Tj T*
+(Cuenta 000-123456/7) Tj T*
+(Saldo total al 26/11/26 *) Tj T*
+(Total en pesos Total en dolares) Tj T*
+($ 1.234.567,89  U$S 0,00) Tj T*
+(Banco Santander Argentina S.A. es una sociedad anonima.) Tj T*
+(Inversiones  Periodo de movimientos) Tj T*
+(Plazos Fijos) Tj T*
+(Inicio Cierre Plazo Numero T.N.A TEA/TEM* Monto Intereses Impuestos A cobrar) Tj T*
+(13/11/26 15/11/27 365 12345-678 25,00% 22,33% $ 1.000.000,00 $ 250.000,00 $ 0,00 $ 1.250.000,00) Tj T*
+(365  12345-678) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000918 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+988
+%%EOF

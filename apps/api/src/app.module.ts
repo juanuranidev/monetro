@@ -6,6 +6,7 @@ import { AccountsModule } from './modules/accounts/index.js';
 import { BanksModule } from './modules/banks/index.js';
 import { AuthModule } from './modules/auth/index.js';
 import { CardStatementsModule } from './modules/card-statements/index.js';
+import { AccountImportModule } from './modules/account-import/account-import.module.js';
 import { CategoriesModule } from './modules/categories/index.js';
 import { FixedDepositsModule } from './modules/fixed-deposits/index.js';
 import { RecurringExpensesModule } from './modules/recurring-expenses/index.js';
@@ -30,6 +31,7 @@ import { UsersModule } from './modules/users/index.js';
     RulesModule,
     TransactionsModule,
     CardStatementsModule,
+    AccountImportModule,
     FixedDepositsModule,
     RecurringExpensesModule,
     ReportingModule,

@@ -16,3 +16,4 @@ export * from './rules-engine.js';
 export * from './transaction-type.js';
 export * from './transactions.js';
 export * from './tutorials.js';
+export * from './account-import.js';
