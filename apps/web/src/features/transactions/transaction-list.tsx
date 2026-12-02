@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -345,7 +347,7 @@ function countsOutOfStats(t: Row) {
   return t.excludeFromStats || t.accountExcludedFromStats;
 }
 
-/** Fila sin categoría: un botón para elegir una. Asigna al instante y la fila se actualiza sola. */
+/** Fila sin categoría: un botón que abre un selector con búsqueda. Al elegir, asigna al instante. */
 function CategoryPicker({
   transaction: t,
   categories,
@@ -353,14 +355,24 @@ function CategoryPicker({
   transaction: Row;
   categories: { id: string; emoji: string; name: string }[];
 }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const assign = useApiMutation(
     (categoryId: string) => api(`/transactions/${t.id}`, { method: 'PATCH', body: { categoryId } }),
     [['transactions'], ['dashboard']],
     'Categoría asignada',
   );
+  const shown = categories.filter((c) => foldText(c.name).includes(foldText(query)));
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery('');
+      }}
+    >
+      <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
@@ -370,17 +382,43 @@ function CategoryPicker({
         >
           <Plus /> Agregar categoría
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80">
-        {categories.map((c) => (
-          <DropdownMenuItem key={c.id} onSelect={() => assign.mutate(c.id)}>
-            {c.emoji} {c.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 gap-2 p-2">
+        <Input
+          autoFocus
+          placeholder="Buscar categoría…"
+          aria-label="Buscar categoría"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {/* Seis filas visibles; el resto se alcanza con scroll o escribiendo. */}
+        <div className="max-h-48 overflow-y-auto">
+          {shown.length === 0 ? (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">Ninguna categoría coincide</p>
+          ) : (
+            shown.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => assign.mutate(c.id, { onSuccess: () => setOpen(false) })}
+                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted"
+              >
+                {c.emoji} {c.name}
+              </button>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
+
+/** Texto sin mayúsculas ni tildes, para buscar. */
+const foldText = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 /** Menú de opciones de una fila. */
 function RowMenu({
