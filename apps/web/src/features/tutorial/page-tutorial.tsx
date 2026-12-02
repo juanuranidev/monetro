@@ -82,17 +82,35 @@ function TutorialCallout({
   const isLast = step === steps.length - 1;
 
   // Marca el elemento que se explica, con el mismo contorno de foco de la app.
+  // El globo puede abrirse antes de que la pantalla termine de cargar sus datos: el elemento se
+  // busca de nuevo hasta encontrarlo.
   useEffect(() => {
-    const el = findTarget(current.target);
-    if (!el) return;
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    const prev = el.style.outline;
-    const prevOffset = el.style.outlineOffset;
-    el.style.outline = '2px solid var(--primary)';
-    el.style.outlineOffset = '4px';
+    let marked: HTMLElement | null = null;
+    let prev = '';
+    let prevOffset = '';
+    const restore = () => {
+      if (!marked) return;
+      marked.style.outline = prev;
+      marked.style.outlineOffset = prevOffset;
+      marked = null;
+    };
+    const mark = () => {
+      const el = findTarget(current.target);
+      if (el === marked) return;
+      restore();
+      if (!el) return;
+      marked = el;
+      prev = el.style.outline;
+      prevOffset = el.style.outlineOffset;
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      el.style.outline = '2px solid var(--primary)';
+      el.style.outlineOffset = '4px';
+    };
+    mark();
+    const id = window.setInterval(mark, 300);
     return () => {
-      el.style.outline = prev;
-      el.style.outlineOffset = prevOffset;
+      window.clearInterval(id);
+      restore();
     };
   }, [current.target]);
 

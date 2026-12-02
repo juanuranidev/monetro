@@ -17,6 +17,7 @@ import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { amountInput, normalizeAmount, todayInput, withAmountFormat } from '@/lib/format';
 import { fixedDepositsQuery } from '@/lib/queries';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 import { CompoundDetails, CompoundKpis } from './compound-results';
 
 type Values = {
@@ -41,6 +42,7 @@ const DEFAULTS: Values = {
 export function CompoundInterestPage() {
   return (
     <>
+      <PageTutorial tutorial="interes-compuesto" />
       <PageHeader
         title="Calculadora de interés compuesto"
         description="Simulaciones que no guardan nada: cambiá los datos y se recalcula."
@@ -106,7 +108,7 @@ function CompoundInterestCalculator() {
   return (
     <>
       <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <Card className="h-fit">
+        <Card data-tutorial="compound-form" className="h-fit">
           <CardHeader>
             <CardTitle>Datos de la simulación</CardTitle>
           </CardHeader>
@@ -182,7 +184,7 @@ function CompoundInterestCalculator() {
           </CardContent>
         </Card>
 
-        <div className="grid min-w-0 gap-6">
+        <div data-tutorial="compound-results" className="grid min-w-0 gap-6">
           {input ? (
             <>
               <FormError error={simulation.error} />

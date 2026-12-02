@@ -51,7 +51,10 @@ export function AccountsPage() {
       />
 
       {hasAccounts && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+        <div
+          data-tutorial="accounts-totals"
+          className="mb-6 grid gap-3 sm:grid-cols-2 lg:max-w-2xl"
+        >
           <TotalCard
             label="Total en pesos"
             tip="La suma de tus cuentas en pesos. Las cuentas en dólares se convierten a pesos con la cotización del día."

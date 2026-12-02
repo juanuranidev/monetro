@@ -36,6 +36,7 @@ import {
   useApiMutation,
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Pendiente en ámbar (lo que falta); vencido en rosa (lo que empeora); pagado en esmeralda. */
 const STATUS = {
@@ -102,6 +103,7 @@ export function RecurringExpensesPage() {
 
   return (
     <>
+      <PageTutorial tutorial="gastos-recurrentes" />
       <PageHeader
         title="Gastos recurrentes"
         description="Lo que toca pagar cada mes: alquiler, expensas, gimnasio y compañía."
@@ -113,7 +115,10 @@ export function RecurringExpensesPage() {
             >
               <Plus /> Agregar suscripción
             </Button>
-            <Button onClick={() => openDialog({ kind: 'recurring-expense' })}>
+            <Button
+              data-tutorial="recurring-new"
+              onClick={() => openDialog({ kind: 'recurring-expense' })}
+            >
               <Plus /> Nuevo gasto recurrente
             </Button>
           </div>
@@ -145,7 +150,10 @@ export function RecurringExpensesPage() {
         <>
           {/* Totales a la izquierda y el mes a la derecha, en la misma fila que en movimientos y cuentas. */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="grid min-w-0 flex-1 basis-full gap-1.5 sm:basis-auto md:max-w-2xl">
+            <div
+              data-tutorial="recurring-totals"
+              className="grid min-w-0 flex-1 basis-full gap-1.5 sm:basis-auto md:max-w-2xl"
+            >
               {totals.map((t) => (
                 <div
                   key={t.currency}
@@ -169,7 +177,7 @@ export function RecurringExpensesPage() {
                 </div>
               ))}
             </div>
-            <div className="ml-auto">
+            <div data-tutorial="recurring-period" className="ml-auto">
               <MonthPicker value={period} onChange={setPeriod} />
             </div>
           </div>

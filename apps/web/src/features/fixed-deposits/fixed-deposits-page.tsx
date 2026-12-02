@@ -30,6 +30,7 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { fixedDepositsQuery, useApiMutation } from '@/lib/queries';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Mismos colores que el detalle: vigente en esmeralda, vencido (pendiente de cobro) en ámbar. */
 const STATUS: Record<FixedDepositStatus, { label: string; className: string }> = {
@@ -86,6 +87,7 @@ export function FixedDepositsPage() {
 
   return (
     <>
+      <PageTutorial tutorial="plazos-fijos" />
       <PageHeader
         title="Plazos fijos"
         description="Lo que tenés colocado, con el banco y la cuenta de la que sale."
@@ -98,7 +100,7 @@ export function FixedDepositsPage() {
               >
                 <Upload /> Importar
               </Button>
-              <Button onClick={() => openDialog({ kind: 'fixed-deposit' })}>
+              <Button data-tutorial="fixed-new" onClick={() => openDialog({ kind: 'fixed-deposit' })}>
                 <Plus /> Nuevo plazo fijo
               </Button>
             </>
@@ -107,7 +109,7 @@ export function FixedDepositsPage() {
       />
 
       {totals.length > 0 && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <div data-tutorial="fixed-totals" className="mb-6 grid gap-3 sm:grid-cols-2">
           {totals.map((t) => (
             <Card key={t.currency} className="gap-1 py-4">
               <CardContent className="grid gap-1">
@@ -141,7 +143,7 @@ export function FixedDepositsPage() {
               >
                 <Upload /> Importar
               </Button>
-              <Button onClick={() => openDialog({ kind: 'fixed-deposit' })}>
+              <Button data-tutorial="fixed-new" onClick={() => openDialog({ kind: 'fixed-deposit' })}>
                 <Plus /> Nuevo plazo fijo
               </Button>
             </div>
@@ -149,7 +151,12 @@ export function FixedDepositsPage() {
         />
       ) : (
         <>
-          <Tabs value={view} onValueChange={(v) => setView(v as 'activos' | 'cobrados')} className="mb-4">
+          <Tabs
+            data-tutorial="fixed-tabs"
+            value={view}
+            onValueChange={(v) => setView(v as 'activos' | 'cobrados')}
+            className="mb-4"
+          >
             <TabsList>
               <TabsTrigger value="activos">Activos ({counts.activos})</TabsTrigger>
               <TabsTrigger value="cobrados">Cobrados ({counts.cobrados})</TabsTrigger>
@@ -162,7 +169,7 @@ export function FixedDepositsPage() {
                 : 'No hay plazos fijos activos. Los cobrados están en la otra pestaña.'}
             </p>
           ) : (
-        <Card className="gap-0 py-0">
+        <Card data-tutorial="fixed-list" className="gap-0 py-0">
           <div className="overflow-x-auto">
             <table className="w-full whitespace-nowrap text-sm sm:min-w-[860px]">
               <thead className="text-left text-xs text-muted-foreground">

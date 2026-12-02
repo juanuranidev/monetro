@@ -16,6 +16,7 @@ import { accountsQuery, balancesQuery, cardsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
 import { PatrimonySparkline } from './patrimony-sparkline';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function AccountDetailPage() {
   const { accountId } = useParams({ from: '/app/accounts/$accountId' });
@@ -47,6 +48,7 @@ export function AccountDetailPage() {
 
   return (
     <>
+      <PageTutorial tutorial="cuenta" />
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-4 text-muted-foreground">
         <Link to="/accounts">
           <ArrowLeft /> Cuentas
@@ -77,10 +79,14 @@ export function AccountDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
+            <Button
+              data-tutorial="account-new"
+              onClick={() => openDialog({ kind: 'transaction', accountId })}
+            >
               <Plus /> Movimiento
             </Button>
             <Button
+              data-tutorial="account-level"
               variant="outline"
               onClick={() => openDialog({ kind: 'level-account', account })}
             >
@@ -91,7 +97,7 @@ export function AccountDetailPage() {
         </div>
         {/* Saldo a la izquierda; patrimonio mes a mes a la derecha. */}
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <div className="grid gap-1">
+          <div data-tutorial="account-balance" className="grid gap-1">
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Saldo actual
             </span>
@@ -111,7 +117,7 @@ export function AccountDetailPage() {
 
       {/* Pestañas en su propia fila; totales y selector de mes comparten la fila de cada pestaña. */}
       <Tabs defaultValue="movimientos" className="gap-6 border-t pt-6">
-        <TabsList>
+        <TabsList data-tutorial="account-tabs">
           <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
           <TabsTrigger value="tarjetas">Tarjetas ({accountCards.length})</TabsTrigger>
         </TabsList>

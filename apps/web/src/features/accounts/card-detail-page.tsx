@@ -67,6 +67,7 @@ export function CardDetailPage() {
         </div>
         <div className="flex gap-2">
           <Button
+            data-tutorial="card-statement"
             variant="outline"
             onClick={() => openDialog({ kind: 'card-statement-import', cardId: card.id })}
           >
