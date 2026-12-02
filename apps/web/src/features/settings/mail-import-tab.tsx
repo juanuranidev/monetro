@@ -4,6 +4,7 @@ import {
   type ImportStatus,
   MAIL_BANKS,
   type Mailbox,
+  type UpdateUserSettingsInput,
   type UserSettings,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -68,7 +69,7 @@ export function MailImportTab({
   const [connecting, setConnecting] = useState(false);
   const { data: settings } = useQuery(settingsQuery);
   const saveSettings = useApiMutation(
-    (body: UserSettings) => api('/users/me/settings', { method: 'PATCH', body }),
+    (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
     [['settings']],
     'Preferencia guardada',
   );

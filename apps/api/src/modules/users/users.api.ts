@@ -7,6 +7,7 @@ import {
   type TutorialsState,
   type UserProfile,
   type UpdateProfileInput,
+  type UpdateUserSettingsInput,
   type UserSettings,
 } from '@monetro/shared';
 import { eq } from 'drizzle-orm';
@@ -51,17 +52,24 @@ export class UsersApi {
 
   async getSettings(id: string): Promise<UserSettings> {
     const [row] = await this.db
-      .select({ importMode: users.importMode })
+      .select({
+        importMode: users.importMode,
+        showUsdEquivalent: users.showUsdEquivalent,
+      })
       .from(users)
       .where(eq(users.id, id));
     if (!row) throw new DomainError('NOT_FOUND', 'Usuario no encontrado');
     return row;
   }
 
-  async updateSettings(id: string, settings: UserSettings): Promise<UserSettings> {
+  /** Cambia solo las preferencias que vienen en el body. */
+  async updateSettings(id: string, input: UpdateUserSettingsInput): Promise<UserSettings> {
+    const changes = Object.fromEntries(
+      Object.entries(input).filter(([, v]) => v !== undefined),
+    );
     await this.db
       .update(users)
-      .set({ ...settings, updatedAt: new Date() })
+      .set({ ...changes, updatedAt: new Date() })
       .where(eq(users.id, id));
     return this.getSettings(id);
   }

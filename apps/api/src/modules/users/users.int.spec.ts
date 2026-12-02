@@ -66,4 +66,31 @@ describe('tutoriales por usuario', () => {
   it('pide sesión', async () => {
     await http().get('/api/users/me/tutorials').expect(401);
   });
+
+  it('arranca con el equivalente en dólares apagado y cambia solo lo que se envía', async () => {
+    await http()
+      .get('/api/users/me/settings')
+      .set(auth)
+      .expect(200, { importMode: 'pending_review', showUsdEquivalent: false });
+
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ showUsdEquivalent: true })
+      .expect(200, { importMode: 'pending_review', showUsdEquivalent: true });
+
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ importMode: 'confirmed' })
+      .expect(200, { importMode: 'confirmed', showUsdEquivalent: true });
+  });
+
+  it('rechaza valores inválidos', async () => {
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ showUsdEquivalent: 'sí' })
+      .expect(400);
+  });
 });

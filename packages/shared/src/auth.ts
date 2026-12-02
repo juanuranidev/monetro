@@ -61,8 +61,16 @@ export interface UserProfile {
 
 /** Qué hacer con los movimientos que llegan por mail. */
 export const IMPORT_MODES = ['pending_review', 'confirmed'] as const;
-export const userSettingsSchema = z.object({ importMode: z.enum(IMPORT_MODES) });
+export const userSettingsSchema = z.object({
+  importMode: z.enum(IMPORT_MODES),
+  /** Muestra debajo de cada monto en pesos su equivalente en dólares (cotización del día). */
+  showUsdEquivalent: z.boolean(),
+});
 export type UserSettings = z.infer<typeof userSettingsSchema>;
+
+/** PATCH: sin `.default()`, así lo que no se envía no se pisa. */
+export const updateUserSettingsSchema = userSettingsSchema.partial();
+export type UpdateUserSettingsInput = z.infer<typeof updateUserSettingsSchema>;
 
 export interface AuthResponse {
   accessToken: string;

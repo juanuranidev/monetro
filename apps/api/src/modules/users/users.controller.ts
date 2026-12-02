@@ -5,9 +5,9 @@ import {
   type MarkTutorialsSeenInput,
   markTutorialsSeenSchema,
   type UpdateProfileInput,
-  type UserSettings,
+  type UpdateUserSettingsInput,
   updateProfileSchema,
-  userSettingsSchema,
+  updateUserSettingsSchema,
 } from '@monetro/shared';
 import { UserId } from '../../common/user-id.decorator.js';
 import { UsersApi } from './users.api.js';
@@ -37,7 +37,7 @@ export class UsersController {
   @Patch('me/settings')
   updateSettings(
     @UserId() userId: string,
-    @Body({ schema: userSettingsSchema }) body: UserSettings,
+    @Body({ schema: updateUserSettingsSchema }) body: UpdateUserSettingsInput,
   ) {
     return this.users.updateSettings(userId, body);
   }

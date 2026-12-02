@@ -120,6 +120,13 @@
       "when": 1796176518680,
       "tag": "0016_card_statement_days",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796179160849,
+      "tag": "0017_left_selene",
+      "breakpoints": true
     }
   ]
 }

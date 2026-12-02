@@ -1,6 +1,6 @@
 import { type DashboardLayout, IMPORT_MODES, type TutorialKey } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
-import { jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
   'users',
@@ -12,6 +12,7 @@ export const users = pgTable(
     // Data URL de la foto de perfil (ver avatarSchema en @monetro/shared); null si no tiene.
     avatar: text(),
     importMode: text({ enum: IMPORT_MODES }).notNull().default('pending_review'),
+    showUsdEquivalent: boolean().notNull().default(false),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),
     // Tutoriales de pantalla ya vistos o salteados.

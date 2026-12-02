@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { accountsQuery, importsQuery, mailboxesQuery } from '@/lib/queries';
 import { toast } from 'sonner';
 import { MailImportTab, type SyncBaseline } from './mail-import-tab';
+import { PreferencesCard } from './preferences-card';
 import { ProfileTab } from './profile-tab';
 import { TutorialsCard } from '@/features/tutorial/tutorials-card';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
@@ -67,6 +68,7 @@ export function SettingsPage() {
         <TabsContent value="perfil">
           <div className="grid gap-6">
             <ProfileTab />
+            <PreferencesCard />
             <TutorialsCard />
           </div>
         </TabsContent>

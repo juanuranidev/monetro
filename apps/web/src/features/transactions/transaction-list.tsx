@@ -27,7 +27,14 @@ import {
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney, toDateInput, todayInput } from '@/lib/format';
-import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import {
+  accountsQuery,
+  cardsQuery,
+  categoriesQuery,
+  dollarRateQuery,
+  settingsQuery,
+  useApiMutation,
+} from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { TransactionDetailDialog } from './transaction-detail-dialog';
 
@@ -50,6 +57,8 @@ export function TransactionList({
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
+  const { data: settings } = useQuery(settingsQuery);
+  const { data: dollar } = useQuery(dollarRateQuery);
   const openDialog = useOpenDialog();
   const [detailId, setDetailId] = useState<string | null>(null);
 
@@ -57,6 +66,8 @@ export function TransactionList({
   if (transactions.length === 0) return <>{empty}</>;
 
   const showBalance = transactions.some((t) => t.balanceAfter != null);
+  // Dólar del día (venta, igual que el dashboard). Solo para montos en pesos.
+  const usdEquivalent = settings?.showUsdEquivalent && dollar?.sell ? dollar.sell : null;
 
   return (
     <>
@@ -115,6 +126,11 @@ export function TransactionList({
                     >
                       {t.type === 'income' ? '+' : '−'}
                       {formatMoney(t.amount, t.currency)}
+                      {usdEquivalent && t.currency === 'ARS' && (
+                        <span className="block text-[10px] font-normal text-muted-foreground">
+                          {formatMoney(String(Number(t.amount) / Number(usdEquivalent)), 'USD')}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
