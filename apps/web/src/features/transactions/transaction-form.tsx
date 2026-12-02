@@ -235,7 +235,7 @@ export function TransactionForm({
         {...form.register('description')}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         <FormField
           label="Fecha"
           type="date"

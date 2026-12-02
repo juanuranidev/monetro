@@ -89,10 +89,9 @@ export function AccountDetailPage() {
             <AccountMenu account={account} afterDelete="/accounts" />
           </div>
         </div>
-        {/* Patrimonio mes a mes a la izquierda; el saldo de la cuenta queda a la derecha. */}
+        {/* Saldo a la izquierda; patrimonio mes a mes a la derecha. */}
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <PatrimonySparkline />
-          <div className="ml-auto grid gap-1 text-right">
+          <div className="grid gap-1">
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Saldo actual
             </span>
@@ -106,6 +105,7 @@ export function AccountDetailPage() {
               />
             )}
           </div>
+          <PatrimonySparkline />
         </div>
       </header>
 
