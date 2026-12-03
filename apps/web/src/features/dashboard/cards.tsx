@@ -394,19 +394,39 @@ function TypePro({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
 
 // --- Flujo de efectivo
 
-/** Un punto por día hasta ~un mes; por semana hasta ~cuatro; por mes en adelante. */
-function bucket(days: DashboardData['days']) {
-  const size = days.length <= 31 ? 1 : days.length <= 120 ? 7 : 30;
-  const out: { date: string; income: number; expense: number }[] = [];
-  for (let i = 0; i < days.length; i += size) {
-    const slice = days.slice(i, i + size);
-    out.push({
-      date: slice[0]!.date,
-      income: slice.reduce((s, d) => s + Number(d.income), 0),
-      expense: -slice.reduce((s, d) => s + Number(d.expense), 0),
-    });
+/** Hasta este largo se dibuja un punto por día; más allá, uno por mes calendario. */
+const DAILY_MAX_DAYS = 92;
+
+/**
+ * Todo el período pedido, sin saltear nada: un punto por día (o por mes en períodos largos).
+ * Los días y meses sin movimientos van en cero, también los que todavía no llegaron.
+ */
+function bucket(data: DashboardData) {
+  const byDate = new Map(data.days.map((d) => [d.date, d]));
+  const dates: string[] = [];
+  for (
+    let t = Date.parse(`${data.from}T00:00:00Z`);
+    t <= Date.parse(`${data.to}T00:00:00Z`);
+    t += 86_400_000
+  )
+    dates.push(new Date(t).toISOString().slice(0, 10));
+  const daily = dates.length <= DAILY_MAX_DAYS;
+  const groups = new Map<string, { income: number; expense: number }>();
+  for (const date of dates) {
+    const key = daily ? date : date.slice(0, 7);
+    const g = groups.get(key) ?? { income: 0, expense: 0 };
+    g.income += Number(byDate.get(date)?.income ?? 0);
+    g.expense += Number(byDate.get(date)?.expense ?? 0);
+    groups.set(key, g);
   }
-  return out;
+  const years = new Set(dates.map((d) => d.slice(0, 4)));
+  return [...groups].map(([key, g]) => ({
+    key,
+    label: daily ? dateLabel(key) : monthLabel(key) + (years.size > 1 ? ` ${key.slice(2, 4)}` : ''),
+    title: daily ? dateLabel(key) : `${monthLabel(key)} ${key.slice(0, 4)}`,
+    income: g.income,
+    expense: -g.expense,
+  }));
 }
 
 function CashFlow({ data, currency }: CardContext) {
@@ -417,7 +437,7 @@ function CashFlow({ data, currency }: CardContext) {
         <Loading />
       </CardFrame>
     );
-  const points = bucket(data.days);
+  const points = bucket(data);
   const net = Number(data.totals.income) - Number(data.totals.expense);
   const config = {
     income: { label: 'Ingresos', color: 'var(--chart-1)' },
@@ -432,7 +452,12 @@ function CashFlow({ data, currency }: CardContext) {
         <ChartContainer config={config} className="aspect-auto h-full w-full">
           <BarChart data={points} stackOffset="sign" margin={{ left: 4, right: 4, top: 4 }}>
             <CartesianGrid vertical={false} />
-            <XAxis {...xAxisProps} />
+            <XAxis
+              {...xAxisProps}
+              dataKey="label"
+              tickFormatter={undefined}
+              interval={points.length <= 12 ? 0 : 'preserveEnd'}
+            />
             <YAxis
               {...yAxisProps}
               tickFormatter={(v: number) => (v < 0 ? '−' : '') + compact.format(Math.abs(v))}
@@ -441,7 +466,7 @@ function CashFlow({ data, currency }: CardContext) {
               cursor={false}
               content={
                 <ChartTooltipContent
-                  labelFormatter={(_, p) => dateLabel(String(p?.[0]?.payload?.date ?? ''))}
+                  labelFormatter={(_, p) => String(p?.[0]?.payload?.title ?? '')}
                   formatter={(value, name) => (
                     <span className="flex w-full justify-between gap-4">
                       <span className="text-muted-foreground">
