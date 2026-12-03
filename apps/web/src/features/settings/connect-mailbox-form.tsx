@@ -53,7 +53,7 @@ export function ConnectMailboxForm({ onDone }: { onDone: () => void }) {
       <ol className="grid gap-2 rounded-lg border bg-muted/40 p-4 text-sm">
         {STEPS.map((step, i) => (
           <li key={i} className="flex gap-3">
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
+            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
               {i + 1}
             </span>
             <span>{step}</span>

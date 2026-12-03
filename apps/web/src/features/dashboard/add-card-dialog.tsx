@@ -6,6 +6,7 @@ import {
 } from '@monetro/shared';
 import { Check, Plus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   Dialog,
   DialogContent,
@@ -27,12 +28,12 @@ const heightOf = (rows: number) => rows * ROW + (rows - 1) * GAP;
 const GRID_WIDTH = 1200;
 
 /** La card real con datos de ejemplo: mismo componente que el dashboard, sin pedir nada a la API. */
-function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
+function Preview({ cardKey, bare }: { cardKey: DashboardCardKey; bare: boolean }) {
   const ctx = useMemo(() => sampleContext(), []);
   const client = useMemo(() => samplePreviewClient(ctx), [ctx]);
   const meta = DASHBOARD_CARDS[cardKey];
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" data-bare={bare ? 'true' : undefined}>
       <div
         aria-hidden
         inert
@@ -56,10 +57,12 @@ export function AddCardDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   added: DashboardCardKey[];
-  onAdd: (key: DashboardCardKey) => void;
+  onAdd: (key: DashboardCardKey, bare: boolean) => void;
 }) {
   const keys = Object.keys(DASHBOARD_CARDS) as DashboardCardKey[];
   const [selected, setSelected] = useState<DashboardCardKey>(keys[0]!);
+  // Con o sin la card gris alrededor; se aplica a la card que se agrega.
+  const [bare, setBare] = useState(false);
   const meta = DASHBOARD_CARDS[selected];
   const done = added.includes(selected);
   return (
@@ -93,7 +96,7 @@ export function AddCardDialog({
                     <span className="text-sm font-semibold tracking-tight">
                       {DASHBOARD_GROUPS[group]}
                     </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums">
                       {items.length}
                     </span>
                   </h3>
@@ -137,12 +140,26 @@ export function AddCardDialog({
               <h3 className="text-lg font-semibold tracking-tight">{meta.title}</h3>
               <p className="text-sm text-muted-foreground">{meta.description}</p>
             </div>
-            <Preview cardKey={selected} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-medium">Estilo</span>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="lg"
+                value={bare ? 'bare' : 'card'}
+                onValueChange={(v) => v && setBare(v === 'bare')}
+                aria-label="Estilo de la card"
+              >
+                <ToggleGroupItem value="card">Con fondo</ToggleGroupItem>
+                <ToggleGroupItem value="bare">Sin fondo</ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+            <Preview cardKey={selected} bare={bare} />
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
               <span className="text-xs text-muted-foreground tabular-nums">
                 Ocupa {meta.w} de 12 columnas al agregarla
               </span>
-              <Button disabled={done} onClick={() => onAdd(selected)}>
+              <Button disabled={done} onClick={() => onAdd(selected, bare)}>
                 {done ? (
                   <>
                     <Check /> Ya está en el tablero

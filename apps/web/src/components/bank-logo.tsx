@@ -51,7 +51,7 @@ export function BankLogo({
     <span
       aria-hidden
       className={cn(
-        'grid size-5 shrink-0 place-items-center rounded-[5px] text-[11px] leading-none font-semibold text-white',
+        'grid size-5 shrink-0 place-items-center rounded-[5px] text-xs leading-none font-semibold text-white',
         className,
       )}
       style={{ backgroundColor: logo?.color ?? 'var(--muted-foreground)' }}

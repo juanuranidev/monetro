@@ -88,10 +88,10 @@ export function DashboardPage() {
     setPreset(value);
     if (value !== 'custom') setRange(presetRange(value));
   };
-  const add = (key: DashboardCardKey) => {
+  const add = (key: DashboardCardKey, bare: boolean) => {
     const { w, h } = DASHBOARD_CARDS[key];
     // y enorme: la grilla lo compacta al final.
-    setDraft((d) => [...(d ?? []), { cardKey: key, x: 0, y: 9999, w, h }]);
+    setDraft((d) => [...(d ?? []), { cardKey: key, x: 0, y: 9999, w, h, ...(bare && { bare }) }]);
   };
 
   return (
@@ -101,12 +101,22 @@ export function DashboardPage() {
       {/* Título a la izquierda y filtro de período a la derecha. */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-1.5">
-          <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">Resumen</h1>
+          <h1 className="text-title">Resumen</h1>
           <p className="text-sm text-muted-foreground">
             Lo que entra, lo que sale y cómo viene tu plata en el período.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {layout && !editing && layout.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
+              data-tutorial="dashboard-edit"
+              disabled={!saved}
+            >
+              <Pencil /> Editar dashboard
+            </Button>
+          )}
           {preset === 'custom' && (
             <div className="flex items-center gap-1.5">
               <Input
@@ -131,7 +141,7 @@ export function DashboardPage() {
             <SelectTrigger
               data-tutorial="dashboard-period"
               aria-label="Período"
-              className="h-8 w-44 rounded-lg"
+              className="h-9 w-44 rounded-lg"
             >
               <SelectValue />
             </SelectTrigger>
@@ -176,46 +186,41 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* Abajo de todas las cards. Editar es una acción suelta; al editar, la barra separa las
-          herramientas (agregar, restablecer) de la decisión (cancelar, guardar). */}
-      {layout && !editing && layout.length > 0 && (
-        <div className="mt-10 flex justify-center">
-          <Button
-            variant="outline"
-            onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
-            data-tutorial="dashboard-edit"
-            disabled={!saved}
-          >
-            <Pencil /> Editar dashboard
-          </Button>
-        </div>
-      )}
+      {/* Editar: barra flotante, igual que la de selección de movimientos. Siempre a la vista, sin
+          tener que ir al final de la página para guardar. El espacio de abajo evita que tape cards. */}
       {editing && (
-        <div className="sticky bottom-4 z-30 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card/95 p-3 shadow-lg ring-1 ring-foreground/10 backdrop-blur">
-          <div className="flex flex-wrap items-center gap-1">
-            <Button variant="outline" onClick={() => setAdding(true)}>
-              <Plus /> Agregar card
-            </Button>
-            <Button
-              variant="ghost"
-              className="text-muted-foreground"
-              onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}
-            >
-              <RotateCcw /> Restablecer
-            </Button>
+        <>
+          <div aria-hidden className="h-20" />
+          <div
+            role="toolbar"
+            aria-label="Edición del dashboard"
+            className="fixed bottom-6 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-2xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg"
+          >
+            <span>Editando el dashboard</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                <Plus /> Agregar card
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setDraft(DEFAULT_DASHBOARD_LAYOUT)}
+              >
+                <RotateCcw /> Restablecer
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => setDraft(null)}>
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                disabled={save.isPending}
+                onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
+              >
+                Guardar cambios
+              </Button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={() => setDraft(null)}>
-              Cancelar
-            </Button>
-            <Button
-              disabled={save.isPending}
-              onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
-            >
-              Guardar cambios
-            </Button>
-          </div>
-        </div>
+        </>
       )}
 
       <AddCardDialog

@@ -14,9 +14,9 @@ import { accountsQuery, banksQuery, useApiMutation } from '@/lib/queries';
 const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard']];
 
 /**
- * Importación explícita: el usuario elige la cuenta de origen, sube el archivo de tenencia del banco,
- * ve qué se va a crear y confirma. El banco sale de la cuenta. La API vuelve a leer el archivo en cada
- * paso; si una fila no se lee, no crea nada.
+ * Importación explícita: el usuario elige la cuenta de origen y sube el archivo de tenencia del banco;
+ * al tener las dos cosas se lee solo y muestra qué se va a crear, y confirma. El banco sale de la
+ * cuenta. La API vuelve a leer el archivo en cada paso; si una fila no se lee, no crea nada.
  */
 export function FixedDepositImport({ onDone }: { onDone: () => void }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
@@ -28,26 +28,29 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
   const account = accounts.find((a) => a.id === accountId);
   const bank = banks.find((b) => b.id === account?.bankId);
   // Sin banco, o con un banco sin plantilla de plazos fijos: no hay nada que importar, se carga a mano.
-  const blocked = !account
-    ? null
-    : !account.bankId
-      ? 'Esta cuenta no tiene banco: cargalo a mano.'
-      : !bank?.fixedDepositImport
-        ? 'Este banco todavía no tiene plantilla de plazos fijos, cargalo a mano.'
-        : null;
+  const blockedFor = (id: string) => {
+    const a = accounts.find((x) => x.id === id);
+    if (!a) return null;
+    if (!a.bankId) return 'Esta cuenta no tiene banco: cargalo a mano.';
+    const b = banks.find((x) => x.id === a.bankId);
+    return b?.fixedDepositImport
+      ? null
+      : 'Este banco todavía no tiene plantilla de plazos fijos, cargalo a mano.';
+  };
+  const blocked = blockedFor(accountId);
 
-  const body = () => {
+  const body = (id: string, f: File) => {
     const form = new FormData();
-    form.append('accountId', accountId);
-    form.append('file', file!);
+    form.append('accountId', id);
+    form.append('file', f);
     return form;
   };
 
   const look = useApiMutation(
-    () =>
+    (v: { accountId: string; file: File }) =>
       api<FixedDepositImportPreview>('/fixed-deposits/import/preview', {
         method: 'POST',
-        body: body(),
+        body: body(v.accountId, v.file),
       }),
     [],
   );
@@ -55,29 +58,35 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
     () =>
       api<{ created: number; skipped: number }>('/fixed-deposits/import', {
         method: 'POST',
-        body: body(),
+        body: body(accountId, file!),
       }),
     REFRESH,
     'Plazos fijos importados',
   );
 
-  const reset = () => setPreview(null);
+  // Con la cuenta y el archivo elegidos, el archivo se lee al instante y se muestra qué se va a crear.
+  const load = (id: string, f: File | null) => {
+    setPreview(null);
+    if (!id || !f || blockedFor(id)) return;
+    look.mutate({ accountId: id, file: f }, { onSuccess: setPreview });
+  };
   const news = preview?.rows.filter((r) => !r.duplicate) ?? [];
   const canConfirm = !!preview && preview.errors.length === 0 && news.length > 0;
 
   return (
     <div className="grid gap-5">
       <p className="text-sm text-muted-foreground">
-        Subí el archivo de <span className="font-medium">tenencia de activos</span> que descargás del
-        banco. Solo se importan plazos fijos.
+        Subí el archivo de <span className="font-medium">tenencia de activos</span> que descargás
+        del banco. Solo se importan plazos fijos.
       </p>
 
       <SelectField
         label="Cuenta de origen"
         value={accountId}
         onChange={(v) => {
-          setAccountId(v ?? '');
-          reset();
+          const id = v ?? '';
+          setAccountId(id);
+          load(id, file);
         }}
         placeholder="Elegí una cuenta"
         options={accounts.map((a) => ({
@@ -102,21 +111,14 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
           type="file"
           accept=".xlsx"
           onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            reset();
+            const f = e.target.files?.[0] ?? null;
+            setFile(f);
+            load(accountId, f);
           }}
         />
       </div>
 
-      <div className="flex justify-end">
-        <Button
-          variant="outline"
-          disabled={!accountId || !file || !!blocked || look.isPending}
-          onClick={() => look.mutate(undefined, { onSuccess: setPreview })}
-        >
-          {look.isPending ? 'Leyendo…' : 'Ver qué se va a crear'}
-        </Button>
-      </div>
+      {look.isPending && <p className="text-sm text-muted-foreground">Leyendo el archivo…</p>}
       {look.error && <p className="text-sm text-destructive">{look.error.message}</p>}
 
       {preview && (

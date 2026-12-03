@@ -88,9 +88,7 @@ export function AccountDetailPage() {
               {account.emoji}
             </span>
             <div className="grid min-w-0 gap-0.5">
-              <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em]">
-                {account.name}
-              </h1>
+              <h1 className="truncate text-title">{account.name}</h1>
               {account.alias && (
                 <span className="truncate text-sm text-muted-foreground">{account.alias}</span>
               )}
@@ -116,11 +114,11 @@ export function AccountDetailPage() {
             <AccountMenu account={account} afterDelete="/accounts" />
           </div>
         </div>
-        {/* Saldo como dato principal, desglose compacto y el capital de la cuenta mes a mes. */}
-        <div className="grid gap-6 rounded-xl bg-card p-5 ring-1 ring-foreground/[0.06] md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-end md:gap-10 md:p-6">
+        {/* Saldo como dato principal, desglose compacto y el capital de la cuenta mes a mes. Sin card: va directo sobre la página. */}
+        <div className="grid gap-6 py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-end md:gap-10">
           <div data-tutorial="account-balance" className="grid min-w-0 gap-5">
             <div className="grid gap-1">
-              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <span className="text-xs font-medium text-muted-foreground">
                 {held.length > 0 ? 'Saldo total' : 'Saldo'}
               </span>
               {balance === undefined ? (
@@ -202,7 +200,7 @@ export function AccountDetailPage() {
             )}
           </div>
           <div className="grid min-w-0 gap-2">
-            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <span className="text-xs font-medium text-muted-foreground">
               Capital de la cuenta · {new Date().getFullYear()}
             </span>
             <PatrimonySparkline accountId={accountId} currency={account.currency} />
@@ -229,7 +227,7 @@ export function AccountDetailPage() {
               <EmptyState
                 icon={<ListOrdered />}
                 title="Sin movimientos este mes"
-                description="Los gastos e ingresos de esta cuenta aparecen acá. Los consumos con tarjeta van en la pestaña Tarjetas."
+                description="Los gastos e ingresos de esta cuenta aparecen acá."
                 action={
                   <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
                     <Plus /> Nuevo movimiento
@@ -246,7 +244,7 @@ export function AccountDetailPage() {
             <EmptyState
               icon={<CreditCard />}
               title="Esta cuenta no tiene tarjetas"
-              description="Agregá las tarjetas de crédito que se pagan desde esta cuenta para registrar sus consumos."
+              description="Agregá las tarjetas que se pagan desde esta cuenta."
               action={
                 <Button onClick={() => openDialog({ kind: 'card', accountId })}>
                   <Plus /> Agregar tarjeta

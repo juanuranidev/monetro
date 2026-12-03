@@ -30,7 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
+import { TableSkeleton } from '@/components/table-skeleton';
 import { Switch } from '@/components/ui/switch';
 import {
   Table,
@@ -43,6 +43,7 @@ import {
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 import { api } from '@/lib/api';
+import { useLastCount } from '@/lib/last-count';
 import {
   accountsQuery,
   cardsQuery,
@@ -58,6 +59,7 @@ export function RulesPage() {
   const openDialog = useOpenDialog();
   const [priorityOpen, setPriorityOpen] = useState(false);
   const { data: rules = [], isPending } = useQuery(rulesQuery);
+  const skeletonRows = useLastCount('monetro.rules.count', isPending, rules.length, 3);
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
@@ -84,7 +86,18 @@ export function RulesPage() {
       />
 
       {isPending ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <TableSkeleton
+          rows={skeletonRows}
+          rowHeight={44}
+          columns={[
+            { label: 'Prioridad', width: 'w-8' },
+            { label: 'Regla', width: 'w-32' },
+            { label: 'Condiciones', width: 'w-40' },
+            { label: 'Acciones', width: 'w-32' },
+            { label: 'Estado', width: 'w-16' },
+            { label: '', width: '' },
+          ]}
+        />
       ) : rules.length === 0 ? (
         <EmptyState
           icon={<Workflow />}

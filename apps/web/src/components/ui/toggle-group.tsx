@@ -3,12 +3,14 @@ import { type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui';
 
+import { SlidingIndicator, useDataState } from '@/components/ui/active-indicator';
 import { toggleVariants } from '@/components/ui/toggle';
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
     orientation?: 'horizontal' | 'vertical';
+    id?: string;
   }
 >({
   size: 'default',
@@ -30,6 +32,7 @@ function ToggleGroup({
     spacing?: number;
     orientation?: 'horizontal' | 'vertical';
   }) {
+  const id = React.useId();
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
@@ -44,7 +47,7 @@ function ToggleGroup({
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation }}>
+      <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation, id }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive.Root>
@@ -59,9 +62,12 @@ function ToggleGroupItem({
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Item> & VariantProps<typeof toggleVariants>) {
   const context = React.useContext(ToggleGroupContext);
+  const ref = React.useRef<HTMLButtonElement>(null);
+  const state = useDataState(ref);
 
   return (
     <ToggleGroupPrimitive.Item
+      ref={ref}
       data-slot="toggle-group-item"
       data-variant={context.variant || variant}
       data-size={context.size || size}
@@ -72,11 +78,14 @@ function ToggleGroupItem({
           variant: context.variant || variant,
           size: context.size || size,
         }),
+        // El fondo de "activo" lo pone el indicador que se desliza, no el propio botón.
+        'relative isolate aria-pressed:bg-transparent data-[state=on]:bg-transparent',
         className,
       )}
       {...props}
     >
       {children}
+      {state === 'on' && <SlidingIndicator layoutId={`segmented-${context.id}`} />}
     </ToggleGroupPrimitive.Item>
   );
 }

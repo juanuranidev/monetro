@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { PendingLabel } from '@/components/pending-label';
 import { Button } from '@/components/ui/button';
 
 export function FormDialog({
@@ -56,7 +57,7 @@ export function FormActions({
           </Button>
         </DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending ? 'Guardando…' : submitLabel}
+          <PendingLabel pending={pending} idle={submitLabel} busy="Guardando…" />
         </Button>
       </div>
     </DialogFooter>

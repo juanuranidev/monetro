@@ -42,7 +42,7 @@ export function AuthCard({
           Monetro
         </div>
         <div className="grid gap-12">
-          <p className="max-w-md text-[34px] leading-[1.15] font-semibold tracking-[-0.02em]">
+          <p className="max-w-md text-4xl font-semibold tracking-tight">
             Tus finanzas, ordenadas sin cargar cada gasto a mano.
           </p>
           <ul className="grid max-w-md gap-6">

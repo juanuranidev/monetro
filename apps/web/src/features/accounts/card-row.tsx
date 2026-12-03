@@ -53,16 +53,6 @@ export function CardRow({ card, mini }: { card: CreditCard; mini?: boolean }) {
   );
 }
 
-/** Tono por nivel: solo neutros (el color de marca lo tiene el esmeralda y el rosa es para gastos). */
-const TONE: Record<CreditCard['level'], { bg: string; text: string }> = {
-  classic: { bg: 'from-zinc-300 via-zinc-400 to-zinc-500', text: 'text-zinc-900' },
-  gold: { bg: 'from-zinc-200 via-zinc-300 to-zinc-400', text: 'text-zinc-900' },
-  platinum: { bg: 'from-zinc-100 via-zinc-300 to-zinc-500', text: 'text-zinc-900' },
-  signature: { bg: 'from-zinc-600 via-zinc-700 to-zinc-900', text: 'text-zinc-50' },
-  black: { bg: 'from-zinc-700 via-zinc-900 to-black', text: 'text-zinc-50' },
-  infinite: { bg: 'from-zinc-800 via-zinc-950 to-black', text: 'text-zinc-50' },
-};
-
 /** Cara de la tarjeta, proporción de tarjeta de crédito (85,6 × 54 mm). */
 export function CardFace({
   card,
@@ -77,33 +67,23 @@ export function CardFace({
   /** Miniatura para la lista de cuentas: solo los últimos cuatro, sin nivel. */
   mini?: boolean;
 }) {
-  const tone = TONE[card.level];
   return (
     <span
       className={cn(
-        'relative grid aspect-[1.586] w-full overflow-hidden rounded-2xl bg-gradient-to-br p-4 shadow-md ring-1 ring-white/15',
-        tone.bg,
-        tone.text,
+        'relative grid aspect-[1.586] w-full overflow-hidden rounded-2xl bg-raised p-4 text-foreground ring-1 ring-border',
         compact && 'p-2.5 rounded-xl',
         mini && 'p-2 rounded-lg',
         className,
       )}
     >
-      {/* Brillo sutil de superficie: da volumen sin usar color. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-white/15 blur-2xl"
-      />
       <span className="relative flex items-start justify-between gap-2">
         <span
           aria-hidden
           className={cn(
-            'rounded-sm bg-gradient-to-br from-white/70 to-white/20 ring-1 ring-black/10',
+            'rounded-sm bg-muted-foreground/30 ring-1 ring-border',
             mini ? 'h-3.5 w-4' : 'h-4.5 w-6',
           )}
-        >
-          <span className="block h-full w-full bg-[linear-gradient(90deg,transparent_45%,rgba(0,0,0,0.12)_46%,rgba(0,0,0,0.12)_54%,transparent_55%)]" />
-        </span>
+        />
         <BrandMark brand={card.brand} />
       </span>
       <span className="relative mt-auto grid min-w-0 gap-1">

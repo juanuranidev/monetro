@@ -24,11 +24,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TableSkeleton } from '@/components/table-skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
+import { useLastCount } from '@/lib/last-count';
 import { dollarRateQuery, fixedDepositsQuery, useApiMutation } from '@/lib/queries';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
@@ -44,6 +46,7 @@ const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard
 export function FixedDepositsPage() {
   const openDialog = useOpenDialog();
   const { data: deposits = [], isPending } = useQuery(fixedDepositsQuery);
+  const skeletonRows = useLastCount('monetro.fixed-deposits.count', isPending, deposits.length, 3);
   const { data: dollar } = useQuery(dollarRateQuery);
   const rate = dollar?.sell ? Number(dollar.sell) : null;
   const [toDelete, setToDelete] = useState<FixedDeposit | null>(null);
@@ -119,9 +122,9 @@ export function FixedDepositsPage() {
           className="mb-8 grid divide-y overflow-hidden rounded-xl bg-muted/30 ring-1 ring-border sm:grid-cols-2 sm:divide-x sm:divide-y-0"
         >
           <section aria-label="Valor a hoy en pesos" className="grid gap-1.5 px-5 py-4">
-            <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               Valor a hoy
-              <span className="rounded-md bg-background px-1.5 py-0.5 text-[10px] font-medium tracking-normal ring-1 ring-border">
+              <span className="rounded-md bg-background px-1.5 py-0.5 text-xs font-medium tracking-normal ring-1 ring-border">
                 ARS
               </span>
             </h2>
@@ -145,9 +148,9 @@ export function FixedDepositsPage() {
             <span className="text-xs text-muted-foreground">Capital más intereses devengados</span>
           </section>
           <section aria-label="Equivalente en dólares" className="grid gap-1.5 px-5 py-4">
-            <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               Equivalente
-              <span className="rounded-md bg-background px-1.5 py-0.5 text-[10px] font-medium tracking-normal ring-1 ring-border">
+              <span className="rounded-md bg-background px-1.5 py-0.5 text-xs font-medium tracking-normal ring-1 ring-border">
                 USD
               </span>
             </h2>
@@ -166,12 +169,28 @@ export function FixedDepositsPage() {
       )}
 
       {isPending ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <>
+          <Skeleton className="mb-4 h-8 w-56 rounded-lg" />
+          <TableSkeleton
+            rows={skeletonRows}
+            rowHeight={45}
+            columns={[
+              { label: 'Cuenta asignada', width: 'w-40' },
+              { label: 'Inicio', width: 'w-20', desktopOnly: true },
+              { label: 'Vence', width: 'w-20' },
+              { label: 'TNA', width: 'w-10', right: true },
+              { label: 'Capital', width: 'w-24', right: true },
+              { label: 'Valor a hoy', width: 'w-24', right: true },
+              { label: 'Estado', width: 'w-16' },
+              { label: '', width: '' },
+            ]}
+          />
+        </>
       ) : deposits.length === 0 ? (
         <EmptyState
           icon={<PiggyBank />}
           title="Todavía no tenés plazos fijos"
-          description="Cargá uno a mano o importá la tenencia de tu banco. Sale de una cuenta bancaria y no cuenta en las estadísticas."
+          description="Cargá uno a mano o importá la tenencia de tu banco."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button

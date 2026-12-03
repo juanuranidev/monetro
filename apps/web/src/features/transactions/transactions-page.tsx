@@ -81,6 +81,7 @@ export function TransactionsPage() {
               {pendingCount > 0 && (
                 <Toggle
                   variant="outline"
+                  size="lg"
                   pressed={onlyPending}
                   onPressedChange={setOnlyPending}
                   className="rounded-full border-dashed data-[state=on]:border-solid data-[state=on]:border-warning/50 data-[state=on]:bg-warning/10 data-[state=on]:text-warning"
@@ -91,6 +92,7 @@ export function TransactionsPage() {
               <ToggleGroup
                 type="single"
                 variant="outline"
+                size="lg"
                 className="rounded-full"
                 value={type}
                 onValueChange={(v) => v && setType(v as TransactionType | 'all')}

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { FormField } from '@/components/form-field';
+import { PendingLabel } from '@/components/pending-label';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { AuthCard, FormError } from './auth-card';
@@ -54,7 +55,7 @@ export function LoginPage() {
         />
         <FormError error={login.error} />
         <Button type="submit" size="lg" disabled={login.isPending}>
-          {login.isPending ? 'Entrando…' : 'Entrar'}
+          <PendingLabel pending={login.isPending} idle="Entrar" busy="Entrando…" />
         </Button>
       </form>
     </AuthCard>

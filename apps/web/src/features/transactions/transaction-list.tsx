@@ -1,7 +1,7 @@
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Coins, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Money } from '@/components/money';
@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/table';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney, toDateInput, todayInput } from '@/lib/format';
+import { formatDate, formatDateInList, formatMoney, toDateInput, todayInput } from '@/lib/format';
 import {
   accountsQuery,
   cardsQuery,
@@ -42,6 +42,28 @@ import { cn } from '@/lib/utils';
 import { TransactionDetailDialog } from './transaction-detail-dialog';
 
 type Row = TransactionListItem;
+
+/**
+ * Ids que llegaron con un refresco (una alta, una importación). Solo cuenta si ya había filas y
+ * alguna sigue en la lista: un cambio de página o de filtro no marca nada. La marca dura 1,2 s.
+ */
+function useFreshIds(ids: string[]) {
+  const previous = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const key = ids.join(',');
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = new Set(ids);
+    if (!before || !ids.some((id) => before.has(id))) return;
+    const added = ids.filter((id) => !before.has(id));
+    if (added.length === 0) return;
+    setFresh(new Set(added));
+    const timer = setTimeout(() => setFresh(new Set()), 1200);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se compara por la clave de ids
+  }, [key]);
+  return fresh;
+}
 
 /**
  * Movimientos en tabla, en pesos. Cada fila tiene un menú de opciones: ver detalles (incluye el
@@ -105,7 +127,9 @@ export function TransactionList({
     'Pendientes confirmados',
   );
 
-  if (loading) return <ListSkeleton />;
+  const fresh = useFreshIds(transactions.map((t) => t.id));
+
+  if (loading) return <ListSkeleton header={header} />;
   // Con barra de filtros, también el estado vacío queda dentro de la tabla: así se puede cambiar el filtro.
   if (transactions.length === 0)
     return header ? (
@@ -176,7 +200,7 @@ export function TransactionList({
               >
                 Excluir de estadísticas
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+              <Button size="sm" variant="destructive" onClick={() => setSelected(new Set())}>
                 Cancelar
               </Button>
             </div>
@@ -194,7 +218,75 @@ export function TransactionList({
             </Button>
           </div>
         )}
-        <div className="overflow-x-auto">
+        {/* Celular: lista de dos líneas (descripción y categoría; monto y fecha). */}
+        <ul className="divide-y md:hidden">
+          {transactions.map((t) => {
+            const day = toDateInput(t.occurredAt);
+            const category = categories.find((c) => c.id === t.categoryId);
+            const pending = t.status === 'pending_review';
+            return (
+              <li
+                key={t.id}
+                className={cn(
+                  'flex h-13 items-center gap-3 px-4',
+                  pending && 'bg-warning/[0.04]',
+                  fresh.has(t.id) && 'animate-row-flash',
+                )}
+              >
+                <Checkbox
+                  aria-label={`Seleccionar ${t.description}`}
+                  checked={selected.has(t.id)}
+                  onCheckedChange={(checked) =>
+                    setSelected((prev) => {
+                      const next = new Set(prev);
+                      if (checked) next.add(t.id);
+                      else next.delete(t.id);
+                      return next;
+                    })
+                  }
+                />
+                <div className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-medium">{t.description}</span>
+                    {pending && (
+                      <Badge variant="outline" className="border-warning/50 text-warning">
+                        Pendiente
+                      </Badge>
+                    )}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {category ? (
+                      `${category.emoji} ${category.name}`
+                    ) : (
+                      <CategoryPicker transaction={t} categories={categories} />
+                    )}
+                  </span>
+                </div>
+                <div className="grid shrink-0 justify-items-end gap-0.5">
+                  <span
+                    className={cn(
+                      'font-semibold tabular-nums',
+                      t.type === 'income' ? 'text-positive' : 'text-foreground',
+                    )}
+                  >
+                    {t.type === 'income' ? '+' : '−'}
+                    {formatMoney(t.amount, t.currency)}
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {formatDateInList(day)}
+                  </span>
+                </div>
+                <RowMenu
+                  transaction={t}
+                  day={day}
+                  onDetails={() => setDetailId(t.id)}
+                  onEdit={() => openDialog({ kind: 'transaction', transaction: t })}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -209,7 +301,7 @@ export function TransactionList({
                 </TableHead>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Descripción</TableHead>
-                <TableHead className="text-center">Monto</TableHead>
+                <TableHead className="text-right">Monto</TableHead>
                 <TableHead>Categoría</TableHead>
                 {!hideAccount && <TableHead>Cuenta</TableHead>}
                 {showBalance && <TableHead className="text-right">Saldo</TableHead>}
@@ -226,7 +318,13 @@ export function TransactionList({
                 const card = cards.find((c) => c.id === t.creditCardId);
                 const pending = t.status === 'pending_review';
                 return (
-                  <TableRow key={t.id} className={cn(pending && 'bg-warning/[0.04]')}>
+                  <TableRow
+                    key={t.id}
+                    className={cn(
+                      pending && 'bg-warning/[0.04]',
+                      fresh.has(t.id) && 'animate-row-flash',
+                    )}
+                  >
                     <TableCell className="pl-5">
                       <Checkbox
                         aria-label={`Seleccionar ${t.description}`}
@@ -242,7 +340,7 @@ export function TransactionList({
                       />
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
-                      {formatDate(day)}
+                      {formatDateInList(day)}
                     </TableCell>
                     <TableCell className={fullDescriptions ? 'min-w-[240px]' : 'max-w-[300px]'}>
                       <span
@@ -274,14 +372,14 @@ export function TransactionList({
                     </TableCell>
                     <TableCell
                       className={cn(
-                        'text-center font-semibold tabular-nums',
+                        'text-right font-semibold tabular-nums',
                         t.type === 'income' ? 'text-positive' : 'text-foreground',
                       )}
                     >
                       {t.type === 'income' ? '+' : '−'}
                       {formatMoney(t.amount, t.currency)}
                       {usdEquivalent && t.currency === 'ARS' && (
-                        <span className="block text-[10px] font-normal text-muted-foreground">
+                        <span className="block text-xs font-normal text-muted-foreground">
                           {formatMoney(String(Number(t.amount) / Number(usdEquivalent)), 'USD')}
                         </span>
                       )}
@@ -492,11 +590,13 @@ function RowMenu({
   );
 }
 
-function ListSkeleton() {
+/** Con la barra de filtros (no depende de los datos) y filas del alto real (52 px en celular, 44 en escritorio). */
+function ListSkeleton({ header }: { header?: React.ReactNode }) {
   return (
-    <Card className="gap-0 divide-y py-0" aria-busy="true" aria-label="Cargando movimientos">
+    <Card className="gap-0 overflow-hidden py-0" aria-busy="true" aria-label="Cargando movimientos">
+      {header}
       {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="flex items-center gap-3 px-4 py-3">
+        <div key={i} className="flex h-13 items-center gap-3 border-t px-4 md:h-11">
           <Skeleton className="h-4 w-20" />
           <Skeleton className="h-4 w-48" />
           <div className="ml-auto">

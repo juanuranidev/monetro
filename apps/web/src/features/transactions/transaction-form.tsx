@@ -381,9 +381,7 @@ export function TransactionForm({
       {/* Origen al final: el mail del banco es información secundaria, no parte de la carga. */}
       {transaction && (
         <section className="grid gap-2 border-t pt-4">
-          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Origen
-          </h3>
+          <h3 className="text-xs font-medium text-muted-foreground">Origen</h3>
           <TransactionOrigin transaction={transaction} />
         </section>
       )}

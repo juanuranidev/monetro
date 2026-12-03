@@ -57,9 +57,7 @@ export function CardDetailPage() {
       >
         <CardFace card={card} className="w-40 shrink-0 p-3" />
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <h1 className="truncate text-[26px] leading-tight font-semibold tracking-[-0.02em]">
-            {card.name}
-          </h1>
+          <h1 className="truncate text-title">{card.name}</h1>
           <span className="text-sm text-muted-foreground">
             {LABELS.cardBrand[card.brand]} · {LABELS.cardLevel[card.level]}
             {card.lastFour && ` · terminada en ${card.lastFour}`}
@@ -94,7 +92,7 @@ export function CardDetailPage() {
             <EmptyState
               icon={<ListOrdered />}
               title="Sin consumos este mes"
-              description="Los consumos con esta tarjeta se pagan con el resumen: no mueven el saldo de la cuenta hasta entonces."
+              description="Los consumos de esta tarjeta aparecen acá."
               action={
                 <Button
                   data-tutorial="card-new"

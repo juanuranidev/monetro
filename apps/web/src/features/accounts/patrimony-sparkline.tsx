@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, YAxis } from 'recharts';
 import type { Currency } from '@monetro/shared';
 import { type ChartConfig, ChartContainer } from '@/components/ui/chart';
-import { Skeleton } from '@/components/ui/skeleton';
 import { todayInput } from '@/lib/format';
+import { useChartEntrance } from '@/lib/chart-motion';
 import { yearlyDataQuery } from '@/lib/queries';
 
 /**
@@ -29,7 +29,9 @@ export function PatrimonySparkline({
     }),
   );
 
-  if (isPending) return <Skeleton className="h-20 w-full" />;
+  const chartMotion = useChartEntrance(!isPending);
+
+  if (isPending) return <SparklineSkeleton />;
 
   const points = (data?.months ?? [])
     .filter((m) => m.month <= thisMonth)
@@ -63,10 +65,31 @@ export function PatrimonySparkline({
             strokeWidth={2}
             fill="url(#patrimony-fill)"
             dot={false}
-            isAnimationActive={false}
+            {...chartMotion}
           />
         </AreaChart>
       </ChartContainer>
     </div>
+  );
+}
+
+/** Esbozo del gráfico mientras carga: sin card detrás, un bloque gris parecería una card. */
+function SparklineSkeleton() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 100 30"
+      preserveAspectRatio="none"
+      className="h-20 w-full animate-in duration-150 fade-in-0"
+    >
+      <path
+        d="M0 24 C12 22 20 14 32 16 S52 26 64 18 S86 8 100 5"
+        fill="none"
+        stroke="var(--muted-foreground)"
+        strokeOpacity="0.35"
+        strokeWidth="2"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }

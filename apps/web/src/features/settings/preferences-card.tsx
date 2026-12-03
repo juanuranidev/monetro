@@ -124,7 +124,7 @@ function MontosPreference() {
               −{formatMoney(SAMPLE_ARS, 'ARS')}
             </span>
             {showUsd && (
-              <span className="text-[10px] text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {rate ? formatMoney(String(Number(SAMPLE_ARS) / rate), 'USD') : 'US$ —'}
               </span>
             )}

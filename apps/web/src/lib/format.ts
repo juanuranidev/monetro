@@ -46,6 +46,44 @@ export const formatDateWith = (iso: string, format: DateFormat) => {
 /** Fechas YYYY-MM-DD sin hora: al mediodía UTC, para que no caigan al día anterior en Argentina. */
 export const formatDate = (iso: string) => formatDateWith(iso, currentDateFormat);
 
+/** Fechas sin hora ("AAAA-MM-DD") van al mediodía UTC, para que no caigan al día anterior en Argentina. */
+const toDate = (iso: string) =>
+  new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso);
+
+/** Día y mes en el formato elegido en Configuración, sin año: "03 dic" o "03/12". */
+const dayMonth = (date: Date) => {
+  if (currentDateFormat === 'dd mmm yyyy') {
+    const es = new Intl.DateTimeFormat('es-AR', {
+      timeZone: TZ,
+      day: '2-digit',
+      month: 'short',
+    }).formatToParts(date);
+    const value = (type: string) => es.find((p) => p.type === type)?.value ?? '';
+    return `${value('day')} ${value('month').replace('.', '')}`;
+  }
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ,
+    day: '2-digit',
+    month: '2-digit',
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const separator = { 'dd/mm/yyyy': '/', 'dd-mm-yyyy': '-', 'dd.mm.yyyy': '.', 'dd mm yyyy': ' ' }[
+    currentDateFormat
+  ];
+  return [part('day'), part('month')].join(separator);
+};
+
+/**
+ * Para listas: igual que `formatDate` (respeta el formato elegido en Configuración) pero sin el año
+ * cuando es el año actual: "03 dic" en lugar de "03 de dic de 2026".
+ */
+export const formatDateInList = (iso: string) => {
+  const date = toDate(iso);
+  const yearOf = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric' }).format(d);
+  return yearOf(date) === yearOf(new Date()) ? dayMonth(date) : formatDate(iso);
+};
+
 /** ISO → "AAAA-MM-DD" en hora de Argentina, para un `<input type="date">`. */
 export const toDateInput = (iso: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
@@ -139,11 +177,8 @@ export function formatDay(day: string) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** "29 nov" */
-export const formatShortDate = (iso: string) =>
-  new Intl.DateTimeFormat('es-AR', { timeZone: TZ, day: 'numeric', month: 'short' })
-    .format(new Date(iso))
-    .replace('.', '');
+/** Día y mes en el formato elegido en Configuración: "29 nov" o "29/11". */
+export const formatShortDate = (iso: string) => dayMonth(toDate(iso));
 
 /** "hace 3 min", "hace 2 h", "hace 4 días". */
 export function formatAgo(iso: string) {

@@ -77,7 +77,7 @@ export function TransactionDetailDialog({
                     <ArrowUpRight className="size-4" />
                   )}
                 </span>
-                <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <span className="text-xs font-medium text-muted-foreground">
                   {isIncome ? 'Ingreso' : 'Gasto'}
                 </span>
               </div>

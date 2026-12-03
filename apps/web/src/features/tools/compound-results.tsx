@@ -33,15 +33,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { formatDate, formatMoney, fromDateInput } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const TZ = 'America/Argentina/Buenos_Aires';
-
-const shortDate = (date: string) =>
-  new Intl.DateTimeFormat('es-AR', {
-    day: 'numeric',
-    month: 'short',
-    year: '2-digit',
-    timeZone: TZ,
-  }).format(new Date(fromDateInput(date)));
+const shortDate = (date: string) => formatDate(fromDateInput(date));
 
 const config = {
   value: { label: 'Con reinversión', color: 'var(--chart-1)' },

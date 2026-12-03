@@ -12,7 +12,7 @@ import {
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, CheckCheck } from '@/components/icons';
+import { ArrowRight, CheckCheck, Inbox } from '@/components/icons';
 import { type ReactNode, useState } from 'react';
 import {
   Area,
@@ -29,6 +29,8 @@ import {
 } from 'recharts';
 import { Delta } from '@/components/delta';
 import { Money } from '@/components/money';
+import { EmptyState } from '@/components/page-header';
+import { StatBlock } from '@/components/stat-block';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -44,7 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from './loading';
 import {
   Table,
   TableBody,
@@ -56,6 +58,7 @@ import {
 } from '@/components/ui/table';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatMoney, formatShortDate, shiftMonth } from '@/lib/format';
+import { GrowBar, useChartEntrance } from '@/lib/chart-motion';
 import { cardsQuery, categoriesQuery, transactionsQuery, yearlyDataQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -87,8 +90,9 @@ function CardFrame({
   return (
     <Card className="size-full min-h-0 gap-3">
       <CardHeader>
-        <CardTitle className="text-[13px] font-medium text-muted-foreground">{title}</CardTitle>
-        {action && <CardAction>{action}</CardAction>}
+        <CardTitle className="text-xs font-medium text-muted-foreground">{title}</CardTitle>
+        {/* El monto de la acción mide 28 px y el título 18,6: el margen negativo evita que el encabezado crezca cuando llega el dato. */}
+        {action && <CardAction className="-my-1.5">{action}</CardAction>}
       </CardHeader>
       <div
         className={cn(
@@ -102,9 +106,15 @@ function CardFrame({
   );
 }
 
-const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="grid flex-1 place-items-center text-center text-muted-foreground">{children}</p>
-);
+/** Estado vacío de una card: el de la app, compacto (`EmptyState` size sm). "—" queda como texto. */
+const Empty = ({ children, icon }: { children: ReactNode; icon?: ReactNode }) =>
+  children === '—' ? (
+    <p className="grid flex-1 place-items-center text-center text-muted-foreground">—</p>
+  ) : (
+    <div data-autofit-empty className="grid place-items-center">
+      <EmptyState size="sm" icon={icon ?? <Inbox />} title={children} />
+    </div>
+  );
 
 /** Zona de gráfico: ocupa el alto que sobra, sin altura propia. */
 const ChartArea = ({ children }: { children: ReactNode }) => (
@@ -147,14 +157,18 @@ function moneyTooltip(config: ChartConfig, currency: Currency) {
 
 function KpiTile({
   label,
-  value,
+  amount,
+  currency,
+  signed,
   delta,
   hint,
   selected,
   onSelect,
 }: {
   label: string;
-  value: ReactNode;
+  amount: number;
+  currency: Currency;
+  signed?: boolean;
   delta: ReactNode;
   hint: string;
   selected?: boolean;
@@ -163,18 +177,19 @@ function KpiTile({
   const body = (
     <div
       className={cn(
-        'grid h-full gap-1 rounded-lg px-4 py-3 transition-colors @max-lg:px-2',
-        selected && 'bg-primary/[.07] ring-1 ring-primary/25 ring-inset',
+        'h-full rounded-lg px-4 py-3 transition-colors @max-lg:px-2',
+        selected && 'bg-raised ring-1 ring-border ring-inset',
         onSelect && !selected && 'group-hover:bg-muted/60',
       )}
     >
-      <span className={cn('text-sm', selected ? 'font-medium' : 'text-muted-foreground')}>
-        {label}
-      </span>
-      <span className="text-[26px] leading-tight font-semibold tracking-[-.03em] tabular-nums @max-xl:text-xl @max-lg:text-sm">
-        {value}
-      </span>
-      <span>{delta}</span>
+      <StatBlock
+        label={label}
+        amount={amount}
+        currency={currency}
+        signed={signed}
+        footer={delta}
+        valueClassName="@max-xl:text-xl @max-lg:text-sm"
+      />
     </div>
   );
   const cell = 'group border-r p-2 text-left last:border-r-0';
@@ -198,10 +213,9 @@ function KpiTile({
   );
 }
 
-const Loading = () => <Skeleton className="size-full min-h-24" />;
-
 function Summary({ data, currency, vs }: CardContext) {
   const [metric, setMetric] = useState<TransactionType>('expense');
+  const chartMotion = useChartEntrance(!!data);
   if (!data) return <Loading />;
   const t = data.totals;
   const income = Number(t.income);
@@ -234,7 +248,8 @@ function Summary({ data, currency, vs }: CardContext) {
           label="Gastos"
           selected={metric === 'expense'}
           onSelect={() => setMetric('expense')}
-          value={<Money amount={expense} currency={currency} />}
+          amount={expense}
+          currency={currency}
           delta={
             <Delta current={expense} previous={Number(t.prevExpense)} vs={vs} invert format={fmt} />
           }
@@ -244,13 +259,16 @@ function Summary({ data, currency, vs }: CardContext) {
           label="Ingresos"
           selected={metric === 'income'}
           onSelect={() => setMetric('income')}
-          value={<Money amount={income} currency={currency} />}
+          amount={income}
+          currency={currency}
           delta={<Delta current={income} previous={Number(t.prevIncome)} vs={vs} format={fmt} />}
           hint="Ingresos confirmados del período, contra el mismo tramo del período anterior."
         />
         <KpiTile
           label="Neto"
-          value={<Money amount={income - expense} currency={currency} signed />}
+          amount={income - expense}
+          currency={currency}
+          signed
           delta={
             <Delta
               current={income - expense}
@@ -285,9 +303,10 @@ function Summary({ data, currency, vs }: CardContext) {
               strokeWidth={1.5}
               strokeDasharray="4 4"
               dot={false}
-              isAnimationActive={false}
+              {...chartMotion}
             />
             <Area
+              {...chartMotion}
               dataKey="actual"
               type="monotone"
               stroke="var(--color-actual)"
@@ -308,10 +327,11 @@ function TypePro({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
   const { data, currency, vs } = ctx;
   const { data: categories = [] } = useQuery(categoriesQuery);
   const key = DASHBOARD_CARDS[type === 'income' ? 'income_pro' : 'expense_pro'].title;
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={key}>
-        <Loading />
+        <Loading variant="bars" />
       </CardFrame>
     );
   const total = Number(type === 'income' ? data.totals.income : data.totals.expense);
@@ -330,7 +350,7 @@ function TypePro({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
     <CardFrame title={key}>
       <div className="flex items-end justify-between gap-4">
         <div className="grid gap-1">
-          <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+          <span className="text-figure">
             <Money amount={total} currency={currency} />
           </span>
           <Delta current={total} previous={prev} vs={vs} invert={type === 'expense'} format={fmt} />
@@ -349,6 +369,7 @@ function TypePro({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
             <XAxis {...xAxisProps} />
             <ChartTooltip cursor={false} content={moneyTooltip(config, currency)} />
             <Bar
+              {...chartMotion}
               dataKey="amount"
               fill="var(--color-amount)"
               radius={[3, 3, 0, 0]}
@@ -431,10 +452,11 @@ function bucket(data: DashboardData) {
 
 function CashFlow({ data, currency }: CardContext) {
   const title = DASHBOARD_CARDS.cash_flow.title;
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={title}>
-        <Loading />
+        <Loading variant="bars" />
       </CardFrame>
     );
   const points = bucket(data);
@@ -481,6 +503,7 @@ function CashFlow({ data, currency }: CardContext) {
               }
             />
             <Bar
+              {...chartMotion}
               dataKey="income"
               stackId="f"
               fill="var(--color-income)"
@@ -488,6 +511,7 @@ function CashFlow({ data, currency }: CardContext) {
               radius={[3, 3, 0, 0]}
             />
             <Bar
+              {...chartMotion}
               dataKey="expense"
               stackId="f"
               fill="var(--color-expense)"
@@ -505,6 +529,7 @@ function CashFlow({ data, currency }: CardContext) {
 
 function BalanceHistory({ data, currency }: CardContext) {
   const title = DASHBOARD_CARDS.balance_history.title;
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={title}>
@@ -524,7 +549,7 @@ function BalanceHistory({ data, currency }: CardContext) {
   return (
     <CardFrame title={title}>
       <div className="grid gap-1">
-        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+        <span className="text-figure">
           <Money amount={last} currency={currency} />
         </span>
         <Delta
@@ -550,6 +575,7 @@ function BalanceHistory({ data, currency }: CardContext) {
               content={moneyTooltip(config, currency)}
             />
             <Area
+              {...chartMotion}
               dataKey="balance"
               type="monotone"
               stroke="var(--color-balance)"
@@ -582,20 +608,18 @@ function TransactionRows({
     transactionsQuery({ from, to, status, card: status ? undefined : 'none', limit: 12 }),
   );
   const rows = data?.items;
-  if (isPending) return <Loading />;
+  if (isPending) return <Loading variant="list" />;
   if (!rows?.length)
     return status ? (
-      <Empty>
-        <span className="grid justify-items-center gap-2">
-          <CheckCheck className="size-5 text-primary" />
-          Todo al día
-        </span>
-      </Empty>
+      <Empty icon={<CheckCheck />}>Todo al día</Empty>
     ) : (
       <Empty>Sin movimientos</Empty>
     );
   return (
-    <div className="-mx-2 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5 overflow-y-auto overflow-x-hidden">
+    <div
+      data-autofit
+      className="-mx-2 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5 overflow-y-auto overflow-x-hidden"
+    >
       {rows.map((t) => {
         const cat = categories.find((c) => c.id === t.categoryId);
         return (
@@ -675,9 +699,7 @@ function CategoryRanking({
     <section aria-label={label} className="grid min-h-0 min-w-0 flex-1 content-start gap-0.5">
       {rows.length > 0 && (
         <div className="mb-2 grid gap-0.5">
-          <span className="text-[26px] leading-tight font-semibold tracking-[-.03em] tabular-nums">
-            {formatMoney(String(total), currency)}
-          </span>
+          <span className="text-figure tabular-nums">{formatMoney(String(total), currency)}</span>
           <span className="text-xs text-muted-foreground">
             {rows.length} {rows.length === 1 ? 'categoría' : 'categorías'}
           </span>
@@ -705,12 +727,12 @@ function CategoryRanking({
                 aria-hidden
                 className="absolute inset-x-1 bottom-1 h-[3px] overflow-hidden rounded-full bg-border"
               >
-                <span
+                <GrowBar
                   className={cn(
                     'absolute inset-y-0 left-0 rounded-full',
                     type === 'income' ? 'bg-primary/75' : 'bg-negative/75',
                   )}
-                  style={{ width: `${Math.max(1.5, (100 * Number(row.amount)) / max)}%` }}
+                  width={`${Math.max(1.5, (100 * Number(row.amount)) / max)}%`}
                 />
               </span>
             </div>
@@ -730,12 +752,12 @@ function ByCategory({ type, ctx }: { type: TransactionType; ctx: CardContext }) 
   if (!data)
     return (
       <CardFrame title={title}>
-        <Loading />
+        <Loading variant="list" />
       </CardFrame>
     );
   return (
     <CardFrame title={title}>
-      <div className="grid min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div data-autofit className="grid min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <CategoryRanking
           type={type}
           rows={data.categories.filter((c) => c.type === type)}
@@ -749,14 +771,15 @@ function ByCategory({ type, ctx }: { type: TransactionType; ctx: CardContext }) 
 
 // --- Actividad (heatmap)
 
-const LEVELS = ['bg-negative/20', 'bg-negative/40', 'bg-negative/65', 'bg-negative/90'];
+// Cuatro intensidades del gasto: se leen bien sobre la card oscura.
+const LEVELS = ['bg-negative/35', 'bg-negative/55', 'bg-negative/75', 'bg-negative'];
 
 function Heatmap({ data, currency }: CardContext) {
   const title = DASHBOARD_CARDS.activity_heatmap.title;
   if (!data)
     return (
       <CardFrame title={title}>
-        <Loading />
+        <Loading variant="grid" />
       </CardFrame>
     );
   // Todos los días del período elegido, también los que no tienen movimientos ni llegaron todavía.
@@ -773,34 +796,36 @@ function Heatmap({ data, currency }: CardContext) {
   const max = Math.max(0, ...data.days.map((d) => Number(d.expense)));
   return (
     <CardFrame title={title}>
-      <div
-        className="grid min-h-0 flex-1 grid-flow-col content-center justify-center gap-[3px]"
-        style={{
-          gridTemplateRows: 'repeat(7, minmax(0, 26px))',
-          gridTemplateColumns: `repeat(${weeks}, minmax(0, 26px))`,
-        }}
-      >
-        {cells.map((date, i) => {
-          if (!date) return <span key={`pad-${i}`} />;
-          const day = byDate.get(date);
-          const expense = Number(day?.expense ?? 0);
-          const future = date > data.until;
-          const label = future
-            ? `${dateLabel(date)} · todavía no llegó`
-            : `${dateLabel(date)} · ${expense > 0 ? formatMoney(String(expense), currency) : 'sin gastos'}`;
-          return (
-            <span
-              key={date}
-              title={label}
-              className={cn(
-                'min-h-0 min-w-0 rounded-[3px]',
-                expense > 0
-                  ? LEVELS[Math.min(3, Math.ceil((4 * expense) / max) - 1)]
-                  : cn('ring-1 ring-inset ring-border', future && 'opacity-40'),
-              )}
-            />
-          );
-        })}
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div
+          className="grid min-h-0 grid-flow-col gap-[3px]"
+          style={{
+            gridTemplateRows: 'repeat(7, 22px)',
+            gridTemplateColumns: `repeat(${weeks}, 22px)`,
+          }}
+        >
+          {cells.map((date, i) => {
+            if (!date) return <span key={`pad-${i}`} />;
+            const day = byDate.get(date);
+            const expense = Number(day?.expense ?? 0);
+            const future = date > data.until;
+            const label = future
+              ? `${dateLabel(date)} · todavía no llegó`
+              : `${dateLabel(date)} · ${expense > 0 ? formatMoney(String(expense), currency) : 'sin gastos'}`;
+            return (
+              <span
+                key={date}
+                title={label}
+                className={cn(
+                  'rounded-[4px]',
+                  expense > 0
+                    ? LEVELS[Math.min(3, Math.ceil((4 * expense) / max) - 1)]
+                    : cn('bg-muted', future && 'opacity-40'),
+                )}
+              />
+            );
+          })}
+        </div>
       </div>
     </CardFrame>
   );
@@ -814,7 +839,7 @@ function CardsVsLimit({ data, currency }: CardContext) {
   if (!data)
     return (
       <CardFrame title={title}>
-        <Loading />
+        <Loading variant="list" />
       </CardFrame>
     );
   return (
@@ -822,7 +847,7 @@ function CardsVsLimit({ data, currency }: CardContext) {
       {data.cards.length === 0 ? (
         <Empty>Sin tarjetas</Empty>
       ) : (
-        <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto">
+        <div data-autofit className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto">
           {data.cards.map((c) => {
             const card = cards.find((x) => x.id === c.creditCardId);
             const spent = Number(c.spent);
@@ -850,12 +875,12 @@ function CardsVsLimit({ data, currency }: CardContext) {
                 {pct !== null ? (
                   <div className="flex items-center gap-2" title={`${Math.round(pct)}% del límite`}>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
-                      <span
+                      <GrowBar
                         className={cn(
                           'block h-full rounded-full',
                           pct >= 90 ? 'bg-negative' : 'bg-primary/75',
                         )}
-                        style={{ width: `${Math.min(100, pct)}%` }}
+                        width={`${Math.min(100, pct)}%`}
                       />
                     </span>
                     <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">
@@ -894,6 +919,7 @@ function OnlyType({
       ? 'income_total'
       : 'expense_total';
   const title = DASHBOARD_CARDS[titleKey].title;
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={title}>
@@ -934,7 +960,7 @@ function OnlyType({
   return (
     <CardFrame title={title}>
       <div className="grid gap-1">
-        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+        <span className="text-figure">
           <Money amount={total} currency={currency} />
         </span>
         {(chart || prev !== 0) && (
@@ -957,6 +983,7 @@ function OnlyType({
                 content={moneyTooltip(config, currency)}
               />
               <Area
+                {...chartMotion}
                 dataKey="amount"
                 type="monotone"
                 stroke="var(--color-amount)"
@@ -984,7 +1011,7 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
   if (!data)
     return (
       <CardFrame title={title}>
-        <Loading />
+        <Loading variant="donut" />
       </CardFrame>
     );
   const rows = data.categories.filter((c) => c.type === type);
@@ -1151,10 +1178,11 @@ function NetByMonth({ ctx }: { ctx: CardContext }) {
   const picker = (
     <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
   );
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={title} action={picker}>
-        <Loading />
+        <Loading variant="bars" />
       </CardFrame>
     );
   if (data.months.length === 0)
@@ -1171,10 +1199,7 @@ function NetByMonth({ ctx }: { ctx: CardContext }) {
   const config = { net: { label: 'Neto', color: 'var(--chart-1)' } } satisfies ChartConfig;
   return (
     <CardFrame title={title} action={picker}>
-      <span
-        className="text-[26px] leading-tight font-semibold tracking-[-.03em]"
-        title="Suma de los meses mostrados"
-      >
+      <span className="text-figure" title="Suma de los meses mostrados">
         <Money amount={total} currency={currency} signed />
       </span>
       <ChartArea>
@@ -1184,7 +1209,7 @@ function NetByMonth({ ctx }: { ctx: CardContext }) {
             <XAxis {...monthAxis} />
             <YAxis {...yAxisProps} />
             <ChartTooltip cursor={false} content={monthTooltip(config, currency)} />
-            <Bar dataKey="net" radius={[3, 3, 3, 3]} maxBarSize={18}>
+            <Bar {...chartMotion} dataKey="net" radius={[3, 3, 3, 3]} maxBarSize={18}>
               {points.map((p) => (
                 <Cell key={p.label} fill={p.net < 0 ? 'var(--negative)' : 'var(--positive)'} />
               ))}
@@ -1203,10 +1228,11 @@ function IncomeVsExpenseByMonth({ ctx }: { ctx: CardContext }) {
   const picker = (
     <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
   );
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={title} action={picker}>
-        <Loading />
+        <Loading variant="bars" />
       </CardFrame>
     );
   if (data.months.length === 0)
@@ -1234,12 +1260,14 @@ function IncomeVsExpenseByMonth({ ctx }: { ctx: CardContext }) {
             <YAxis {...yAxisProps} />
             <ChartTooltip cursor={false} content={monthTooltip(config, currency)} />
             <Bar
+              {...chartMotion}
               dataKey="income"
               fill="var(--color-income)"
               radius={[3, 3, 0, 0]}
               maxBarSize={12}
             />
             <Bar
+              {...chartMotion}
               dataKey="expense"
               fill="var(--color-expense)"
               radius={[3, 3, 0, 0]}
@@ -1262,7 +1290,7 @@ function MonthlyTable({ ctx }: { ctx: CardContext }) {
   if (!data)
     return (
       <CardFrame title={title} action={picker}>
-        <Loading />
+        <Loading variant="list" />
       </CardFrame>
     );
   if (data.months.length === 0)
@@ -1350,6 +1378,7 @@ function CapitalEvolution({ ctx }: { ctx: CardContext }) {
   const picker = (
     <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
   );
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={title} action={picker}>
@@ -1372,7 +1401,7 @@ function CapitalEvolution({ ctx }: { ctx: CardContext }) {
   return (
     <CardFrame title={title} action={picker}>
       <div className="grid gap-1">
-        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+        <span className="text-figure">
           <Money amount={last.balance} currency={currency} />
         </span>
         <Delta
@@ -1399,6 +1428,7 @@ function CapitalEvolution({ ctx }: { ctx: CardContext }) {
               content={monthTooltip(config, currency)}
             />
             <Area
+              {...chartMotion}
               dataKey="balance"
               type="monotone"
               stroke="var(--color-balance)"
@@ -1420,6 +1450,7 @@ function CapitalEvolution({ ctx }: { ctx: CardContext }) {
  */
 function CapitalMonthly({ data, currency, from }: CardContext) {
   const title = DASHBOARD_CARDS.capital_monthly.title;
+  const chartMotion = useChartEntrance(!!data);
   if (!data)
     return (
       <CardFrame title={title}>
@@ -1446,7 +1477,7 @@ function CapitalMonthly({ data, currency, from }: CardContext) {
   return (
     <CardFrame title={title}>
       <div className="grid gap-1">
-        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+        <span className="text-figure">
           {current?.total ? <Money amount={current.total} currency={currency} /> : '—'}
         </span>
         {current?.total && before?.total && (
@@ -1457,7 +1488,7 @@ function CapitalMonthly({ data, currency, from }: CardContext) {
             format={(n) => formatMoney(String(n), currency)}
           />
         )}
-        <div className="flex gap-3 text-[11px] text-muted-foreground">
+        <div className="flex gap-3 text-xs text-muted-foreground">
           {Object.values(config).map((s) => (
             <span key={s.label} className="flex items-center gap-1.5">
               <span className="size-2 rounded-full" style={{ background: s.color }} />
@@ -1477,6 +1508,7 @@ function CapitalMonthly({ data, currency, from }: CardContext) {
               content={monthTooltip(config, currency)}
             />
             <Area
+              {...chartMotion}
               dataKey="available"
               stackId="capital"
               type="monotone"
@@ -1488,6 +1520,7 @@ function CapitalMonthly({ data, currency, from }: CardContext) {
               connectNulls={false}
             />
             <Area
+              {...chartMotion}
               dataKey="fixedDeposits"
               stackId="capital"
               type="monotone"
@@ -1533,6 +1566,7 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
       <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
     </div>
   );
+  const chartMotion = useChartEntrance(!!data);
   if (categories.length === 0)
     return (
       <CardFrame title={title}>
@@ -1543,7 +1577,7 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
     return (
       <CardFrame title={title}>
         {action}
-        <Loading />
+        <Loading variant="bars" />
       </CardFrame>
     );
   if (data.months.length === 0)
@@ -1568,7 +1602,7 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
       {action}
       <div className="grid gap-1">
         <span className="text-xs text-muted-foreground">{cat?.name ?? 'Sin categoría'}</span>
-        <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
+        <span className="text-figure">
           <Money amount={total} currency={currency} />
         </span>
       </div>
@@ -1580,6 +1614,7 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
             <YAxis {...yAxisProps} />
             <ChartTooltip cursor={false} content={monthTooltip(config, currency)} />
             <Bar
+              {...chartMotion}
               dataKey="income"
               stackId="c"
               fill="var(--color-income)"
@@ -1587,6 +1622,7 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
               radius={[3, 3, 0, 0]}
             />
             <Bar
+              {...chartMotion}
               dataKey="expense"
               stackId="c"
               fill="var(--color-expense)"
@@ -1612,7 +1648,7 @@ function FixedDepositsNote({ excluded }: { excluded: number }) {
 }
 
 function FixedDepositsTotal({ data, currency }: CardContext) {
-  if (!data) return <Loading />;
+  if (!data) return <Loading variant="list" />;
   const { items, excluded } = data.fixedDeposits;
   const total = items.reduce((s, i) => s + Number(i.value), 0);
   const interest = items.reduce((s, i) => s + Number(i.interest), 0);
@@ -1623,7 +1659,7 @@ function FixedDepositsTotal({ data, currency }: CardContext) {
         <p className="text-sm text-muted-foreground">Todavía no tenés plazos fijos vigentes.</p>
       ) : (
         <div className="grid gap-2">
-          <span className="text-[26px] leading-tight font-semibold tracking-[-.03em] tabular-nums @max-xl:text-xl">
+          <span className="text-figure tabular-nums @max-xl:text-xl">
             {formatMoney(String(total), currency)}
           </span>
           <p className="text-sm text-muted-foreground tabular-nums">
@@ -1639,7 +1675,7 @@ function FixedDepositsTotal({ data, currency }: CardContext) {
 }
 
 function FixedDepositsUpcoming({ data, currency }: CardContext) {
-  if (!data) return <Loading />;
+  if (!data) return <Loading variant="list" />;
   const { items, excluded } = data.fixedDeposits;
   return (
     <CardFrame title={DASHBOARD_CARDS.fixed_deposits_upcoming.title}>
@@ -1676,7 +1712,7 @@ function FixedDepositsUpcoming({ data, currency }: CardContext) {
 }
 
 function FixedDepositsByBank({ data, currency }: CardContext) {
-  if (!data) return <Loading />;
+  if (!data) return <Loading variant="list" />;
   const { items, excluded } = data.fixedDeposits;
   const byBank = Object.values(
     items.reduce<Record<string, { name: string; emoji: string; value: number }>>((acc, i) => {
@@ -1703,9 +1739,9 @@ function FixedDepositsByBank({ data, currency }: CardContext) {
                 <span className="tabular-nums">{formatMoney(String(b.value), currency)}</span>
               </span>
               <span className="h-1.5 rounded-full bg-muted">
-                <span
+                <GrowBar
                   className="block h-full rounded-full bg-primary"
-                  style={{ width: `${max ? (b.value / max) * 100 : 0}%` }}
+                  width={`${max ? (b.value / max) * 100 : 0}%`}
                 />
               </span>
             </li>

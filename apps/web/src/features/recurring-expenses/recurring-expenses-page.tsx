@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
+import { TableSkeleton } from '@/components/table-skeleton';
 import {
   Table,
   TableBody,
@@ -28,6 +28,7 @@ import {
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { useLastCount } from '@/lib/last-count';
 import {
   accountsQuery,
   categoriesQuery,
@@ -60,9 +61,16 @@ export function RecurringExpensesPage() {
   const { data: occurrences = [], isPending: loadingMonth } = useQuery(
     recurringOccurrencesQuery(period),
   );
+  const skeletonRows = useLastCount(
+    'monetro.recurring.count',
+    isPending || loadingMonth,
+    occurrences.length,
+    3,
+  );
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
   const [toDelete, setToDelete] = useState<RecurringExpense | null>(null);
+  const [toUnpay, setToUnpay] = useState<RecurringOccurrence | null>(null);
 
   const remove = useApiMutation(
     (id: string) => api(`/recurring-expenses/${id}`, { method: 'DELETE' }),
@@ -126,7 +134,7 @@ export function RecurringExpensesPage() {
       />
 
       {isPending ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <RecurringSkeleton rows={skeletonRows} />
       ) : expenses.length === 0 ? (
         <EmptyState
           icon={<CalendarClock />}
@@ -157,7 +165,7 @@ export function RecurringExpensesPage() {
               {totals.map((t) => (
                 <div
                   key={t.currency}
-                  className="flex h-8 items-center justify-between gap-x-4 rounded-lg bg-card px-3.5 text-sm whitespace-nowrap ring-1 ring-foreground/[0.06]"
+                  className="flex h-9 items-center justify-between gap-x-4 rounded-lg bg-card px-3.5 text-sm whitespace-nowrap ring-1 ring-foreground/[0.06]"
                 >
                   <span className="text-xs font-medium text-muted-foreground">
                     A pagar en {LABELS.currency[t.currency].toLowerCase()}
@@ -183,7 +191,7 @@ export function RecurringExpensesPage() {
           </div>
 
           {loadingMonth ? (
-            <Skeleton className="h-64 rounded-xl" />
+            <RecurringSkeleton rows={skeletonRows} />
           ) : (
             <Card data-tutorial="recurring-list" className="gap-0 overflow-hidden py-0">
               <Table>
@@ -217,7 +225,7 @@ export function RecurringExpensesPage() {
                         onLink={() =>
                           openDialog({ kind: 'recurring-payment', occurrence: o, mode: 'link' })
                         }
-                        onUnpay={() => unlink.mutate(o.id)}
+                        onUnpay={() => setToUnpay(o)}
                         onEdit={() => {
                           if (expense) openDialog({ kind: 'recurring-expense', expense });
                         }}
@@ -249,7 +257,37 @@ export function RecurringExpensesPage() {
         confirmLabel="Eliminar"
         onConfirm={() => (toDelete ? remove.mutateAsync(toDelete.id) : Promise.resolve())}
       />
+      <ConfirmDialog
+        open={!!toUnpay}
+        onOpenChange={(open) => !open && setToUnpay(null)}
+        title={`Quitar el pago de "${toUnpay?.name ?? ''}"`}
+        description={
+          toUnpay?.paymentCreatedTransaction
+            ? 'Se borra el movimiento que creó este pago y el vencimiento vuelve a pendiente.'
+            : 'El movimiento vinculado no se borra: solo se desvincula y el vencimiento vuelve a pendiente.'
+        }
+        confirmLabel="Quitar pago"
+        onConfirm={() => (toUnpay ? unlink.mutateAsync(toUnpay.id) : Promise.resolve())}
+      />
     </>
+  );
+}
+
+function RecurringSkeleton({ rows }: { rows: number }) {
+  return (
+    <TableSkeleton
+      rows={rows}
+      rowHeight={44}
+      columns={[
+        { label: 'Vence', width: 'w-16' },
+        { label: 'Gasto', width: 'w-32' },
+        { label: 'Cuenta', width: 'w-24' },
+        { label: 'Estado', width: 'w-16' },
+        { label: 'Previsto', width: 'w-20', right: true },
+        { label: 'Pagado', width: 'w-20', right: true },
+        { label: '', width: '' },
+      ]}
+    />
   );
 }
 

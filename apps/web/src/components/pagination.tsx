@@ -28,9 +28,9 @@ export function Pagination({
   const to = Math.min(total, (page + 1) * pageSize);
 
   return (
-    <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-3 text-sm">
+    <nav aria-label="Paginación" className="flex items-center justify-between gap-3 text-sm">
       <div className="flex items-center gap-2 text-muted-foreground">
-        <span>Mostrar</span>
+        <span className="hidden sm:inline">Mostrar</span>
         <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
           <SelectTrigger size="sm" aria-label="Movimientos por página" className="w-20">
             <SelectValue />
@@ -58,7 +58,7 @@ export function Pagination({
         >
           <ChevronLeft />
         </Button>
-        <span className="min-w-20 text-center tabular-nums">
+        <span className="min-w-16 text-center tabular-nums sm:min-w-20">
           {page + 1} / {pages}
         </span>
         <Button

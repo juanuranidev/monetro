@@ -141,7 +141,7 @@ function CompoundInterestCalculator() {
               <FormField
                 label="Capital"
                 inputMode="decimal"
-                placeholder="1000000"
+                placeholder="Ej.: 1.000.000"
                 error={fieldError('principal')}
                 {...withAmountFormat(form.register('principal', { setValueAs: normalizeAmount }))}
               />
@@ -149,7 +149,7 @@ function CompoundInterestCalculator() {
                 <FormField
                   label="TNA (%)"
                   inputMode="decimal"
-                  placeholder="37"
+                  placeholder="Ej.: 37"
                   error={fieldError('tna')}
                   {...form.register('tna', { setValueAs: normalizeAmount })}
                 />

@@ -82,9 +82,9 @@ export function ProfileTab() {
       </CardHeader>
       <CardContent className="grid gap-6">
         <div className="flex flex-wrap items-center gap-5">
-          <Avatar className="size-20 rounded-lg">
-            {shownAvatar && <AvatarImage src={shownAvatar} alt="" className="rounded-lg" />}
-            <AvatarFallback className="rounded-lg bg-primary/15 text-lg text-primary">
+          <Avatar className="size-20">
+            {shownAvatar && <AvatarImage src={shownAvatar} alt="" />}
+            <AvatarFallback className="bg-primary/15 text-lg text-primary">
               {initials(shownName) || '?'}
             </AvatarFallback>
           </Avatar>

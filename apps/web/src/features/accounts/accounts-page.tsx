@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatMoney } from '@/lib/format';
+import { useLastCount } from '@/lib/last-count';
 import { cn } from '@/lib/utils';
 import {
   accountsQuery,
@@ -45,6 +46,7 @@ export function AccountsPage() {
   const pesosTotal = sumOf('ARS') + (rate ? sumOf('USD') * rate : 0);
   const dollarsTotal = rate ? pesosTotal / rate : null;
   const hasAccounts = accounts.length > 0;
+  const skeletonCount = useLastCount('monetro.accounts.count', isPending, accounts.length);
 
   // Plazos fijos vigentes y vencidos sin cobrar, de cuentas no excluidas, en pesos (los de dólares
   // se convierten con la misma cotización). Cada plazo suma una sola vez.
@@ -79,19 +81,21 @@ export function AccountsPage() {
 
       <AccountImportDialog open={importing} onOpenChange={setImporting} />
 
-      {hasAccounts && (
+      {(hasAccounts || isPending) && (
         <div
           data-tutorial="accounts-totals"
           className="mb-8 grid divide-y overflow-hidden rounded-xl bg-muted/30 ring-1 ring-border md:grid-cols-2 md:divide-x md:divide-y-0"
         >
           <TotalGroup title="En pesos" code="ARS">
             <TotalStat
+              loading={isPending}
               label="Disponible"
               tip="La suma de tus cuentas en pesos. Las cuentas en dólares se convierten a pesos con la cotización del día."
               value={<Money amount={pesosTotal} currency="ARS" />}
               detail="Suma de todas tus cuentas"
             />
             <TotalStat
+              loading={isPending}
               label="Total con plazos fijos"
               tip="Tu disponible más lo que valen hoy todos tus plazos fijos vigentes y vencidos sin cobrar. Cada plazo cuenta una sola vez, aunque esté cargado en una cuenta."
               value={<Money amount={investmentsTotal} currency="ARS" />}
@@ -105,6 +109,7 @@ export function AccountsPage() {
           </TotalGroup>
           <TotalGroup title="En dólares" code="USD">
             <TotalStat
+              loading={isPending}
               label="Disponible"
               tip="Tu disponible en pesos dividido por el dólar venta del día (Ámbito). Usa la cotización de hoy, no la de cada fecha."
               value={
@@ -121,6 +126,7 @@ export function AccountsPage() {
               }
             />
             <TotalStat
+              loading={isPending}
               label="Total con plazos fijos"
               tip="Tu total con plazos fijos en pesos dividido por el dólar venta del día (Ámbito)."
               value={
@@ -139,8 +145,9 @@ export function AccountsPage() {
 
       {isPending ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-40 rounded-xl" />
+          {/* 122 px: alto de una card de cuenta sin tarjetas. */}
+          {Array.from({ length: skeletonCount }, (_, i) => (
+            <Skeleton key={i} className="h-[122px] rounded-xl" />
           ))}
         </div>
       ) : accounts.length === 0 ? (
@@ -155,10 +162,7 @@ export function AccountsPage() {
           }
         />
       ) : (
-        <div
-          data-tutorial="accounts-list"
-          className="grid min-h-96 content-start gap-4 md:grid-cols-2 xl:grid-cols-3"
-        >
+        <div data-tutorial="accounts-list" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {accounts.map((account) => {
             const balance = balanceOf(account.id);
             const accountCards = cards.filter((c) => c.accountId === account.id);
@@ -235,9 +239,9 @@ function TotalGroup({
 }) {
   return (
     <section aria-label={title} className="grid gap-4 px-5 py-4">
-      <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h2 className="flex items-center gap-2 text-xs font-semibold text-foreground">
         {title}
-        <span className="rounded-md bg-background px-1.5 py-0.5 text-[10px] font-medium tracking-normal ring-1 ring-border">
+        <span className="rounded-md bg-background px-1.5 py-0.5 text-xs font-medium tracking-normal ring-1 ring-border">
           {code}
         </span>
       </h2>
@@ -253,12 +257,15 @@ function TotalStat({
   value,
   detail,
   strong = false,
+  loading = false,
 }: {
   label: string;
   tip: string;
   value: React.ReactNode;
   detail: string;
   strong?: boolean;
+  /** Mientras llegan las cuentas: monto y detalle en skeleton del mismo alto, para que el panel no cambie de tamaño. */
+  loading?: boolean;
 }) {
   return (
     <div className="grid content-start gap-1 sm:px-5 sm:first:pl-0 sm:last:pr-0">
@@ -280,12 +287,16 @@ function TotalStat({
       <div
         className={cn(
           'font-semibold tracking-tight tabular-nums',
-          strong ? 'text-2xl text-foreground' : 'text-xl text-foreground/80',
+          strong ? 'text-2xl text-foreground' : 'text-xl text-foreground',
         )}
       >
-        {value}
+        {loading ? <Skeleton className={cn('w-40', strong ? 'h-8' : 'h-7')} /> : value}
       </div>
-      <span className="text-xs text-muted-foreground">{detail}</span>
+      {loading ? (
+        <Skeleton className="h-4 w-32" />
+      ) : (
+        <span className="text-xs text-muted-foreground">{detail}</span>
+      )}
     </div>
   );
 }

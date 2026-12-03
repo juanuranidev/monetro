@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 export function PageHeader({
   title,
@@ -12,7 +13,7 @@ export function PageHeader({
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="grid gap-1.5">
-        <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
+        <h1 className="text-title">{title}</h1>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -20,26 +21,42 @@ export function PageHeader({
   );
 }
 
-/** Estado vacío: qué es este lugar y qué hacer para llenarlo. */
+/**
+ * Estado vacío: qué es este lugar y qué hacer para llenarlo. Sin caja ni borde punteado, con el ícono
+ * en gris. `size="sm"` para dentro de una card (menos aire).
+ */
 export function EmptyState({
   icon,
   title,
   description,
   action,
+  size = 'default',
 }: {
   icon: ReactNode;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description?: string;
   action?: ReactNode;
+  size?: 'sm' | 'default';
 }) {
+  const compact = size === 'sm';
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed bg-muted/20 px-6 py-12 text-center">
-      <div className="mb-4 grid size-12 place-items-center rounded-full bg-primary/10 text-primary [&_svg]:size-6">
+    <div
+      className={cn(
+        'flex flex-col items-center px-6 text-center',
+        compact ? 'gap-1 py-4' : 'gap-1.5 py-12',
+      )}
+    >
+      <div
+        className={cn(
+          'grid place-items-center text-muted-foreground [&_svg]:size-6',
+          compact ? 'mb-1' : 'mb-2',
+        )}
+      >
         {icon}
       </div>
       <p className="font-medium">{title}</p>
-      <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
-      {action && <div className="mt-5">{action}</div>}
+      {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
+      {action && <div className={compact ? 'mt-2' : 'mt-4'}>{action}</div>}
     </div>
   );
 }

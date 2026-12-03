@@ -26,12 +26,14 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { useLastCount } from '@/lib/last-count';
 import { categoriesQuery, categoriesUsageQuery, useApiMutation } from '@/lib/queries';
 
 export function CategoriesPage() {
   const openDialog = useOpenDialog();
   const { data: categories = [], isPending } = useQuery(categoriesQuery);
-  const { data: usage = [] } = useQuery(categoriesUsageQuery);
+  const { data: usage = [], isPending: loadingUsage } = useQuery(categoriesUsageQuery);
+  const skeletonCount = useLastCount('monetro.categories.count', isPending, categories.length, 6);
   const [deleting, setDeleting] = useState<Category | null>(null);
   const remove = useApiMutation(
     (id: string) => api(`/categories/${id}`, { method: 'DELETE' }),
@@ -54,11 +56,36 @@ export function CategoriesPage() {
       />
 
       {isPending ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-16 rounded-xl" />
-          ))}
-        </div>
+        <Card className="gap-0 overflow-hidden py-0" aria-busy="true">
+          <Table className="md:table-fixed">
+            <CategoriesHead />
+            <TableBody>
+              {Array.from({ length: skeletonCount }, (_, i) => (
+                <TableRow key={i} className="hover:bg-transparent">
+                  <TableCell className="py-0 pl-5">
+                    <span className="flex items-center gap-3">
+                      <Skeleton className="size-9 shrink-0 rounded-lg" />
+                      <Skeleton className="h-4 w-32" />
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-4 w-20" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-4 w-16" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="ml-auto h-4 w-6" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-4 w-20" />
+                  </TableCell>
+                  <TableCell />
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       ) : categories.length === 0 ? (
         <EmptyState
           icon={<Tags />}
@@ -72,23 +99,14 @@ export function CategoriesPage() {
         />
       ) : (
         <Card data-tutorial="categories-list" className="gap-0 overflow-hidden py-0">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-5">Categoría</TableHead>
-                <TableHead>Creada</TableHead>
-                <TableHead>Reglas que la usan</TableHead>
-                <TableHead className="text-right">Movimientos</TableHead>
-                <TableHead>Último uso</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
+          <Table className="md:table-fixed">
+            <CategoriesHead />
             <TableBody>
               {categories.map((category) => {
                 const u = usageOf(category.id);
                 return (
                   <TableRow key={category.id}>
-                    <TableCell className="pl-5">
+                    <TableCell className="py-0 pl-5">
                       <span className="flex items-center gap-3">
                         <span
                           aria-hidden
@@ -103,7 +121,9 @@ export function CategoriesPage() {
                       {formatDate(category.createdAt)}
                     </TableCell>
                     <TableCell>
-                      {u && u.rules.length > 0 ? (
+                      {loadingUsage ? (
+                        <Skeleton className="h-4 w-16" />
+                      ) : u && u.rules.length > 0 ? (
                         <span className="flex flex-wrap gap-1">
                           {u.rules.map((r) => (
                             <Badge key={r.id} variant="secondary" className="font-normal">
@@ -115,9 +135,21 @@ export function CategoriesPage() {
                         <span className="text-muted-foreground">Ninguna</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{u?.movements ?? 0}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {loadingUsage ? (
+                        <Skeleton className="ml-auto h-4 w-6" />
+                      ) : (
+                        (u?.movements ?? 0)
+                      )}
+                    </TableCell>
                     <TableCell className="text-muted-foreground tabular-nums">
-                      {u?.lastUsedAt ? formatDate(u.lastUsedAt) : '—'}
+                      {loadingUsage ? (
+                        <Skeleton className="h-4 w-20" />
+                      ) : u?.lastUsedAt ? (
+                        formatDate(u.lastUsedAt)
+                      ) : (
+                        '—'
+                      )}
                     </TableCell>
                     <TableCell className="pr-3">
                       <DropdownMenu>
@@ -161,5 +193,21 @@ export function CategoriesPage() {
         onConfirm={() => remove.mutateAsync(deleting!.id)}
       />
     </>
+  );
+}
+
+/** Encabezado de la tabla. En escritorio las columnas de fecha y números tienen ancho fijo, así no se corren cuando llegan los datos. */
+function CategoriesHead() {
+  return (
+    <TableHeader>
+      <TableRow className="hover:bg-transparent">
+        <TableHead className="pl-5">Categoría</TableHead>
+        <TableHead className="md:w-32">Creada</TableHead>
+        <TableHead>Reglas que la usan</TableHead>
+        <TableHead className="text-right md:w-32">Movimientos</TableHead>
+        <TableHead className="md:w-32">Último uso</TableHead>
+        <TableHead className="w-12" />
+      </TableRow>
+    </TableHeader>
   );
 }

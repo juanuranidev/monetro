@@ -23,6 +23,7 @@ import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
 import { TOOLS } from '@/features/tools/catalog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +49,8 @@ import {
 } from '@/components/ui/sidebar';
 import { logout, sessionQuery } from '@/features/auth/session';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { SlidingIndicator } from '@/components/ui/active-indicator';
+import { useLastCount } from '@/lib/last-count';
 import { Money } from '@/components/money';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -102,7 +105,7 @@ export function AppSidebar() {
             >
               <Search />
               <span>Buscar o crear…</span>
-              <kbd className="ml-auto rounded border bg-muted px-1.5 font-mono text-[10px] group-data-[collapsible=icon]:hidden">
+              <kbd className="ml-auto rounded border bg-muted px-1.5 font-mono text-xs group-data-[collapsible=icon]:hidden">
                 Ctrl K
               </kbd>
             </SidebarMenuButton>
@@ -137,6 +140,11 @@ export function AppSidebar() {
   );
 }
 
+/** Marca de la pantalla actual: un fondo elevado que se desliza hasta el ítem activo. */
+function NavIndicator({ active }: { active: boolean }) {
+  return active ? <SlidingIndicator layoutId="sidebar-active" className="rounded-md" /> : null;
+}
+
 /** Un item simple del menú: ícono y nombre, marcado cuando es la pantalla actual. */
 function NavLink({
   item,
@@ -154,6 +162,7 @@ function NavLink({
         tooltip={item.label}
       >
         <Link to={item.to} onClick={onNavigate}>
+          <NavIndicator active={!!matchRoute({ to: item.to, fuzzy: !item.exact })} />
           <item.icon />
           <span>{item.label}</span>
         </Link>
@@ -175,9 +184,10 @@ function useStoredOpen(key: string) {
 function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
   const openDialog = useOpenDialog();
   const matchRoute = useMatchRoute();
-  const { data: accounts = [] } = useQuery(accountsQuery);
+  const { data: accounts = [], isPending: loadingAccounts } = useQuery(accountsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
   const [open, setOpen] = useStoredOpen('monetro.sidebar.cuentas');
+  const skeletonCount = useLastCount('monetro.accounts.count', loadingAccounts, accounts.length);
 
   return (
     <>
@@ -188,6 +198,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
           tooltip="Cuentas"
         >
           <Link to="/accounts" onClick={onNavigate}>
+            <NavIndicator active={!!matchRoute({ to: '/accounts' })} />
             <WalletCards />
             <span className="flex-1">Cuentas</span>
           </Link>
@@ -204,6 +215,20 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
           </SidebarMenuAction>
         )}
       </SidebarMenuItem>
+      {/* Mientras cargan, filas del mismo alto que una cuenta (49,5 px): el resto del menú no baja. */}
+      {open &&
+        loadingAccounts &&
+        Array.from({ length: skeletonCount }, (_, i) => (
+          <SidebarMenuItem key={i}>
+            <div className="flex h-[49.5px] items-center gap-2 py-1.5 pr-2 pl-8">
+              <Skeleton className="size-4 rounded-md" />
+              <div className="grid flex-1 gap-1.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-2.5 w-16" />
+              </div>
+            </div>
+          </SidebarMenuItem>
+        ))}
       {open &&
         accounts.map((account) => {
           const balance = balances.find((b) => b.accountId === account.id)?.balance;
@@ -221,13 +246,18 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
                   params={{ accountId: account.id }}
                   onClick={onNavigate}
                 >
+                  <NavIndicator
+                    active={
+                      !!matchRoute({ to: '/accounts/$accountId', params: { accountId: account.id } })
+                    }
+                  />
                   <span aria-hidden className="text-sm">
                     {account.emoji}
                   </span>
                   {/* Nombre y saldo en dos líneas: el nombre completo se ve sin cortarse. */}
                   <span className="grid min-w-0 flex-1 leading-tight">
                     <span className="truncate">{account.name}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
+                    <span className="h-5 text-xs text-muted-foreground tabular-nums">
                       {balance === undefined ? (
                         '—'
                       ) : (
@@ -240,7 +270,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
             </SidebarMenuItem>
           );
         })}
-      {open && accounts.length === 0 && (
+      {open && !loadingAccounts && accounts.length === 0 && (
         <SidebarMenuItem>
           <SidebarMenuButton
             className="pl-8 text-muted-foreground"
@@ -266,6 +296,7 @@ function FixedDepositsMenu({ onNavigate }: { onNavigate: () => void }) {
         tooltip="Plazos fijos"
       >
         <Link to="/fixed-deposits" onClick={onNavigate}>
+          <NavIndicator active={!!matchRoute({ to: '/fixed-deposits' })} />
           <PiggyBank />
           <span className="flex-1">Plazos fijos</span>
         </Link>
@@ -285,6 +316,7 @@ function RecurringExpensesMenu({ onNavigate }: { onNavigate: () => void }) {
         tooltip="Gastos recurrentes"
       >
         <Link to="/recurring-expenses" onClick={onNavigate}>
+          <NavIndicator active={!!matchRoute({ to: '/recurring-expenses' })} />
           <CalendarClock />
           <span className="flex-1">Gastos recurrentes</span>
         </Link>
@@ -303,6 +335,7 @@ function ToolsMenu({ onNavigate }: { onNavigate: () => void }) {
       <SidebarMenuItem>
         <SidebarMenuButton asChild isActive={!!matchRoute({ to: '/tools' })} tooltip="Herramientas">
           <Link to="/tools" onClick={onNavigate}>
+            <NavIndicator active={!!matchRoute({ to: '/tools' })} />
             <Calculator />
             <span className="flex-1">Herramientas</span>
           </Link>
@@ -326,6 +359,7 @@ function ToolsMenu({ onNavigate }: { onNavigate: () => void }) {
               isActive={!!matchRoute({ to: tool.to })}
             >
               <Link to={tool.to} onClick={onNavigate}>
+                <NavIndicator active={!!matchRoute({ to: tool.to })} />
                 <span className="truncate">{tool.label}</span>
               </Link>
             </SidebarMenuButton>
@@ -366,8 +400,8 @@ function UserMenu() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
-              <Avatar className="size-8 rounded-lg">
-                <AvatarFallback className="rounded-lg bg-primary/15 text-primary">
+              <Avatar className="size-8">
+                <AvatarFallback className="bg-primary/15 text-primary">
                   {initials(user.name)}
                 </AvatarFallback>
               </Avatar>

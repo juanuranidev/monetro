@@ -5,9 +5,23 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Fuente de reemplazo: mientras carga Geist se usa Arial con las métricas de Geist, así el texto no
+ * cambia de ancho ni de alto cuando llega la fuente. Valores calculados con los archivos reales
+ * (Geist latin del paquete y Arial del sistema, ancho medio ponderado con letras del español).
+ */
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial');
+  size-adjust: 104.42%;
+  ascent-override: 96.25%;
+  descent-override: 28.25%;
+  line-gap-override: 0%;
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-sans: 'Geist Variable', 'Geist Fallback', system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -33,6 +47,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -42,13 +57,31 @@
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
+  --color-raised: var(--raised);
+  --color-positive-soft: var(--positive-soft);
+  --color-negative-soft: var(--negative-soft);
+  --color-warning-soft: var(--warning-soft);
   --color-usd: var(--usd);
   --color-ars: var(--ars);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* Motion: un solo easing y una duración por familia (ver DESIGN.md). Todavía no los usa ningún componente. */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-menu: 180ms;
+  --duration-dialog: 220ms;
+  --duration-sheet: 280ms;
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-series-other: var(--series-other);
+  /* Radios: controles 8 (lg), cards 12 (xl), diálogos 16 (2xl). */
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
@@ -65,9 +98,10 @@
   --popover: #ffffff;
   --popover-foreground: #17171a;
   --primary: #0f7f57;
+  --primary-hover: #0c6a48;
   --primary-foreground: #ffffff;
   --secondary: #f1f1ef;
-  --secondary-foreground: #17171a;
+  --secondary-foreground: #52525a;
   --muted: #f1f1ef;
   --muted-foreground: #66666d;
   --accent: #f1f1ef;
@@ -79,6 +113,10 @@
   --positive: #0f7f57;
   --negative: #d23f45;
   --warning: #b07800;
+  --raised: #f4f4f2;
+  --positive-soft: rgb(15 127 87 / 0.08);
+  --negative-soft: rgb(210 63 69 / 0.08);
+  --warning-soft: rgb(176 120 0 / 0.1);
   --usd: #3e63dd;
   --ars: #0f7f57;
   --chart-1: #0f7f57;
@@ -86,7 +124,15 @@
   --chart-3: #3e63dd;
   --chart-4: #c98a00;
   --chart-5: #d23f45;
-  --radius: 0.625rem;
+  /* Paleta categórica (solo gráficos): sin verde ni rojo, que significan entra/sale. */
+  --series-1: #2a78d6;
+  --series-2: #e0602a;
+  --series-3: #6250d6;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #1d8fa8;
+  --series-other: #a1a1a8;
+  --radius: 8px;
   --sidebar: #f3f3f1;
   --sidebar-foreground: #48484d;
   --sidebar-primary: #0f7f57;
@@ -98,27 +144,32 @@
 }
 
 .dark {
-  --background: #0b0b0d;
+  --background: #09090b;
   --foreground: #f3f3f5;
-  --card: #141417;
+  --card: #141418;
   --card-foreground: #f3f3f5;
-  --popover: #18181b;
+  --popover: #222228;
   --popover-foreground: #f3f3f5;
   --primary: #2fb37f;
+  --primary-hover: #27a275;
   --primary-foreground: #04140d;
   --secondary: #1c1c20;
-  --secondary-foreground: #f3f3f5;
+  --secondary-foreground: #a1a1a8;
   --muted: #1c1c20;
-  --muted-foreground: #8c8c95;
+  --muted-foreground: #7c7c85;
   --accent: #1c1c20;
   --accent-foreground: #f3f3f5;
   --destructive: #ff6b70;
-  --border: rgb(255 255 255 / 0.08);
+  --border: rgb(255 255 255 / 0.07);
   --input: rgb(255 255 255 / 0.16);
   --ring: #2fb37f;
   --positive: #34c48b;
   --negative: #ff6b70;
   --warning: #f6b100;
+  --raised: #1c1c21;
+  --positive-soft: rgb(47 179 127 / 0.08);
+  --negative-soft: rgb(255 107 112 / 0.1);
+  --warning-soft: rgb(246 177 0 / 0.1);
   --usd: #7b96ff;
   --ars: #34c48b;
   --chart-1: #34c48b;
@@ -126,7 +177,14 @@
   --chart-3: #7b96ff;
   --chart-4: #f6b100;
   --chart-5: #ff6b70;
-  --sidebar: #101013;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #9085e9;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #1a9bb5;
+  --series-other: #5b5b63;
+  --sidebar: #0e0e11;
   --sidebar-foreground: #c4c4ca;
   --sidebar-primary: #2fb37f;
   --sidebar-primary-foreground: #04140d;
@@ -134,6 +192,52 @@
   --sidebar-accent-foreground: #f3f3f5;
   --sidebar-border: rgb(255 255 255 / 0.08);
   --sidebar-ring: #2fb37f;
+}
+
+/* Motion: duración y easing de cada familia (ver DESIGN.md). Se usan junto con animate-in / animate-out. */
+@utility motion-menu {
+  --tw-duration: 180ms;
+  --tw-ease: var(--ease-out-quint);
+}
+@utility motion-dialog {
+  --tw-duration: 220ms;
+  --tw-ease: var(--ease-out-quint);
+}
+@utility motion-sheet {
+  --tw-duration: 280ms;
+  --tw-ease: var(--ease-out-quint);
+}
+
+/* Utilidades de tipo (escala de DESIGN.md). */
+@utility text-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@utility text-figure {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-figure-hero {
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-figure-compact {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
 @layer base {
@@ -146,6 +250,8 @@
   }
   html {
     @apply font-sans;
+    /* Reserva el lugar del scrollbar: el contenido no se corre al aparecer o al abrir un diálogo. */
+    scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
@@ -154,11 +260,68 @@
   }
 }
 
+/* Entrada de página: fade + subida de 8 px, una vez. `backwards` no deja un transform activo al terminar. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter 300ms ease-out backwards;
+}
+
+/* Fila nueva: el fondo esmeralda suave se apaga en 1,2 s (solo color, una vez). */
+@keyframes row-flash {
+  from {
+    background-color: color-mix(in oklab, var(--positive) 14%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.animate-row-flash {
+  animation: row-flash 1200ms ease-out backwards;
+}
+
+/*
+ * Menús, selects y diálogos bloquean el scroll de la página. Radix compensa la barra que desaparece con
+ * un margen igual a su ancho, pero `html` ya la reserva con `scrollbar-gutter: stable`: sumados, el
+ * contenido se achicaba al abrir cualquiera. Con el margen en 0 el ancho no cambia.
+ */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
+
+/*
+ * Card del dashboard sin fondo: se saca la card gris y el contenido queda directo sobre la página. En
+ * modo edición se marca el borde con una línea punteada para que se vea qué se arrastra.
+ */
+[data-bare='true'] [data-slot='card'] {
+  background-color: transparent;
+  box-shadow: none;
+}
+[data-bare='true'][data-editing='true'] [data-slot='card'] {
+  outline: 1px dashed color-mix(in oklab, var(--foreground) 25%, transparent);
+  outline-offset: -1px;
+}
+
 /* Dashboard: la grilla se ve igual dentro y fuera del modo edición; solo cambia el tirador. */
 .react-grid-item.react-grid-placeholder {
   background: var(--primary);
   border-radius: 12px;
   opacity: 0.12;
+}
+/* Editando, la grilla no deja seleccionar texto: un arrastre que empieza en una card no selecciona nada
+   y el navegador no hace auto-scroll al salir de la pantalla (antes la página saltaba al fondo). */
+.dashboard-editing,
+.dashboard-editing * {
+  user-select: none;
+  -webkit-user-select: none;
 }
 .dashboard-editing .react-grid-item > .react-resizable-handle {
   opacity: 1;
