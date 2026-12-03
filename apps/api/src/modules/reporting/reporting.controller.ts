@@ -7,13 +7,14 @@ import {
   yearlyQuerySchema,
 } from '@monetro/shared';
 import { todayInBuenosAires } from '@monetro/shared';
+import { Decimal } from 'decimal.js';
 import { sql } from 'drizzle-orm';
 import { UserId } from '../../common/user-id.decorator.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { CurrenciesApi } from '../currencies/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { categoriesUsage } from './categories-usage.js';
-import { capitalByMonth } from './dashboard.capital.js';
+import { capitalByMonth, fixedDepositsValueAt } from './dashboard.capital.js';
 import { dashboardData, yearlyData } from './dashboard.queries.js';
 import { fixedDepositsForDashboard } from './dashboard.fixed-deposits.js';
 
@@ -68,8 +69,22 @@ export class ReportingController {
       { currency: query.currency, from: query.from, until: data.until, today },
       rate,
     );
+    // Balance histórico: el saldo de las cuentas más el valor de todos los plazos fijos, cada uno una vez.
+    const fixed = await fixedDepositsValueAt(
+      this.db,
+      this.fixedDeposits,
+      userId,
+      { currency: query.currency, today },
+      rate?.sell ?? null,
+      data.balances.map((b) => b.date),
+    );
+    const balances = data.balances.map((b) => ({
+      ...b,
+      balance: new Decimal(b.balance).plus(fixed.get(b.date) ?? 0).toFixed(2),
+    }));
     return {
       ...data,
+      balances,
       capital,
       fixedDeposits: fixedDepositsForDashboard(deposits, query.currency, rate?.sell ?? null, today),
     };

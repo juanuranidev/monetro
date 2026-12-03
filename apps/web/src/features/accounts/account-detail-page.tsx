@@ -31,18 +31,20 @@ export function AccountDetailPage() {
   const account = accounts?.find((a) => a.id === accountId);
   const balance = balances.find((b) => b.accountId === accountId)?.balance;
   const accountCards = cards.filter((c) => c.accountId === accountId);
-  // Plazos vigentes o vencidos sin cobrar de esta cuenta: su valor hoy (capital más interés devengado).
+  // Plazos vigentes o vencidos sin cobrar del banco de esta cuenta, en su moneda: su valor hoy (capital
+  // más interés devengado). Son referencia: cada plazo ya cuenta una vez en el total general.
   // Se suman en centavos para no arrastrar errores de punto flotante.
   const held = deposits.filter(
-    (d) => d.accountId === accountId && d.status !== 'cobrado' && d.currency === account?.currency,
+    (d) =>
+      !!account?.bankId &&
+      d.bankId === account.bankId &&
+      d.status !== 'cobrado' &&
+      d.currency === account.currency,
   );
   const heldCents = held.reduce((sum, d) => sum + Math.round(Number(d.value) * 100), 0);
   const principalCents = held.reduce((sum, d) => sum + Math.round(Number(d.principal) * 100), 0);
   const interestCents = held.reduce((sum, d) => sum + Math.round(Number(d.interest) * 100), 0);
-  const totalWithDeposits =
-    balance === undefined
-      ? undefined
-      : ((Math.round(Number(balance) * 100) + heldCents) / 100).toFixed(2);
+  const heldTotal = (heldCents / 100).toFixed(2);
 
   if (isPending) return <Skeleton className="h-32 rounded-xl" />;
   if (!account) {
@@ -124,7 +126,7 @@ export function AccountDetailPage() {
                 className="text-5xl font-semibold tracking-tight"
               />
             )}
-            {held.length > 0 && totalWithDeposits !== undefined && (
+            {held.length > 0 && (
               <div className="mt-2 grid gap-0.5 border-t pt-3">
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -132,15 +134,11 @@ export function AccountDetailPage() {
                       type="button"
                       className="w-fit cursor-help text-left text-sm text-muted-foreground underline decoration-dotted underline-offset-4"
                     >
-                      Total con plazos fijos ·{' '}
+                      Plazos fijos de {held[0]?.bankName ?? 'este banco'} ·{' '}
                       {held.length === 1 ? '1 plazo vigente' : `${held.length} plazos vigentes`}
                     </button>
                   </TooltipTrigger>
                   <TooltipContent className="grid gap-1.5 tabular-nums">
-                    <span className="flex justify-between gap-6">
-                      <span>Saldo disponible</span>
-                      <Money amount={balance ?? '0'} currency={account.currency} />
-                    </span>
                     <span className="flex justify-between gap-6">
                       <span>Capital en plazos fijos</span>
                       <Money
@@ -156,16 +154,19 @@ export function AccountDetailPage() {
                       />
                     </span>
                     <span className="mt-1 flex justify-between gap-6 border-t pt-1.5 font-medium">
-                      <span>Total con plazos</span>
-                      <Money amount={totalWithDeposits} currency={account.currency} />
+                      <span>Valor de los plazos</span>
+                      <Money amount={heldTotal} currency={account.currency} />
                     </span>
                   </TooltipContent>
                 </Tooltip>
                 <Money
-                  amount={totalWithDeposits}
+                  amount={heldTotal}
                   currency={account.currency}
-                  className="text-2xl font-medium tracking-tight"
+                  className="text-lg font-medium tracking-tight"
                 />
+                <span className="text-xs text-muted-foreground">
+                  Ya incluidos en el total general, no suman a este saldo.
+                </span>
               </div>
             )}
           </div>

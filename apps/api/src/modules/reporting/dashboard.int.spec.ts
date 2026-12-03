@@ -371,5 +371,11 @@ describe('dashboard', () => {
       { month: '2026-05', available: '70000.00', fixedDeposits: '32663.01', total: '102663.01' },
       { month: '2026-06', available: '70000.00', fixedDeposits: '32663.01', total: '102663.01' },
     ]);
+    // Balance histórico: el saldo diario también suma cada plazo una sola vez (no el de la cuenta excluida).
+    const daily = (date: string) => body.balances.find((b: { date: string }) => b.date === date).balance;
+    expect(daily('2026-02-15')).toBe('100000.00');
+    // El 1/3 sale 30000 de la cuenta y entra el mismo capital como plazo: el total no cambia.
+    expect(daily('2026-03-01')).toBe('100000.00');
+    expect(daily('2026-05-31')).toBe('102663.01');
   });
 });
