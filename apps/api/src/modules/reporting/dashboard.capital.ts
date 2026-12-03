@@ -17,12 +17,13 @@ const monthEnd = (month: string) => {
  * cuenta desde su constitución hasta su cobro, valuado a la fecha (o hoy, si la fecha es futura).
  * La salida de la cuenta ya está en el saldo de la cuenta de origen, así que no hay doble conteo.
  * Un plazo en la otra moneda se convierte con la venta del dólar; sin cotización no cuenta.
+ * Con `accountId`, solo cuentan los plazos de esa cuenta (sin mirar si está excluida).
  */
 export async function fixedDepositsValueAt(
   db: Db,
   fixedDeposits: FixedDepositsApi,
   userId: string,
-  { currency, today }: { currency: Currency; today: string },
+  { currency, today, accountId }: { currency: Currency; today: string; accountId?: string },
   sell: string | null,
   dates: string[],
 ): Promise<Map<string, Decimal>> {
@@ -35,6 +36,8 @@ export async function fixedDepositsValueAt(
         where user_id = ${userId} and deleted_at is null and not exclude_from_stats`)
     ).rows.map((r) => r.id),
   );
+  const isCounted = (depositAccountId: string) =>
+    accountId ? depositAccountId === accountId : includedIds.has(depositAccountId);
 
   const asOfs = dates.map((d) => (d < today ? d : today));
   const held = await fixedDeposits.heldValues(userId, [...new Set(asOfs)]);
@@ -49,7 +52,7 @@ export async function fixedDepositsValueAt(
   dates.forEach((date, i) => {
     const asOf = asOfs[i]!;
     const total = held
-      .filter((h) => h.asOf === asOf && includedIds.has(h.accountId))
+      .filter((h) => h.asOf === asOf && isCounted(h.accountId))
       .reduce((sum, h) => {
         const value = toCurrency(h.value, h.currency);
         return value === null ? sum : sum.plus(value);
@@ -61,7 +64,8 @@ export async function fixedDepositsValueAt(
 
 /**
  * Capital al cierre de cada mes entre el de `from` y el de `until`, en `currency`: saldo de las
- * cuentas no excluidas más el valor de todos los plazos fijos (una vez cada uno).
+ * cuentas no excluidas más el valor de todos los plazos fijos (una vez cada uno). Con `accountId`,
+ * solo esa cuenta y sus plazos. Los meses posteriores al actual salen en null: todavía no pasaron.
  */
 export async function capitalByMonth(
   db: Db,
@@ -72,7 +76,8 @@ export async function capitalByMonth(
     from,
     until,
     today,
-  }: { currency: Currency; from: string; until: string; today: string },
+    accountId,
+  }: { currency: Currency; from: string; until: string; today: string; accountId?: string },
   rate: DollarRate | null,
 ): Promise<CapitalMonth[]> {
   const sell = rate?.sell ?? null;
@@ -83,20 +88,25 @@ export async function capitalByMonth(
     sell,
     `${from.slice(0, 7)}-01`,
     `${until.slice(0, 7)}-01`,
+    accountId,
   );
   if (balances.length === 0) return [];
 
+  const currentMonth = today.slice(0, 7);
   const asOfs = balances.map((b) => (monthEnd(b.month) < today ? monthEnd(b.month) : today));
   const fixed = await fixedDepositsValueAt(
     db,
     fixedDeposits,
     userId,
-    { currency, today },
+    { currency, today, accountId },
     sell,
     asOfs,
   );
 
   return balances.map((b, i) => {
+    if (b.month > currentMonth) {
+      return { month: b.month, available: null, fixedDeposits: null, total: null };
+    }
     const fixedValue = fixed.get(asOfs[i]!) ?? new Decimal(0);
     return {
       month: b.month,

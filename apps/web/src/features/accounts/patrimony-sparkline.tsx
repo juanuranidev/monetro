@@ -1,26 +1,36 @@
 import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, YAxis } from 'recharts';
+import type { Currency } from '@monetro/shared';
 import { type ChartConfig, ChartContainer } from '@/components/ui/chart';
 import { Skeleton } from '@/components/ui/skeleton';
 import { todayInput } from '@/lib/format';
 import { yearlyDataQuery } from '@/lib/queries';
 
 /**
- * Patrimonio mes a mes del año en curso: saldo de las cuentas no excluidas, en pesos (las cuentas en
- * dólares se convierten). Es el mismo dato que la card "Evolución del capital" del dashboard, sin
- * ejes ni etiquetas: la línea y un sombreado verde debajo. La línea es siempre verde; la dirección
- * del año queda en el texto alternativo.
+ * Capital de una cuenta mes a mes del año en curso: su saldo disponible más sus plazos fijos (todos,
+ * no solo uno). Es el mismo dato que la card "Evolución del capital total", filtrado a la cuenta, sin
+ * ejes ni etiquetas: la línea y un sombreado verde debajo. Los meses futuros no se dibujan.
  */
-export function PatrimonySparkline() {
+export function PatrimonySparkline({
+  accountId,
+  currency,
+}: {
+  accountId: string;
+  currency: Currency;
+}) {
   const today = todayInput();
   const thisMonth = today.slice(0, 7);
   const { data, isPending } = useQuery(
-    yearlyDataQuery({ currency: 'ARS', year: Number(today.slice(0, 4)), convert: 'true' }),
+    yearlyDataQuery({
+      currency,
+      year: Number(today.slice(0, 4)),
+      accountId,
+      convert: 'false',
+    }),
   );
 
   if (isPending) return <Skeleton className="h-20 w-full sm:w-96" />;
 
-  // Los meses futuros repiten el saldo de hoy: no se dibujan.
   const points = (data?.months ?? [])
     .filter((m) => m.month <= thisMonth)
     .map((m) => ({ month: m.month, balance: Number(m.balance) }));
@@ -28,13 +38,13 @@ export function PatrimonySparkline() {
 
   const up = points.at(-1)!.balance >= points[0]!.balance;
   const config = {
-    balance: { label: 'Patrimonio', color: 'var(--positive)' },
+    balance: { label: 'Capital de la cuenta', color: 'var(--positive)' },
   } satisfies ChartConfig;
 
   return (
     <div
       role="img"
-      aria-label={`Patrimonio mes a mes: ${up ? 'sube' : 'baja'} en el año`}
+      aria-label={`Capital de la cuenta mes a mes: ${up ? 'sube' : 'baja'} en el año`}
       className="h-20 w-full sm:w-96"
     >
       <ChartContainer config={config} className="aspect-auto h-full w-full">

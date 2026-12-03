@@ -361,21 +361,68 @@ describe('dashboard', () => {
         .set(me)
         .expect(200)
     ).body;
-    expect(body.capital).toEqual([
-      { month: '2026-02', available: '100000.00', fixedDeposits: '0.00', total: '100000.00' },
-      // Marzo: 70000 disponibles + 30000 de capital + 887.6712 de interés a 30 días (valor 30887.67).
-      { month: '2026-03', available: '70000.00', fixedDeposits: '30887.67', total: '100887.67' },
-      // Abril: 60 días de interés, 1775.3425.
-      { month: '2026-04', available: '70000.00', fixedDeposits: '31775.34', total: '101775.34' },
-      // Mayo y junio: venció el 30/5 y sigue sin cobrar. Vale capital + interés total (interés con tope).
-      { month: '2026-05', available: '70000.00', fixedDeposits: '32663.01', total: '102663.01' },
-      { month: '2026-06', available: '70000.00', fixedDeposits: '32663.01', total: '102663.01' },
-    ]);
+    // Capital mes a mes: siempre los 12 meses del año, aunque el período pida solo febrero a junio.
+    expect(body.capital).toHaveLength(12);
+    expect(body.capital[0]).toEqual({
+      month: '2026-01',
+      available: '100000.00',
+      fixedDeposits: '0.00',
+      total: '100000.00',
+    });
+    const capital = (month: string) =>
+      body.capital.find((c: { month: string }) => c.month === month);
+    expect(capital('2026-02')).toEqual({
+      month: '2026-02',
+      available: '100000.00',
+      fixedDeposits: '0.00',
+      total: '100000.00',
+    });
+    // Marzo: 70000 disponibles + 30000 de capital + 887.6712 de interés a 30 días (valor 30887.67).
+    expect(capital('2026-03')).toEqual({
+      month: '2026-03',
+      available: '70000.00',
+      fixedDeposits: '30887.67',
+      total: '100887.67',
+    });
+    // Abril: 60 días de interés, 1775.3425.
+    expect(capital('2026-04')).toEqual({
+      month: '2026-04',
+      available: '70000.00',
+      fixedDeposits: '31775.34',
+      total: '101775.34',
+    });
+    // Mayo y junio: venció el 30/5 y sigue sin cobrar. Vale capital + interés total (interés con tope).
+    expect(capital('2026-05')).toEqual({
+      month: '2026-05',
+      available: '70000.00',
+      fixedDeposits: '32663.01',
+      total: '102663.01',
+    });
+    expect(capital('2026-06')).toEqual({
+      month: '2026-06',
+      available: '70000.00',
+      fixedDeposits: '32663.01',
+      total: '102663.01',
+    });
     // Balance histórico: el saldo diario también suma cada plazo una sola vez (no el de la cuenta excluida).
-    const daily = (date: string) => body.balances.find((b: { date: string }) => b.date === date).balance;
+    const daily = (date: string) =>
+      body.balances.find((b: { date: string }) => b.date === date).balance;
     expect(daily('2026-02-15')).toBe('100000.00');
     // El 1/3 sale 30000 de la cuenta y entra el mismo capital como plazo: el total no cambia.
     expect(daily('2026-03-01')).toBe('100000.00');
     expect(daily('2026-05-31')).toBe('102663.01');
+
+    // Evolución del capital: incluye los plazos fijos, y con accountId mide solo esa cuenta.
+    const yearly = (
+      await http()
+        .get(`/api/reporting/yearly?currency=ARS&year=2026&convert=false&accountId=${ars.id}`)
+        .set(me)
+        .expect(200)
+    ).body;
+    const balanceOf = (month: string) =>
+      yearly.months.find((m: { month: string }) => m.month === month).balance;
+    expect(balanceOf('2026-02')).toBe('100000.00');
+    expect(balanceOf('2026-03')).toBe('100887.67');
+    expect(balanceOf('2026-06')).toBe('102663.01');
   });
 });

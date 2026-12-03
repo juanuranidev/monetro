@@ -5,7 +5,6 @@ import {
   type DashboardGroup,
 } from '@monetro/shared';
 import { Check, Plus } from '@/components/icons';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { useState } from 'react';
 
 type PreviewKind =
   | 'kpis'
@@ -74,7 +74,7 @@ const Tag = ({ children, className }: { children: string; className?: string }) 
 );
 
 /** Vista previa con datos de ejemplo: muestra la forma real de cada card, sin pedir datos. */
-function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
+function Preview({ cardKey, large = false }: { cardKey: DashboardCardKey; large?: boolean }) {
   const kind = KIND[cardKey];
   const tone =
     cardKey === 'income_pro' || cardKey === 'income_only'
@@ -85,7 +85,10 @@ function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
   return (
     <div
       aria-hidden
-      className="flex h-40 flex-col justify-between overflow-hidden rounded-lg border bg-muted/40 p-3"
+      className={cn(
+        'flex flex-col justify-between overflow-hidden rounded-lg border bg-muted/40 p-3',
+        large ? 'h-72' : 'h-40',
+      )}
     >
       {kind === 'kpis' && (
         <div className="grid h-full grid-rows-[auto_1fr] gap-3">
@@ -375,78 +378,90 @@ export function AddCardDialog({
   onAdd: (key: DashboardCardKey) => void;
 }) {
   const keys = Object.keys(DASHBOARD_CARDS) as DashboardCardKey[];
+  const [selected, setSelected] = useState<DashboardCardKey>(keys[0]!);
+  const meta = DASHBOARD_CARDS[selected];
+  const done = added.includes(selected);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-dvh max-h-dvh w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[90vh] sm:max-w-6xl sm:rounded-xl">
         <DialogHeader className="shrink-0 border-b p-4 pr-12 sm:p-6">
           <DialogTitle>Agregar cards</DialogTitle>
           <DialogDescription>
-            Podés sumar varias seguidas; quedan en el borrador hasta que guardes el tablero. Las
-            previews usan datos de ejemplo.
+            Elegí un gráfico a la izquierda y mirá cómo queda a la derecha. Podés sumar varias
+            seguidas; quedan en el borrador hasta que guardes el tablero. Las previews usan datos de
+            ejemplo.
           </DialogDescription>
           <span className="text-xs text-muted-foreground tabular-nums">
             {added.length} de {keys.length} en el tablero
           </span>
         </DialogHeader>
-        <div className="grid min-h-0 flex-1 gap-8 overflow-y-auto p-4 sm:p-6">
-          {(Object.keys(DASHBOARD_GROUPS) as DashboardGroup[]).map((group) => (
-            <section key={group} className="grid gap-3">
-              <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {DASHBOARD_GROUPS[group]}
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* Catálogo agrupado: en celular ocupa la parte de arriba, con scroll propio. */}
+          <nav
+            aria-label="Gráficos disponibles"
+            className="grid max-h-[40%] shrink-0 content-start gap-6 overflow-y-auto border-b p-4 sm:p-6 md:max-h-none md:w-80 md:border-r md:border-b-0 xl:w-96"
+          >
+            {(Object.keys(DASHBOARD_GROUPS) as DashboardGroup[]).map((group) => (
+              <section key={group} className="grid gap-1.5">
+                <h3 className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {DASHBOARD_GROUPS[group]}
+                </h3>
                 {keys
                   .filter((k) => DASHBOARD_CARDS[k].group === group)
                   .map((key) => {
-                    const done = added.includes(key);
-                    const meta = DASHBOARD_CARDS[key];
+                    const isSelected = key === selected;
                     return (
-                      <div
+                      <button
                         key={key}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setSelected(key)}
                         className={cn(
-                          'grid gap-3 rounded-xl border p-3 transition-colors',
-                          done && 'border-primary/40 bg-primary/5',
+                          'flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted',
+                          isSelected
+                            ? 'bg-muted font-medium text-foreground'
+                            : 'text-muted-foreground',
                         )}
                       >
-                        <Preview cardKey={key} />
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="grid min-w-0 gap-1">
-                            <span className="flex flex-wrap items-center gap-2 font-medium">
-                              {meta.title}
-                              {done && (
-                                <Badge variant="secondary" className="text-primary">
-                                  <Check className="size-3" /> En el tablero
-                                </Badge>
-                              )}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {meta.description}
-                            </span>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant={done ? 'ghost' : 'outline'}
-                            disabled={done}
-                            onClick={() => onAdd(key)}
-                            className="shrink-0"
-                          >
-                            {done ? (
-                              <>
-                                <Check /> Agregada
-                              </>
-                            ) : (
-                              <>
-                                <Plus /> Agregar
-                              </>
-                            )}
-                          </Button>
-                        </div>
-                      </div>
+                        <span className="truncate">{DASHBOARD_CARDS[key].title}</span>
+                        {added.includes(key) && (
+                          <Check
+                            aria-label="En el tablero"
+                            className="size-3.5 shrink-0 text-primary"
+                          />
+                        )}
+                      </button>
                     );
                   })}
-              </div>
-            </section>
-          ))}
+              </section>
+            ))}
+          </nav>
+
+          {/* Panel de configuración: la card elegida, grande, con su acción. */}
+          <div className="grid min-h-0 min-w-0 flex-1 content-start gap-5 overflow-y-auto p-4 sm:p-6">
+            <div className="grid gap-1">
+              <span className="text-xs text-muted-foreground">{DASHBOARD_GROUPS[meta.group]}</span>
+              <h3 className="text-lg font-semibold tracking-tight">{meta.title}</h3>
+              <p className="text-sm text-muted-foreground">{meta.description}</p>
+            </div>
+            <Preview cardKey={selected} large />
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+              <span className="text-xs text-muted-foreground tabular-nums">
+                Ocupa {meta.w} de 12 columnas al agregarla
+              </span>
+              <Button disabled={done} onClick={() => onAdd(selected)}>
+                {done ? (
+                  <>
+                    <Check /> Ya está en el tablero
+                  </>
+                ) : (
+                  <>
+                    <Plus /> Agregar al tablero
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

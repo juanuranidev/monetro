@@ -49,8 +49,9 @@ export const DASHBOARD_CARDS = {
   },
   income_only: {
     group: 'summary',
-    title: 'Solo ingresos',
-    description: 'El total de ingresos del período, contra el período anterior.',
+    title: 'Ingresos',
+    description:
+      'Curva de ingresos día a día del período, con el total contra el período anterior.',
     w: 6,
     h: 6,
     minW: 3,
@@ -58,8 +59,8 @@ export const DASHBOARD_CARDS = {
   },
   expense_only: {
     group: 'summary',
-    title: 'Solo gastos',
-    description: 'El total de gastos del período, contra el período anterior.',
+    title: 'Gastos',
+    description: 'Curva de gastos día a día del período, con el total contra el período anterior.',
     w: 6,
     h: 6,
     minW: 3,
@@ -151,7 +152,7 @@ export const DASHBOARD_CARDS = {
   by_category: {
     group: 'analysis',
     title: 'Gastos e ingresos por categoría',
-    description: 'Ranking de categorías con su parte del total.',
+    description: 'Ranking de gastos y de ingresos por categoría, con su parte del total.',
     w: 6,
     h: 8,
     minW: 4,
@@ -231,8 +232,8 @@ export const DASHBOARD_CARDS = {
   },
   capital_evolution: {
     group: 'annual',
-    title: 'Evolución del capital',
-    description: 'Saldo total de tus cuentas al cierre de cada mes del año.',
+    title: 'Evolución del capital total',
+    description: 'Todas tus cuentas más tus plazos fijos, al cierre de cada mes del año.',
     w: 12,
     h: 7,
     minW: 6,
@@ -314,6 +315,8 @@ export const yearlyQuerySchema = z.object({
   convert: z.enum(['true', 'false']).default('true'),
   /** Sin categoría, la card usa la primera que creó el usuario. */
   categoryId: z.uuid().optional(),
+  /** Solo esta cuenta (saldo y plazos fijos de esa cuenta). Sin él, todas las cuentas no excluidas. */
+  accountId: z.uuid().optional(),
 });
 export type YearlyQuery = z.infer<typeof yearlyQuerySchema>;
 
@@ -324,7 +327,7 @@ export interface YearlyMonth {
   expense: string;
   categoryIncome: string;
   categoryExpense: string;
-  /** Saldo total de las cuentas al cierre del mes. */
+  /** Capital total al cierre del mes: saldo de las cuentas más plazos fijos vigentes. */
   balance: string;
 }
 
@@ -409,11 +412,11 @@ export interface DashboardData {
 export interface CapitalMonth {
   /** "AAAA-MM" */
   month: string;
-  /** Saldo de las cuentas (lo disponible), sin plazos fijos. */
-  available: string;
-  /** Valor de los plazos fijos vigentes a esa fecha (capital + interés devengado). */
-  fixedDeposits: string;
-  total: string;
+  /** Saldo de las cuentas (lo disponible), sin plazos fijos. Null si el mes todavía no empezó. */
+  available: string | null;
+  /** Valor de los plazos fijos vigentes a esa fecha (capital + interés devengado). Null si el mes todavía no empezó. */
+  fixedDeposits: string | null;
+  total: string | null;
 }
 
 /** Plazos fijos vigentes y vencidos sin cobrar, convertidos a la moneda del dashboard. */

@@ -3,6 +3,7 @@
  * ya convertidos a la moneda del filtro. Comparación: mismo tramo del período anterior.
  */
 import {
+  type Category,
   type Currency,
   DASHBOARD_CARDS,
   type DashboardCardKey,
@@ -53,9 +54,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
-import { formatMoney, formatShortDate } from '@/lib/format';
+import { formatMoney, formatShortDate, shiftMonth } from '@/lib/format';
 import { cardsQuery, categoriesQuery, transactionsQuery, yearlyDataQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -631,70 +631,95 @@ function PendingReview() {
 
 // --- Categorías
 
-function ByCategory({ data, currency }: CardContext) {
-  const [type, setType] = useState<TransactionType>('expense');
-  const { data: categories = [] } = useQuery(categoriesQuery);
-  const title = DASHBOARD_CARDS.by_category.title;
-  const toggle = (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="sm"
-      value={type}
-      onValueChange={(v) => v && setType(v as TransactionType)}
-      aria-label="Tipo"
-    >
-      <ToggleGroupItem value="expense">Gastos</ToggleGroupItem>
-      <ToggleGroupItem value="income">Ingresos</ToggleGroupItem>
-    </ToggleGroup>
-  );
-  if (!data)
-    return (
-      <CardFrame title={title} action={toggle}>
-        <Loading />
-      </CardFrame>
-    );
-  const rows = data.categories.filter((c) => c.type === type);
+/** Un ranking (gastos o ingresos): cada categoría con su monto, su parte del total y una barra. */
+function CategoryRanking({
+  type,
+  rows,
+  categories,
+  currency,
+}: {
+  type: TransactionType;
+  rows: DashboardData['categories'];
+  categories: Category[];
+  currency: Currency;
+}) {
+  const label = type === 'expense' ? 'Gastos' : 'Ingresos';
   const total = sum(rows);
   const max = Number(rows[0]?.amount ?? 0);
   return (
-    <CardFrame title={title} action={toggle}>
+    <section aria-label={label} className="grid min-w-0 content-start gap-0.5">
+      <h4 className="mb-1 flex items-baseline justify-between gap-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {label}
+        {rows.length > 0 && (
+          <span className="text-sm font-semibold tracking-normal text-foreground normal-case tabular-nums">
+            {formatMoney(String(total), currency)}
+          </span>
+        )}
+      </h4>
       {rows.length === 0 ? (
-        <Empty>Sin {type === 'expense' ? 'gastos' : 'ingresos'}</Empty>
+        <Empty>Sin {label.toLowerCase()}</Empty>
       ) : (
-        <div className="grid min-h-0 flex-1 content-start gap-0.5 overflow-x-hidden overflow-y-auto">
-          {rows.map((row) => {
-            const cat = categories.find((c) => c.id === row.categoryId);
-            return (
-              <div
-                key={row.categoryId ?? 'none'}
-                className="relative flex h-10 shrink-0 items-center gap-3 px-1 pb-1.5"
+        rows.map((row) => {
+          const cat = categories.find((c) => c.id === row.categoryId);
+          return (
+            <div
+              key={`${type}-${row.categoryId ?? 'none'}`}
+              className="relative flex h-10 shrink-0 items-center gap-3 px-1 pb-1.5"
+            >
+              <span aria-hidden className="text-base">
+                {cat?.emoji ?? '🏷️'}
+              </span>
+              <span className="flex-1 truncate">{cat?.name ?? 'Sin categoría'}</span>
+              <span className="tabular-nums">{formatMoney(row.amount, currency)}</span>
+              <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+                {total > 0 ? Math.round((100 * Number(row.amount)) / total) : 0}%
+              </span>
+              <span
+                aria-hidden
+                className="absolute inset-x-1 bottom-1 h-[3px] overflow-hidden rounded-full bg-border"
               >
-                <span aria-hidden className="text-base">
-                  {cat?.emoji ?? '🏷️'}
-                </span>
-                <span className="flex-1 truncate">{cat?.name ?? 'Sin categoría'}</span>
-                <span className="tabular-nums">{formatMoney(row.amount, currency)}</span>
-                <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
-                  {Math.round((100 * Number(row.amount)) / total)}%
-                </span>
                 <span
-                  aria-hidden
-                  className="absolute inset-x-1 bottom-1 h-[3px] overflow-hidden rounded-full bg-border"
-                >
-                  <span
-                    className={cn(
-                      'absolute inset-y-0 left-0 rounded-full',
-                      type === 'income' ? 'bg-primary/75' : 'bg-negative/75',
-                    )}
-                    style={{ width: `${Math.max(1.5, (100 * Number(row.amount)) / max)}%` }}
-                  />
-                </span>
-              </div>
-            );
-          })}
-        </div>
+                  className={cn(
+                    'absolute inset-y-0 left-0 rounded-full',
+                    type === 'income' ? 'bg-primary/75' : 'bg-negative/75',
+                  )}
+                  style={{ width: `${Math.max(1.5, (100 * Number(row.amount)) / max)}%` }}
+                />
+              </span>
+            </div>
+          );
+        })
       )}
+    </section>
+  );
+}
+
+/** Gastos y ingresos por categoría: dos rankings, uno al lado del otro si la card es ancha. */
+function ByCategory({ data, currency }: CardContext) {
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  const title = DASHBOARD_CARDS.by_category.title;
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        <Loading />
+      </CardFrame>
+    );
+  return (
+    <CardFrame title={title}>
+      <div className="@container grid min-h-0 flex-1 content-start gap-x-6 gap-y-4 overflow-x-hidden overflow-y-auto @md:grid-cols-2">
+        <CategoryRanking
+          type="expense"
+          rows={data.categories.filter((c) => c.type === 'expense')}
+          categories={categories}
+          currency={currency}
+        />
+        <CategoryRanking
+          type="income"
+          rows={data.categories.filter((c) => c.type === 'income')}
+          categories={categories}
+          currency={currency}
+        />
+      </div>
     </CardFrame>
   );
 }
@@ -711,45 +736,49 @@ function Heatmap({ data, currency }: CardContext) {
         <Loading />
       </CardFrame>
     );
-  const days = data.days;
+  // Todos los días del período elegido, también los que no tienen movimientos ni llegaron todavía.
+  const byDate = new Map(data.days.map((d) => [d.date, d]));
+  const span: string[] = [];
+  const end = Date.parse(`${data.to}T12:00:00Z`);
+  for (let t = Date.parse(`${data.from}T12:00:00Z`); t <= end; t += 864e5) {
+    span.push(new Date(t).toISOString().slice(0, 10));
+  }
   // Semanas de lunes a domingo; la primera se completa con huecos.
-  const lead = (new Date(`${days[0]?.date ?? data.from}T12:00:00Z`).getUTCDay() + 6) % 7;
-  const cells: (DashboardData['days'][number] | null)[] = [
-    ...Array<null>(lead).fill(null),
-    ...days,
-  ];
+  const lead = (new Date(`${data.from}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const cells: (string | null)[] = [...Array<null>(lead).fill(null), ...span];
   const weeks = Math.ceil(cells.length / 7);
-  const max = Math.max(0, ...days.map((d) => Number(d.expense)));
+  const max = Math.max(0, ...data.days.map((d) => Number(d.expense)));
   return (
     <CardFrame title={title}>
-      {days.length === 0 ? (
-        <Empty>—</Empty>
-      ) : (
-        <div
-          className="grid min-h-0 flex-1 grid-flow-col content-center justify-center gap-[3px]"
-          style={{
-            gridTemplateRows: 'repeat(7, minmax(0, 26px))',
-            gridTemplateColumns: `repeat(${weeks}, minmax(0, 26px))`,
-          }}
-        >
-          {cells.map((d, i) =>
-            d ? (
-              <span
-                key={d.date}
-                title={`${dateLabel(d.date)} · ${formatMoney(d.expense, currency)}`}
-                className={cn(
-                  'min-h-0 min-w-0 rounded-[3px]',
-                  Number(d.expense) > 0
-                    ? LEVELS[Math.min(3, Math.ceil((4 * Number(d.expense)) / max) - 1)]
-                    : 'bg-muted',
-                )}
-              />
-            ) : (
-              <span key={`pad-${i}`} />
-            ),
-          )}
-        </div>
-      )}
+      <div
+        className="grid min-h-0 flex-1 grid-flow-col content-center justify-center gap-[3px]"
+        style={{
+          gridTemplateRows: 'repeat(7, minmax(0, 26px))',
+          gridTemplateColumns: `repeat(${weeks}, minmax(0, 26px))`,
+        }}
+      >
+        {cells.map((date, i) => {
+          if (!date) return <span key={`pad-${i}`} />;
+          const day = byDate.get(date);
+          const expense = Number(day?.expense ?? 0);
+          const future = date > data.until;
+          const label = future
+            ? `${dateLabel(date)} · todavía no llegó`
+            : `${dateLabel(date)} · ${expense > 0 ? formatMoney(String(expense), currency) : 'sin gastos'}`;
+          return (
+            <span
+              key={date}
+              title={label}
+              className={cn(
+                'min-h-0 min-w-0 rounded-[3px]',
+                expense > 0
+                  ? LEVELS[Math.min(3, Math.ceil((4 * expense) / max) - 1)]
+                  : cn('ring-1 ring-inset ring-border', future && 'opacity-40'),
+              )}
+            />
+          );
+        })}
+      </div>
     </CardFrame>
   );
 }
@@ -1083,7 +1112,9 @@ function monthTooltip(config: ChartConfig, currency: Currency) {
       formatter={(value, name) => (
         <span className="flex w-full justify-between gap-4">
           <span className="text-muted-foreground">{config[name as string]?.label}</span>
-          <span className="font-medium tabular-nums">{formatMoney(String(value), currency)}</span>
+          <span className="font-medium tabular-nums">
+            {value == null ? '—' : formatMoney(String(value), currency)}
+          </span>
         </span>
       )}
     />
@@ -1359,8 +1390,12 @@ function CapitalEvolution({ ctx }: { ctx: CardContext }) {
   );
 }
 
-/** Capital del período mes a mes: cuentas (disponible) más plazos fijos vigentes, apilados. */
-function CapitalMonthly({ data, currency }: CardContext) {
+/**
+ * Capital mes a mes de todo el año: cuentas (disponible) más plazos fijos vigentes, apilados. Siempre
+ * muestra los 12 meses; los que todavía no empezaron quedan vacíos. El número grande es el capital al
+ * cierre del período elegido, y la variación es contra el mes anterior al período.
+ */
+function CapitalMonthly({ data, currency, from }: CardContext) {
   const title = DASHBOARD_CARDS.capital_monthly.title;
   if (!data)
     return (
@@ -1376,11 +1411,11 @@ function CapitalMonthly({ data, currency }: CardContext) {
     );
   const points = data.capital.map((c) => ({
     label: monthLabel(c.month),
-    available: Number(c.available),
-    fixedDeposits: Number(c.fixedDeposits),
+    available: c.available === null ? null : Number(c.available),
+    fixedDeposits: c.fixedDeposits === null ? null : Number(c.fixedDeposits),
   }));
-  const first = data.capital[0]!;
-  const last = data.capital.at(-1)!;
+  const current = data.capital.find((c) => c.month === data.until.slice(0, 7));
+  const before = data.capital.find((c) => c.month === shiftMonth(from.slice(0, 7), -1));
   const config = {
     available: { label: 'Disponible', color: 'var(--chart-2)' },
     fixedDeposits: { label: 'Plazos fijos', color: 'var(--chart-1)' },
@@ -1389,14 +1424,16 @@ function CapitalMonthly({ data, currency }: CardContext) {
     <CardFrame title={title}>
       <div className="grid gap-1">
         <span className="text-[26px] leading-tight font-semibold tracking-[-.03em]">
-          <Money amount={last.total} currency={currency} />
+          {current?.total ? <Money amount={current.total} currency={currency} /> : '—'}
         </span>
-        <Delta
-          current={Number(last.total)}
-          previous={Number(first.total)}
-          vs={`vs ${monthLabel(first.month)}`}
-          format={(n) => formatMoney(String(n), currency)}
-        />
+        {current?.total && before?.total && (
+          <Delta
+            current={Number(current.total)}
+            previous={Number(before.total)}
+            vs={`vs ${monthLabel(before.month)}`}
+            format={(n) => formatMoney(String(n), currency)}
+          />
+        )}
         <div className="flex gap-3 text-[11px] text-muted-foreground">
           {Object.values(config).map((s) => (
             <span key={s.label} className="flex items-center gap-1.5">
@@ -1425,6 +1462,7 @@ function CapitalMonthly({ data, currency }: CardContext) {
               fillOpacity={0.12}
               strokeWidth={1.5}
               dot={false}
+              connectNulls={false}
             />
             <Area
               dataKey="fixedDeposits"
@@ -1435,6 +1473,7 @@ function CapitalMonthly({ data, currency }: CardContext) {
               fillOpacity={0.22}
               strokeWidth={2}
               dot={false}
+              connectNulls={false}
             />
           </AreaChart>
         </ChartContainer>

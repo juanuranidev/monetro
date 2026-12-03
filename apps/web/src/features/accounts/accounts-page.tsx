@@ -12,7 +12,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatMoney } from '@/lib/format';
-import { accountsQuery, balancesQuery, cardsQuery, dollarRateQuery } from '@/lib/queries';
+import {
+  accountsQuery,
+  balancesQuery,
+  cardsQuery,
+  dollarRateQuery,
+  fixedDepositsQuery,
+} from '@/lib/queries';
 import { AccountImportDialog } from './account-import-dialog';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
@@ -25,6 +31,7 @@ export function AccountsPage() {
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
   const { data: dollar } = useQuery(dollarRateQuery);
+  const { data: deposits = [] } = useQuery(fixedDepositsQuery);
   const balanceOf = (id: string) => balances.find((b) => b.accountId === id)?.balance;
 
   // Totales para mostrar: todo en pesos (las cuentas en dólares se convierten con la cotización del
@@ -37,6 +44,18 @@ export function AccountsPage() {
   const pesosTotal = sumOf('ARS') + (rate ? sumOf('USD') * rate : 0);
   const dollarsTotal = rate ? pesosTotal / rate : null;
   const hasAccounts = accounts.length > 0;
+
+  // Plazos fijos vigentes y vencidos sin cobrar, de cuentas no excluidas, en pesos (los de dólares
+  // se convierten con la misma cotización). Cada plazo suma una sola vez.
+  const accountOf = new Map(accounts.map((a) => [a.id, a]));
+  const openDeposits = deposits.filter(
+    (d) => d.status !== 'cobrado' && !accountOf.get(d.accountId)?.excludeFromStats,
+  );
+  const depositsInPesos = openDeposits
+    .filter((d) => d.currency === 'ARS' || rate !== null)
+    .reduce((sum, d) => sum + Number(d.value) * (d.currency === 'USD' ? (rate ?? 0) : 1), 0);
+  const depositsWithoutRate = openDeposits.filter((d) => d.currency === 'USD').length;
+  const investmentsTotal = pesosTotal + depositsInPesos;
 
   return (
     <>
@@ -61,7 +80,7 @@ export function AccountsPage() {
       {hasAccounts && (
         <div
           data-tutorial="accounts-totals"
-          className="mb-6 grid gap-3 sm:grid-cols-2 lg:max-w-2xl"
+          className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
         >
           <TotalCard
             label="Total en pesos"
@@ -83,6 +102,16 @@ export function AccountsPage() {
               rate
                 ? `Dólar venta de hoy: ${formatMoney(dollar?.sell ?? '0', 'ARS')}`
                 : 'Falta la cotización para calcularlo'
+            }
+          />
+          <TotalCard
+            label="Total con plazos fijos"
+            tip="Tu total en pesos más lo que valen hoy todos tus plazos fijos vigentes y vencidos sin cobrar. Cada plazo cuenta una sola vez, aunque esté cargado en una cuenta."
+            value={<Money amount={investmentsTotal} currency="ARS" />}
+            detail={
+              depositsWithoutRate > 0 && !rate
+                ? 'Sin cotización no suman los plazos en dólares'
+                : `Disponible + ${formatMoney(depositsInPesos.toFixed(2), 'ARS')} en plazos fijos`
             }
           />
         </div>

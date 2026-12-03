@@ -9,6 +9,8 @@ import type {
 } from '@monetro/shared';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../../database/database.module.js';
+import type { FixedDepositsApi } from '../fixed-deposits/index.js';
+import { capitalByMonth } from './dashboard.capital.js';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 
@@ -160,8 +162,9 @@ export async function dashboardData(
  */
 export async function yearlyData(
   db: Db,
+  fixedDeposits: FixedDepositsApi,
   userId: string,
-  { currency, year, categoryId }: YearlyQuery,
+  { currency, year, categoryId, accountId }: YearlyQuery,
   rate: DollarRate | null,
   now = today(),
 ): Promise<YearlyData> {
@@ -197,6 +200,7 @@ export async function yearlyData(
           and t.credit_card_id is null
           and not t.exclude_from_stats and not a.exclude_from_stats and a.deleted_at is null
           and ${convertible(sql`t.currency`)}
+          and ${accountId ? sql`t.account_id = ${accountId}` : sql`true`}
           and ${day} >= ${start}::date and ${day} < (${last}::date + interval '1 month')
       )
       select to_char(m.d, 'YYYY-MM') as month,
@@ -207,10 +211,17 @@ export async function yearlyData(
       from generate_series(${start}::date, ${last}::date, interval '1 month') m(d)
       left join stat s on date_trunc('month', s.d)::date = m.d::date
       group by m.d order by m.d`),
-    accountBalancesByMonth(db, userId, currency, rate?.sell ?? null, start, last),
+    // Capital total: saldo de las cuentas más plazos fijos, igual que la card "Capital mes a mes".
+    capitalByMonth(
+      db,
+      fixedDeposits,
+      userId,
+      { currency, from: start, until: last, today: now, accountId },
+      rate,
+    ),
   ]);
 
-  const balance = new Map(capital.map((r) => [r.month, r.balance]));
+  const balance = new Map(capital.map((r) => [r.month, r.total]));
   return {
     ...base,
     months: flows.rows.map((r) => ({ ...r, balance: balance.get(r.month) ?? '0.00' })),
@@ -229,11 +240,14 @@ export async function accountBalancesByMonth(
   sell: string | null,
   start: string,
   last: string,
+  accountId?: string,
 ): Promise<{ month: string; balance: string }[]> {
   const { convertible, conv } = money(currency, sell);
+  // Con `accountId` mide solo esa cuenta, esté o no excluida de estadísticas.
+  const scope = accountId ? sql`id = ${accountId}` : sql`not exclude_from_stats`;
   const { rows } = await db.execute<{ month: string; balance: string }>(sql`with acc as (
         select id, currency, initial_balance from accounts
-        where user_id = ${userId} and deleted_at is null and not exclude_from_stats
+        where user_id = ${userId} and deleted_at is null and ${scope}
           and ${convertible(sql`currency`)}
       ), mv as (
         select ${day} as d,

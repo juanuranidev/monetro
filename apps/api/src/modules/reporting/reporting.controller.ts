@@ -62,11 +62,13 @@ export class ReportingController {
       dashboardData(this.db, userId, query, rate),
       this.fixedDeposits.list(userId),
     ]);
+    // Capital mes a mes: siempre los 12 meses del año del período (los futuros salen vacíos).
+    const year = query.to.slice(0, 4);
     const capital = await capitalByMonth(
       this.db,
       this.fixedDeposits,
       userId,
-      { currency: query.currency, from: query.from, until: data.until, today },
+      { currency: query.currency, from: `${year}-01-01`, until: `${year}-12-01`, today },
       rate,
     );
     // Balance histórico: el saldo de las cuentas más el valor de todos los plazos fijos, cada uno una vez.
@@ -101,6 +103,7 @@ export class ReportingController {
   yearly(@UserId() userId: string, @Query({ schema: yearlyQuerySchema }) query: YearlyQuery) {
     return yearlyData(
       this.db,
+      this.fixedDeposits,
       userId,
       query,
       query.convert === 'true' ? this.currencies.dollarRate() : null,
