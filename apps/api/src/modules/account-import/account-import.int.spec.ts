@@ -147,6 +147,41 @@ describe('importación de cuenta desde archivos de Santander', () => {
     });
   });
 
+  it('crea la tarjeta del resumen con sus consumos, y al repetir no la duplica', async () => {
+    const auth = await signUp('tarjeta');
+    const preview = await upload(auth, '/api/account-import/preview', { statement }).expect(200);
+    expect(preview.body.cards).toMatchObject([
+      { lastFour: '4242', brand: 'visa', existingId: null, limit: '1500000.0000' },
+    ]);
+    expect(preview.body.cards[0].consumptions).toHaveLength(3);
+
+    const res = await upload(
+      auth,
+      '/api/account-import/apply',
+      { statement },
+      { status: 'confirmed' },
+    ).expect(200);
+    expect(res.body.cardsCreated).toBe(1);
+
+    const cards = await request(app.getHttpServer()).get('/api/credit-cards').set(auth).expect(200);
+    expect(cards.body).toMatchObject([
+      { accountId: res.body.accountId, brand: 'visa', lastFour: '4242' },
+    ]);
+    const txs = await request(app.getHttpServer())
+      .get(`/api/transactions?accountId=${res.body.accountId}&card=some`)
+      .set(auth)
+      .expect(200);
+    expect(txs.body.items ?? txs.body).toHaveLength(3);
+
+    const again = await upload(
+      auth,
+      '/api/account-import/apply',
+      { statement },
+      { status: 'confirmed' },
+    ).expect(200);
+    expect(again.body.cardsCreated).toBe(0);
+  });
+
   it('sin CBU coincidente, ofrece las cuentas del mismo banco y carga en la elegida', async () => {
     const auth = await signUp('elige');
     const banks = (await request(app.getHttpServer()).get('/api/banks').set(auth).expect(200))

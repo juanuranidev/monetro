@@ -1,3 +1,4 @@
+import type { CardBrand, CardLevel, Currency } from './catalogs.js';
 import type { TransactionType } from './transaction-type.js';
 
 /**
@@ -34,6 +35,25 @@ export interface AccountImportFixedDeposit {
   duplicate: boolean;
 }
 
+export interface AccountImportCardConsumption {
+  date: string;
+  description: string;
+  amount: string;
+  currency: Currency;
+}
+
+/** Tarjeta que trae el resumen. Se busca por últimos 4; si no existe se crea en la cuenta importada. */
+export interface AccountImportCard {
+  lastFour: string;
+  brand: CardBrand;
+  level: CardLevel;
+  limit: string | null;
+  /** Ya existe una tarjeta con esos últimos 4: no se crea ni se cargan sus consumos. */
+  existingId: string | null;
+  /** Consumos del mes que se cargan con la tarjeta nueva (vacío si ya existía). */
+  consumptions: AccountImportCardConsumption[];
+}
+
 /** Cuenta de Santander en pesos a la que se puede asignar la importación cuando el CBU no coincide. */
 export interface AccountImportCandidate {
   id: string;
@@ -62,6 +82,7 @@ export interface AccountImportPreview {
   };
   movements: AccountImportMovement[];
   fixedDeposits: AccountImportFixedDeposit[];
+  cards: AccountImportCard[];
   counts: {
     movementsToCreate: number;
     movementsSkipped: number;
@@ -78,4 +99,5 @@ export interface AccountImportResult {
   accountCreated: boolean;
   movementsCreated: number;
   fixedDepositsCreated: number;
+  cardsCreated: number;
 }

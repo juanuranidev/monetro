@@ -9,7 +9,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
 endobj
 4 0 obj
-<< /Length 626 >>
+<< /Length 1082 >>
 stream
 BT /F1 11 Tf 40 780 Td 14 TL
 (Mi resumen de cuenta) Tj T*
@@ -26,6 +26,17 @@ BT /F1 11 Tf 40 780 Td 14 TL
 (Inicio Cierre Plazo Numero T.N.A TEA/TEM* Monto Intereses Impuestos A cobrar) Tj T*
 (13/11/26 15/11/27 365 12345-678 25,00% 22,33% $ 1.000.000,00 $ 250.000,00 $ 0,00 $ 1.250.000,00) Tj T*
 (365  12345-678) Tj T*
+(Tarjetas) Tj T*
+(Tarjeta Santander Visa Credito) Tj T*
+(Limites) Tj T*
+(Compras) Tj T*
+($ 1.500.000,00) Tj T*
+(Total consumos TITULAR DE PRUEBA | Tarjeta terminada en 4242) Tj T*
+(Fecha Comprobante Descripcion Pesos Dolares) Tj T*
+(06/07/26 123456 Comercio de prueba 05 de 06 $ 10.000,00) Tj T*
+(31/10/26 123457 Servicio digital usd 5,99 U$S 5,99) Tj T*
+(02/11/26 123458 Cafeteria de prueba $ 2.500,50) Tj T*
+(Consumos totales $ 12.500,50 U$S 5,99) Tj T*
 ET
 endstream
 endobj
@@ -39,9 +50,9 @@ xref
 0000000058 00000 n 
 0000000115 00000 n 
 0000000241 00000 n 
-0000000918 00000 n 
+0000001375 00000 n 
 trailer
 << /Size 6 /Root 1 0 R >>
 startxref
-988
+1445
 %%EOF

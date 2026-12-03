@@ -17,6 +17,17 @@ LINES = [
     "Inicio Cierre Plazo Numero T.N.A TEA/TEM* Monto Intereses Impuestos A cobrar",
     "13/11/26 15/11/27 365 12345-678 25,00% 22,33% $ 1.000.000,00 $ 250.000,00 $ 0,00 $ 1.250.000,00",
     "365  12345-678",
+    "Tarjetas",
+    "Tarjeta Santander Visa Credito",
+    "Limites",
+    "Compras",
+    "$ 1.500.000,00",
+    "Total consumos TITULAR DE PRUEBA | Tarjeta terminada en 4242",
+    "Fecha Comprobante Descripcion Pesos Dolares",
+    "06/07/26 123456 Comercio de prueba 05 de 06 $ 10.000,00",
+    "31/10/26 123457 Servicio digital usd 5,99 U$S 5,99",
+    "02/11/26 123458 Cafeteria de prueba $ 2.500,50",
+    "Consumos totales $ 12.500,50 U$S 5,99",
 ]
 
 

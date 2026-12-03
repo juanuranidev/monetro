@@ -5,11 +5,13 @@ import { extractText, getDocumentProxy } from 'unpdf';
 import {
   ACCOUNT_IMPORT_STATUSES,
   type AccountImportCandidate,
+  type AccountImportCard,
   type AccountImportFixedDeposit,
   type AccountImportMovement,
   type AccountImportPreview,
   type AccountImportResult,
   type AccountImportStatus,
+  LABELS,
   todayInBuenosAires,
 } from '@monetro/shared';
 import { z } from 'zod';
@@ -18,6 +20,7 @@ import { AccountsApi } from '../accounts/index.js';
 import { BanksApi } from '../banks/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { TransactionsApi } from '../transactions/index.js';
+import { type StatementCard, readSantanderCards } from './domain/santander-card.js';
 import { importBalances } from './domain/import-balances.js';
 import { type MovementRow, readSantanderMovements } from './domain/santander-movements.js';
 import {
@@ -76,6 +79,8 @@ interface Plan {
   /** Solo lo que se crea (sin movimientos no elegidos ni plazos ya cargados). */
   movements: MovementRow[];
   fixedDeposits: StatementFixedDeposit[];
+  /** Tarjetas nuevas con sus consumos (las que ya existen no entran). */
+  cards: StatementCard[];
   initialBalance: string | null;
 }
 
@@ -115,6 +120,7 @@ export class AccountImportApi {
     const created = {
       accountId: null as string | null,
       fixedDeposits: [] as string[],
+      cards: [] as string[],
       transactions: [] as string[],
     };
     try {
@@ -143,6 +149,35 @@ export class AccountImportApi {
         created.fixedDeposits.push(saved.id);
       }
 
+      for (const card of plan.cards) {
+        const saved = await this.accounts.createCard(userId, {
+          accountId,
+          name: `Santander ${LABELS.cardBrand[card.brand]} ${card.lastFour}`,
+          brand: card.brand,
+          level: card.level,
+          lastFour: card.lastFour,
+          limit: card.limit,
+        });
+        created.cards.push(saved.id);
+        for (const c of card.consumptions) {
+          const tx = await this.transactions.createFromImport(
+            userId,
+            {
+              type: 'expense',
+              amount: c.amount,
+              currency: c.currency,
+              description: c.description,
+              occurredAt: new Date(atNoon(c.date)),
+              accountId,
+              creditCardId: saved.id,
+            },
+            chosen,
+            'statement',
+          );
+          created.transactions.push(tx.id);
+        }
+      }
+
       for (const m of plan.movements) {
         const tx = await this.transactions.createFromImport(
           userId,
@@ -164,8 +199,9 @@ export class AccountImportApi {
       return {
         accountId,
         accountCreated: created.accountId !== null,
-        movementsCreated: created.transactions.length,
+        movementsCreated: plan.movements.length,
         fixedDepositsCreated: created.fixedDeposits.length,
+        cardsCreated: created.cards.length,
       };
     } catch (error) {
       for (const id of created.fixedDeposits.reverse()) {
@@ -173,6 +209,9 @@ export class AccountImportApi {
       }
       for (const id of created.transactions.reverse()) {
         await this.transactions.remove(userId, id).catch(() => undefined);
+      }
+      for (const id of created.cards.reverse()) {
+        await this.accounts.deleteCard(userId, id).catch(() => undefined);
       }
       if (created.accountId)
         await this.accounts.deleteAccount(userId, created.accountId).catch(() => undefined);
@@ -186,7 +225,9 @@ export class AccountImportApi {
     movementsFile: Buffer | undefined,
     options: ImportOptions,
   ): Promise<Plan> {
-    const statement = readSantanderStatement(await readPdfText(statementFile));
+    const pdfText = await readPdfText(statementFile);
+    const statement = readSantanderStatement(pdfText);
+    const statementCards = readSantanderCards(pdfText);
     const excel = movementsFile ? readSantanderMovements(await readExcelRows(movementsFile)) : null;
     if (excel?.accountNumber && excel.accountNumber !== statement.accountNumber) {
       throw new DomainError(
@@ -264,6 +305,22 @@ export class AccountImportApi {
       ),
     }));
 
+    // Tarjetas: por últimos 4. Si ya existe no se toca (sus consumos entran con el resumen de la tarjeta).
+    const cardRows: AccountImportCard[] = [];
+    const newCards: StatementCard[] = [];
+    for (const card of statementCards) {
+      const existing = await this.accounts.findCardByLastFour(userId, card.lastFour);
+      if (!existing) newCards.push(card);
+      cardRows.push({
+        lastFour: card.lastFour,
+        brand: card.brand,
+        level: card.level,
+        limit: card.limit,
+        existingId: existing?.id ?? null,
+        consumptions: existing ? [] : card.consumptions,
+      });
+    }
+
     const picked = selectedSchema.optional().parse(parseList(options.selected));
     const movementRows: AccountImportMovement[] = movements.map((m, index) => {
       const k = keyOf(m.date, m.type, m.amount, m.description);
@@ -326,6 +383,7 @@ export class AccountImportApi {
         amount,
       })),
       fixedDeposits: toCreateFd,
+      cards: newCards,
       initialBalance,
       preview: {
         bank: { id: bank.id, name: bank.name },
@@ -342,6 +400,7 @@ export class AccountImportApi {
         },
         movements: movementRows,
         fixedDeposits: fdRows,
+        cards: cardRows,
         counts: {
           movementsToCreate: toCreateMovements.length,
           movementsSkipped: movementRows.length - toCreateMovements.length,

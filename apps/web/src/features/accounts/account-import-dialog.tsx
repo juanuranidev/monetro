@@ -1,4 +1,4 @@
-import type { AccountImportPreview, AccountImportStatus } from '@monetro/shared';
+import { type AccountImportPreview, type AccountImportStatus, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BankLogo } from '@/components/bank-logo';
@@ -20,7 +20,14 @@ import { api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
 
-const REFRESH = [['accounts'], ['balances'], ['transactions'], ['fixed-deposits'], ['dashboard']];
+const REFRESH = [
+  ['accounts'],
+  ['balances'],
+  ['transactions'],
+  ['fixed-deposits'],
+  ['credit-cards'],
+  ['dashboard'],
+];
 
 /** Bancos que tienen plantilla de exportación. Hoy solo Santander. */
 const IMPORTABLE_SLUGS = ['santander'];
@@ -362,6 +369,37 @@ export function AccountImportDialog({
                 </ul>
               )}
             </section>
+
+            {preview.cards.map((card) => (
+              <section key={card.lastFour} className="grid gap-2">
+                <h3 className="text-sm font-medium">
+                  Tarjeta {LABELS.cardBrand[card.brand]} {LABELS.cardLevel[card.level]} …
+                  {card.lastFour}
+                  <span className="text-muted-foreground">
+                    {card.existingId
+                      ? ' · Ya existe: no se toca ni se cargan sus consumos'
+                      : ` · Se crea con ${card.consumptions.length} consumos`}
+                  </span>
+                </h3>
+                {card.consumptions.length > 0 && (
+                  <ul className="grid max-h-60 gap-1 overflow-auto text-xs sm:text-sm">
+                    {card.consumptions.map((c, i) => (
+                      <li
+                        key={i}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5"
+                      >
+                        <span>
+                          {formatDate(c.date)} · {c.description}
+                        </span>
+                        <span className="text-negative tabular-nums">
+                          −{formatMoney(c.amount, c.currency)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
 
             <section className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">Estado de los movimientos:</span>
