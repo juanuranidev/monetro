@@ -104,7 +104,7 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       {
         target: 'account-balance',
         title: 'Saldo disponible',
-        body: 'Es lo que tiene esta cuenta hoy para usar: saldo inicial, más ingresos, menos gastos confirmados sin tarjeta. Debajo ves el total con los plazos fijos vigentes. A la derecha, el patrimonio mes a mes de todas tus cuentas.',
+        body: 'Es lo que tiene esta cuenta hoy para usar: saldo inicial, más ingresos, menos gastos confirmados sin tarjeta. Debajo ves los plazos fijos vigentes del banco, como referencia: ya están en el total general. A la derecha, el patrimonio mes a mes de todas tus cuentas.',
         example: 'Un gasto pendiente de revisar no mueve el saldo hasta que lo confirmes.',
       },
       {
