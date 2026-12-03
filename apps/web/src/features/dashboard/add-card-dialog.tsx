@@ -32,7 +32,7 @@ function Preview({ cardKey }: { cardKey: DashboardCardKey }) {
   const client = useMemo(() => samplePreviewClient(ctx), [ctx]);
   const meta = DASHBOARD_CARDS[cardKey];
   return (
-    <div className="min-w-0 rounded-lg border bg-muted/40 p-3">
+    <div className="min-w-0">
       <div
         aria-hidden
         inert
