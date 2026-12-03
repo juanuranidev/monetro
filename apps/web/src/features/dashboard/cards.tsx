@@ -595,7 +595,7 @@ function TransactionRows({
       <Empty>Sin movimientos</Empty>
     );
   return (
-    <div className="-mx-2 grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto overflow-x-hidden">
+    <div className="-mx-2 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5 overflow-y-auto overflow-x-hidden">
       {rows.map((t) => {
         const cat = categories.find((c) => c.id === t.categoryId);
         return (
@@ -603,9 +603,9 @@ function TransactionRows({
             key={t.id}
             type="button"
             onClick={() => openDialog({ kind: 'transaction', transaction: t })}
-            className="flex h-10 shrink-0 items-center gap-3 rounded-lg px-2 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+            className="flex h-10 min-w-0 shrink-0 items-center gap-3 rounded-lg px-2 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
           >
-            <span aria-hidden className="text-base">
+            <span aria-hidden className="shrink-0 text-base">
               {cat?.emoji ?? (t.type === 'income' ? '💰' : '🧾')}
             </span>
             <span className="min-w-0 flex-1 truncate">{t.description}</span>
