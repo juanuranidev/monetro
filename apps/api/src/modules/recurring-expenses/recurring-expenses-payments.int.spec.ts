@@ -124,7 +124,7 @@ describe('gastos fijos: pagos', () => {
     expect(body).toMatchObject({ amount: '134750.0000', paidAmount: '148750.0000' });
   });
 
-  it('vincula un movimiento de la misma cuenta, y deshacerlo no borra el movimiento', async () => {
+  it('vincula un movimiento de la misma cuenta, y quitar el pago solo lo desvincula', async () => {
     const account = await newAccount();
     const expense = await newExpense(account.id);
     const occ = await occurrenceOf(expense.id);
@@ -133,7 +133,11 @@ describe('gastos fijos: pagos', () => {
     const linked = await as(auth)
       .post(`/api/recurring-expenses/occurrences/${occ.id}/link`, { transactionId: movement.id })
       .expect(201);
-    expect(linked.body).toMatchObject({ status: 'paid', transactionId: movement.id });
+    expect(linked.body).toMatchObject({
+      status: 'paid',
+      transactionId: movement.id,
+      paymentCreatedTransaction: false,
+    });
 
     const unlinked = await as(auth)
       .post(`/api/recurring-expenses/occurrences/${occ.id}/unlink`)
@@ -143,6 +147,24 @@ describe('gastos fijos: pagos', () => {
 
     const list = await as(auth).get(`/api/transactions?accountId=${account.id}`).expect(200);
     expect(list.body.items.map((t: { id: string }) => t.id)).toContain(movement.id);
+  });
+
+  it('quitar un pago registrado desde el vencimiento borra el movimiento que creó', async () => {
+    const account = await newAccount();
+    const expense = await newExpense(account.id);
+    const occ = await occurrenceOf(expense.id);
+    const { body } = await as(auth)
+      .post(`/api/recurring-expenses/occurrences/${occ.id}/payment`)
+      .expect(201);
+    expect(body.transactionId).toBeTruthy();
+    expect(body.paymentCreatedTransaction).toBe(true);
+
+    await as(auth).post(`/api/recurring-expenses/occurrences/${occ.id}/unlink`).expect(201);
+
+    const list = await as(auth).get(`/api/transactions?accountId=${account.id}`).expect(200);
+    expect(list.body.items.map((t: { id: string }) => t.id)).not.toContain(body.transactionId);
+    // y el vencimiento se puede pagar de nuevo
+    await as(auth).post(`/api/recurring-expenses/occurrences/${occ.id}/payment`).expect(201);
   });
 
   it('un movimiento ya usado para un pago no se vincula a otro vencimiento', async () => {

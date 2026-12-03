@@ -294,6 +294,10 @@ export const dashboardLayoutSchema = z
       y: cell,
       w: z.number().int().min(1).max(DASHBOARD_COLS),
       h: z.number().int().min(1).max(40),
+      /** Sin la card gris alrededor: el contenido va directo sobre la página. Ausente = con fondo. */
+      bare: z.boolean().optional(),
+      /** La altura la fijó el usuario a mano: si está, no se ajusta al contenido. Ausente = automática. */
+      fixedH: z.boolean().optional(),
     }),
   )
   .max(DASHBOARD_CARD_KEYS.length)

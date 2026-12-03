@@ -1,0 +1,1 @@
+ALTER TABLE "recurring_occurrences" ADD COLUMN "payment_created_transaction" boolean DEFAULT false NOT NULL;

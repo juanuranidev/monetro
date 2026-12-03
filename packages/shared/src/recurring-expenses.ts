@@ -89,6 +89,8 @@ export interface RecurringOccurrence {
   status: RecurringOccurrenceStatus;
   /** Movimiento con el que se pagó. Null si no está pagado. */
   transactionId: string | null;
+  /** El movimiento lo creó el pago (quitar el pago lo borra). Si se vinculó uno existente, no. */
+  paymentCreatedTransaction: boolean;
   /** Monto del movimiento que pagó. Puede diferir del previsto (expensas que subieron). */
   paidAmount: string | null;
 }

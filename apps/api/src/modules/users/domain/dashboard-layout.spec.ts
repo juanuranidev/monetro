@@ -24,6 +24,16 @@ describe('migrateLayout', () => {
     expect(out[1]).toEqual({ cardKey: 'income_by_category', x: 0, y: 8, w: 12, h: 8 });
   });
 
+  it('conserva el estilo sin fondo de cada card', () => {
+    const out = migrateLayout(
+      legacy([
+        { cardKey: 'cash_flow', x: 0, y: 0, w: 6, h: 6, bare: true },
+        { cardKey: 'by_category', x: 6, y: 0, w: 6, h: 8, bare: true },
+      ]),
+    );
+    expect(out.map((c) => c.bare)).toEqual([true, true, true]);
+  });
+
   it('descarta claves que ya no existen y no repite cards', () => {
     const out = migrateLayout(
       legacy([

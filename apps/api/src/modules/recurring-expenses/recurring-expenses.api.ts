@@ -117,8 +117,12 @@ export class RecurringExpensesApi {
       creditCardId: null,
       categoryId: expense.categoryId,
     });
-    await this.setLink(occurrence.id, tx.id);
-    return this.view(userId, { ...occurrence, transactionId: tx.id });
+    await this.setLink(occurrence.id, tx.id, true);
+    return this.view(userId, {
+      ...occurrence,
+      transactionId: tx.id,
+      paymentCreatedTransaction: true,
+    });
   }
 
   /** Vincula un movimiento que ya existe: un gasto sin tarjeta, de la misma cuenta del gasto recurrente. */
@@ -145,14 +149,30 @@ export class RecurringExpensesApi {
       .where(eq(recurringOccurrences.transactionId, transactionId));
     if (taken) throw invalid('Ese movimiento ya paga otro gasto recurrente');
     await this.setLink(occurrence.id, transactionId);
-    return this.view(userId, { ...occurrence, transactionId });
+    return this.view(userId, { ...occurrence, transactionId, paymentCreatedTransaction: false });
   }
 
-  /** Quita el pago: la ocurrencia vuelve a pendiente. El movimiento no se borra. */
+  /**
+   * Quita el pago: la ocurrencia vuelve a pendiente. Si el movimiento lo creó el propio pago, se
+   * borra; si era uno que ya existía y se vinculó, solo se desvincula y el movimiento queda.
+   */
   async unlink(userId: string, occurrenceId: string): Promise<RecurringOccurrence> {
     const occurrence = await this.findOccurrence(userId, occurrenceId);
+    const { transactionId } = occurrence;
     await this.setLink(occurrence.id, null);
-    return this.view(userId, { ...occurrence, transactionId: null });
+    // Si el movimiento ya estaba borrado (desde Movimientos), no hay nada más que hacer.
+    if (
+      transactionId &&
+      occurrence.paymentCreatedTransaction &&
+      (await this.transactions.findActive(userId, [transactionId])).length > 0
+    ) {
+      await this.transactions.remove(userId, transactionId);
+    }
+    return this.view(userId, {
+      ...occurrence,
+      transactionId: null,
+      paymentCreatedTransaction: false,
+    });
   }
 
   /** Movimientos sin tarjeta del mes, de la cuenta del gasto, que podrían ser su pago. */
@@ -388,10 +408,15 @@ export class RecurringExpensesApi {
     if (paid.has(occurrence.transactionId)) throw invalid('Este vencimiento ya está pagado');
   }
 
-  private async setLink(occurrenceId: string, transactionId: string | null) {
+  /** `created`: el movimiento lo creó el propio pago (y no era uno existente que se vinculó). */
+  private async setLink(occurrenceId: string, transactionId: string | null, created = false) {
     await this.db
       .update(recurringOccurrences)
-      .set({ transactionId, updatedAt: new Date() })
+      .set({
+        transactionId,
+        paymentCreatedTransaction: transactionId !== null && created,
+        updatedAt: new Date(),
+      })
       .where(eq(recurringOccurrences.id, occurrenceId));
   }
 
@@ -419,6 +444,7 @@ export class RecurringExpensesApi {
       currency: row.currency,
       status: tx ? 'paid' : statusOf(row.dueDate, today),
       transactionId: tx?.id ?? null,
+      paymentCreatedTransaction: !!tx && row.paymentCreatedTransaction,
       paidAmount: tx?.amount ?? null,
     };
   }

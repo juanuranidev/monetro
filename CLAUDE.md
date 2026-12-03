@@ -33,6 +33,7 @@ Desarrollo:
 - Cuentas y categorías tienen emoji (`EmojiPicker` con una lista curada, sin descargas externas).
 - Altas y ediciones abren un diálogo global (`useOpenDialog`), que se usa desde las páginas, la sidebar y el buscador.
 - Íconos: Tabler (`@tabler/icons-react`, MIT), reexportados desde `apps/web/src/components/icons.ts`. Radio base 8 px.
+- Valores exactos de color, tipografía, espaciado, radios y motion, y la lista de patrones prohibidos: `apps/web/DESIGN.md`.
 
 ## Casos de uso del MVP
 

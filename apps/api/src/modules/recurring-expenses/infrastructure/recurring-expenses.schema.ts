@@ -1,6 +1,7 @@
 import { CURRENCIES } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
   numeric,
@@ -54,6 +55,11 @@ export const recurringOccurrences = pgTable(
     currency: text({ enum: CURRENCIES }).notNull(),
     /** Movimiento que pagó esta ocurrencia (sin FK: la tabla es de transactions). */
     transactionId: uuid(),
+    /**
+     * El movimiento lo creó el pago de esta ocurrencia (no era uno que ya existía y se vinculó).
+     * Al quitar el pago solo ese caso borra el movimiento; si se vinculó, solo se desvincula.
+     */
+    paymentCreatedTransaction: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
