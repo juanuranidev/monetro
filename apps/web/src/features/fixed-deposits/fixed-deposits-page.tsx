@@ -1,5 +1,4 @@
 import type { FixedDeposit, FixedDepositStatus } from '@monetro/shared';
-import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Coins, Eye, MoreHorizontal, PiggyBank, Plus, Trash2, Upload } from '@/components/icons';
 import { useMemo, useState } from 'react';
@@ -16,7 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,25 +77,15 @@ export function FixedDepositsPage() {
 
   // Lo que sigue colocado (sin cobrar), por moneda. Lo cobrado ya no suma.
   const open = deposits.filter((d) => d.status !== 'cobrado');
-  const totals = CURRENCIES.map((currency) => {
-    const items = open.filter((d) => d.currency === currency);
-    const cents = (pick: (d: FixedDeposit) => string) =>
-      items.reduce((sum, d) => sum + Math.round(Number(pick(d)) * 100), 0) / 100;
-    return {
-      currency,
-      capital: cents((d) => d.principal),
-      value: cents((d) => d.value),
-      count: items.length,
-    };
-  }).filter((t) => t.count > 0);
-
-  // Equivalente del valor de hoy en la otra moneda, con la venta del dólar de hoy.
-  const equivalent = (t: (typeof totals)[number]) => {
-    if (rate === null) return null;
-    return t.currency === 'ARS'
-      ? formatMoney((t.value / rate).toFixed(2), 'USD')
-      : formatMoney((t.value * rate).toFixed(2), 'ARS');
-  };
+  // Todo en pesos (los plazos en dólares se convierten con la venta del día) y ese total en dólares.
+  // Se suma en centavos para no arrastrar errores de punto flotante.
+  const inPesos = (d: FixedDeposit, amount: string) =>
+    Math.round(Number(amount) * 100 * (d.currency === 'USD' ? (rate ?? 0) : 1));
+  const counted = open.filter((d) => d.currency === 'ARS' || rate !== null);
+  const valuePesos = counted.reduce((sum, d) => sum + inPesos(d, d.value), 0) / 100;
+  const capitalPesos = counted.reduce((sum, d) => sum + inPesos(d, d.principal), 0) / 100;
+  const valueDollars = rate ? valuePesos / rate : null;
+  const hasTotals = open.length > 0;
 
   return (
     <>
@@ -124,56 +113,55 @@ export function FixedDepositsPage() {
         }
       />
 
-      {totals.length > 0 && (
-        <div data-tutorial="fixed-totals" className="mb-6 grid gap-3 sm:grid-cols-2">
-          {totals.map((t) => (
-            <Card key={t.currency} className="gap-1 py-4">
-              <CardContent className="grid gap-1">
-                <span className="text-sm text-muted-foreground">
-                  Valor a hoy en {LABELS.currency[t.currency].toLowerCase()}
+      {hasTotals && (
+        <div
+          data-tutorial="fixed-totals"
+          className="mb-8 grid divide-y overflow-hidden rounded-xl bg-muted/30 ring-1 ring-border sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+        >
+          <section aria-label="Valor a hoy en pesos" className="grid gap-1.5 px-5 py-4">
+            <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Valor a hoy
+              <span className="rounded-md bg-background px-1.5 py-0.5 text-[10px] font-medium tracking-normal ring-1 ring-border">
+                ARS
+              </span>
+            </h2>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" className="w-fit cursor-help text-left">
+                  <Money amount={valuePesos} currency="ARS" className="text-3xl font-semibold" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="grid gap-1.5 tabular-nums">
+                <span className="flex justify-between gap-6">
+                  <span>Capital colocado</span>
+                  <Money amount={capitalPesos.toFixed(2)} currency="ARS" />
                 </span>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button type="button" className="w-fit cursor-help text-left">
-                      <Money
-                        amount={t.value}
-                        currency={t.currency}
-                        className="text-3xl font-semibold"
-                      />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="grid gap-1.5 tabular-nums">
-                    <span className="flex justify-between gap-6">
-                      <span>Capital colocado (invertido)</span>
-                      <Money amount={t.capital.toFixed(2)} currency={t.currency} />
-                    </span>
-                    <span className="flex justify-between gap-6">
-                      <span>Ganancia acumulada</span>
-                      <Money
-                        amount={(t.value - t.capital).toFixed(2)}
-                        currency={t.currency}
-                        signed
-                      />
-                    </span>
-                    <span className="mt-1 flex justify-between gap-6 border-t pt-1.5 font-medium">
-                      <span>Valor a hoy</span>
-                      <Money amount={t.value.toFixed(2)} currency={t.currency} />
-                    </span>
-                  </TooltipContent>
-                </Tooltip>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {equivalent(t) !== null
-                    ? `≈ ${equivalent(t)} al dólar venta de hoy (${formatMoney(dollar?.sell ?? '0', 'ARS')})`
-                    : 'Falta la cotización del dólar para el equivalente'}
+                <span className="flex justify-between gap-6">
+                  <span>Ganancia acumulada</span>
+                  <Money amount={(valuePesos - capitalPesos).toFixed(2)} currency="ARS" signed />
                 </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  Capital colocado:{' '}
-                  {t.capital.toLocaleString('es-AR', { maximumFractionDigits: 2 })} · {t.count}{' '}
-                  {t.count === 1 ? 'plazo' : 'plazos'}
-                </span>
-              </CardContent>
-            </Card>
-          ))}
+              </TooltipContent>
+            </Tooltip>
+            <span className="text-xs text-muted-foreground">Capital más intereses devengados</span>
+          </section>
+          <section aria-label="Equivalente en dólares" className="grid gap-1.5 px-5 py-4">
+            <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Equivalente
+              <span className="rounded-md bg-background px-1.5 py-0.5 text-[10px] font-medium tracking-normal ring-1 ring-border">
+                USD
+              </span>
+            </h2>
+            {valueDollars === null ? (
+              <span className="text-3xl font-semibold text-muted-foreground">—</span>
+            ) : (
+              <Money amount={valueDollars} currency="USD" className="text-3xl font-semibold" />
+            )}
+            <span className="text-xs text-muted-foreground">
+              {rate
+                ? `Dólar venta de hoy: ${formatMoney(dollar?.sell ?? '0', 'ARS')}`
+                : 'Falta la cotización para calcularlo'}
+            </span>
+          </section>
         </div>
       )}
 

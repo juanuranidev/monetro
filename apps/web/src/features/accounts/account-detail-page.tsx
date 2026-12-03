@@ -1,7 +1,7 @@
 import { LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, CreditCard, ListOrdered, Plus, Scale } from '@/components/icons';
+import { ArrowLeft, CreditCard, Info, ListOrdered, Plus, Scale } from '@/components/icons';
 import { useState } from 'react';
 import { Money } from '@/components/money';
 import { MonthPicker } from '@/components/month-picker';
@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
-import { currentMonth, formatMoney, monthRange } from '@/lib/format';
+import { currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, balancesQuery, cardsQuery, fixedDepositsQuery } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { CardRow } from './card-row';
@@ -45,6 +45,11 @@ export function AccountDetailPage() {
   const principalCents = held.reduce((sum, d) => sum + Math.round(Number(d.principal) * 100), 0);
   const interestCents = held.reduce((sum, d) => sum + Math.round(Number(d.interest) * 100), 0);
   const heldTotal = (heldCents / 100).toFixed(2);
+  const availableCents = Math.round(Number(balance ?? 0) * 100);
+  const heldShare =
+    availableCents + heldCents > 0
+      ? Math.min(100, Math.max(0, (heldCents / (availableCents + heldCents)) * 100))
+      : 0;
 
   if (isPending) return <Skeleton className="h-32 rounded-xl" />;
   if (!account) {
@@ -111,76 +116,97 @@ export function AccountDetailPage() {
             <AccountMenu account={account} afterDelete="/accounts" />
           </div>
         </div>
-        {/* Disponible y total a la izquierda; capital de la cuenta mes a mes a la derecha. */}
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <div className="flex flex-wrap gap-x-12 gap-y-6">
-            <div data-tutorial="account-balance" className="grid gap-1">
+        {/* Saldo como dato principal, desglose compacto y el capital de la cuenta mes a mes. */}
+        <div className="grid gap-6 rounded-xl bg-card p-5 ring-1 ring-foreground/[0.06] md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-end md:gap-10 md:p-6">
+          <div data-tutorial="account-balance" className="grid min-w-0 gap-5">
+            <div className="grid gap-1">
               <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Saldo disponible
+                {held.length > 0 ? 'Saldo total' : 'Saldo'}
               </span>
               {balance === undefined ? (
-                <Skeleton className="h-11 w-48" />
+                <Skeleton className="h-12 w-56" />
               ) : (
                 <Money
-                  amount={balance}
+                  amount={(Math.round(Number(balance) * 100) + heldCents) / 100}
                   currency={account.currency}
                   className="text-5xl font-semibold tracking-tight"
                 />
               )}
             </div>
             {held.length > 0 && balance !== undefined && (
-              <div data-tutorial="account-total" className="grid gap-1">
-                <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Saldo total
-                </span>
-                <Money
-                  amount={(Math.round(Number(balance) * 100) + heldCents) / 100}
-                  currency={account.currency}
-                  className="text-5xl font-semibold tracking-tight"
-                />
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className="mt-1 w-fit cursor-help text-left text-sm text-muted-foreground underline decoration-dotted underline-offset-4"
-                    >
-                      Disponible + plazos fijos de {held[0]?.bankName ?? 'este banco'} ·{' '}
-                      {held.length === 1 ? '1 plazo vigente' : `${held.length} plazos vigentes`}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="grid gap-1.5 tabular-nums">
-                    <span className="flex justify-between gap-6">
-                      <span>Saldo disponible</span>
-                      <Money amount={balance} currency={account.currency} />
-                    </span>
-                    <span className="flex justify-between gap-6">
-                      <span>Plazos fijos (valor de hoy)</span>
-                      <Money amount={heldTotal} currency={account.currency} />
-                    </span>
-                    <span className="flex justify-between gap-6 pl-3 text-muted-foreground">
-                      <span>Capital colocado</span>
+              <div data-tutorial="account-total" className="grid gap-3">
+                {availableCents + heldCents > 0 && (
+                  <div
+                    role="img"
+                    aria-label={`${Math.round(heldShare)}% del saldo total está en plazos fijos`}
+                    className="flex h-1.5 overflow-hidden rounded-full bg-border"
+                  >
+                    <span className="bg-foreground/30" style={{ width: `${100 - heldShare}%` }} />
+                    <span className="bg-primary" style={{ width: `${heldShare}%` }} />
+                  </div>
+                )}
+                <dl className="grid gap-x-10 gap-y-2.5 text-sm sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="flex items-center gap-2 text-muted-foreground">
+                      <span aria-hidden className="size-2 rounded-full bg-foreground/30" />
+                      Disponible
+                    </dt>
+                    <dd>
+                      <Money amount={balance} currency={account.currency} className="font-medium" />
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="flex items-center gap-2 text-muted-foreground">
+                      <span aria-hidden className="size-2 rounded-full bg-primary" />
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            className="flex cursor-help items-center gap-1.5 text-left"
+                          >
+                            Plazos fijos · {held.length}
+                            <Info className="size-3.5 text-muted-foreground/70" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="grid gap-1.5 tabular-nums">
+                          <span className="text-muted-foreground">
+                            Plazos vigentes de {held[0]?.bankName ?? 'este banco'}, valuados hoy
+                          </span>
+                          <span className="flex justify-between gap-6">
+                            <span>Capital colocado</span>
+                            <Money
+                              amount={(principalCents / 100).toFixed(2)}
+                              currency={account.currency}
+                            />
+                          </span>
+                          <span className="flex justify-between gap-6">
+                            <span>Ganancia acumulada</span>
+                            <Money
+                              amount={(interestCents / 100).toFixed(2)}
+                              currency={account.currency}
+                            />
+                          </span>
+                        </TooltipContent>
+                      </Tooltip>
+                    </dt>
+                    <dd>
                       <Money
-                        amount={(principalCents / 100).toFixed(2)}
+                        amount={heldTotal}
                         currency={account.currency}
+                        className="font-medium"
                       />
-                    </span>
-                    <span className="flex justify-between gap-6 pl-3 text-muted-foreground">
-                      <span>Ganancia acumulada</span>
-                      <Money
-                        amount={(interestCents / 100).toFixed(2)}
-                        currency={account.currency}
-                      />
-                    </span>
-                  </TooltipContent>
-                </Tooltip>
-                <span className="text-xs text-muted-foreground">
-                  Plazos fijos: {formatMoney(heldTotal, account.currency)}. El saldo disponible no
-                  los incluye.
-                </span>
+                    </dd>
+                  </div>
+                </dl>
               </div>
             )}
           </div>
-          <PatrimonySparkline accountId={accountId} currency={account.currency} />
+          <div className="grid min-w-0 gap-2">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Capital de la cuenta · {new Date().getFullYear()}
+            </span>
+            <PatrimonySparkline accountId={accountId} currency={account.currency} />
+          </div>
         </div>
       </header>
 

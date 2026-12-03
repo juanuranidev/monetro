@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatMoney } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import {
   accountsQuery,
   balancesQuery,
@@ -56,6 +57,7 @@ export function AccountsPage() {
     .reduce((sum, d) => sum + Number(d.value) * (d.currency === 'USD' ? (rate ?? 0) : 1), 0);
   const depositsWithoutRate = openDeposits.filter((d) => d.currency === 'USD').length;
   const investmentsTotal = pesosTotal + depositsInPesos;
+  const investmentsDollars = rate ? investmentsTotal / rate : null;
 
   return (
     <>
@@ -80,40 +82,58 @@ export function AccountsPage() {
       {hasAccounts && (
         <div
           data-tutorial="accounts-totals"
-          className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+          className="mb-8 grid divide-y overflow-hidden rounded-xl bg-muted/30 ring-1 ring-border md:grid-cols-2 md:divide-x md:divide-y-0"
         >
-          <TotalCard
-            label="Total en pesos"
-            tip="La suma de tus cuentas en pesos. Las cuentas en dólares se convierten a pesos con la cotización del día."
-            value={<Money amount={pesosTotal} currency="ARS" />}
-            detail="Suma de todas tus cuentas"
-          />
-          <TotalCard
-            label="Calculado en dólares"
-            tip="Tu total en pesos dividido por el dólar venta del día (Ámbito). Usa la cotización de hoy, no la de cada fecha."
-            value={
-              dollarsTotal === null ? (
-                <span className="text-muted-foreground">—</span>
-              ) : (
-                <Money amount={dollarsTotal} currency="USD" />
-              )
-            }
-            detail={
-              rate
-                ? `Dólar venta de hoy: ${formatMoney(dollar?.sell ?? '0', 'ARS')}`
-                : 'Falta la cotización para calcularlo'
-            }
-          />
-          <TotalCard
-            label="Total con plazos fijos"
-            tip="Tu total en pesos más lo que valen hoy todos tus plazos fijos vigentes y vencidos sin cobrar. Cada plazo cuenta una sola vez, aunque esté cargado en una cuenta."
-            value={<Money amount={investmentsTotal} currency="ARS" />}
-            detail={
-              depositsWithoutRate > 0 && !rate
-                ? 'Sin cotización no suman los plazos en dólares'
-                : `Disponible + ${formatMoney(depositsInPesos.toFixed(2), 'ARS')} en plazos fijos`
-            }
-          />
+          <TotalGroup title="En pesos" code="ARS">
+            <TotalStat
+              label="Disponible"
+              tip="La suma de tus cuentas en pesos. Las cuentas en dólares se convierten a pesos con la cotización del día."
+              value={<Money amount={pesosTotal} currency="ARS" />}
+              detail="Suma de todas tus cuentas"
+            />
+            <TotalStat
+              label="Total con plazos fijos"
+              tip="Tu disponible más lo que valen hoy todos tus plazos fijos vigentes y vencidos sin cobrar. Cada plazo cuenta una sola vez, aunque esté cargado en una cuenta."
+              value={<Money amount={investmentsTotal} currency="ARS" />}
+              detail={
+                depositsWithoutRate > 0 && !rate
+                  ? 'Sin cotización no suman los plazos en dólares'
+                  : `Incluye ${formatMoney(depositsInPesos.toFixed(2), 'ARS')} en plazos fijos`
+              }
+              strong
+            />
+          </TotalGroup>
+          <TotalGroup title="En dólares" code="USD">
+            <TotalStat
+              label="Disponible"
+              tip="Tu disponible en pesos dividido por el dólar venta del día (Ámbito). Usa la cotización de hoy, no la de cada fecha."
+              value={
+                dollarsTotal === null ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <Money amount={dollarsTotal} currency="USD" />
+                )
+              }
+              detail={
+                rate
+                  ? `Dólar venta de hoy: ${formatMoney(dollar?.sell ?? '0', 'ARS')}`
+                  : 'Falta la cotización para calcularlo'
+              }
+            />
+            <TotalStat
+              label="Total con plazos fijos"
+              tip="Tu total con plazos fijos en pesos dividido por el dólar venta del día (Ámbito)."
+              value={
+                investmentsDollars === null ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <Money amount={investmentsDollars} currency="USD" />
+                )
+              }
+              detail={rate ? 'Al dólar venta de hoy' : 'Falta la cotización para calcularlo'}
+              strong
+            />
+          </TotalGroup>
         </div>
       )}
 
@@ -203,20 +223,45 @@ export function AccountsPage() {
   );
 }
 
-/** Card de total compacta: etiqueta con explicación en tooltip, monto y una línea de detalle. */
-function TotalCard({
+/** Grupo de totales de una moneda: un panel plano con rótulo, distinto de las cards de cada cuenta. */
+function TotalGroup({
+  title,
+  code,
+  children,
+}: {
+  title: string;
+  code: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={title} className="grid gap-4 px-5 py-4">
+      <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+        <span className="rounded-md bg-background px-1.5 py-0.5 text-[10px] font-medium tracking-normal ring-1 ring-border">
+          {code}
+        </span>
+      </h2>
+      <div className="grid gap-5 sm:grid-cols-2 sm:gap-0 sm:divide-x">{children}</div>
+    </section>
+  );
+}
+
+/** Un total: etiqueta con explicación en tooltip, monto y una línea de detalle. */
+function TotalStat({
   label,
   tip,
   value,
   detail,
+  strong = false,
 }: {
   label: string;
   tip: string;
   value: React.ReactNode;
   detail: string;
+  strong?: boolean;
 }) {
   return (
-    <div className="grid gap-1 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/[0.06]">
+    <div className="grid content-start gap-1 sm:px-5 sm:first:pl-0 sm:last:pr-0">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         {label}
         <Tooltip>
@@ -232,7 +277,14 @@ function TotalCard({
           <TooltipContent className="max-w-64">{tip}</TooltipContent>
         </Tooltip>
       </div>
-      <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+      <div
+        className={cn(
+          'font-semibold tracking-tight tabular-nums',
+          strong ? 'text-2xl text-foreground' : 'text-xl text-foreground/80',
+        )}
+      >
+        {value}
+      </div>
       <span className="text-xs text-muted-foreground">{detail}</span>
     </div>
   );

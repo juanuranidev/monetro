@@ -15,6 +15,7 @@ import { type Db, InjectDb } from '../../database/database.module.js';
 import { users } from './infrastructure/users.schema.js';
 import { hash, verify } from '@node-rs/argon2';
 import { DomainError } from '../../common/domain-error.js';
+import { migrateLayout } from './domain/dashboard-layout.js';
 import { User } from './domain/user.js';
 import { UsersRepository } from './infrastructure/users.repository.js';
 
@@ -79,7 +80,7 @@ export class UsersApi {
       .select({ layout: users.dashboardLayout })
       .from(users)
       .where(eq(users.id, id));
-    return row?.layout ?? DEFAULT_DASHBOARD_LAYOUT;
+    return migrateLayout(row?.layout ?? DEFAULT_DASHBOARD_LAYOUT);
   }
 
   async updateDashboardLayout(id: string, layout: DashboardLayout): Promise<DashboardLayout> {

@@ -29,7 +29,7 @@ export function PatrimonySparkline({
     }),
   );
 
-  if (isPending) return <Skeleton className="h-20 w-full sm:w-96" />;
+  if (isPending) return <Skeleton className="h-20 w-full" />;
 
   const points = (data?.months ?? [])
     .filter((m) => m.month <= thisMonth)
@@ -45,7 +45,7 @@ export function PatrimonySparkline({
     <div
       role="img"
       aria-label={`Capital de la cuenta mes a mes: ${up ? 'sube' : 'baja'} en el año`}
-      className="h-20 w-full sm:w-96"
+      className="h-20 w-full"
     >
       <ChartContainer config={config} className="aspect-auto h-full w-full">
         <AreaChart data={points} margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>

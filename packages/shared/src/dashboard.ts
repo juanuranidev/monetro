@@ -149,10 +149,19 @@ export const DASHBOARD_CARDS = {
     minW: 3,
     minH: 4,
   },
-  by_category: {
+  expense_by_category: {
     group: 'analysis',
-    title: 'Gastos e ingresos por categoría',
-    description: 'Ranking de gastos y de ingresos por categoría, con su parte del total.',
+    title: 'Gastos por categoría',
+    description: 'En qué categorías se van tus gastos del período, con su parte del total.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
+  income_by_category: {
+    group: 'analysis',
+    title: 'Ingresos por categoría',
+    description: 'De qué categorías vienen tus ingresos del período, con su parte del total.',
     w: 6,
     h: 8,
     minW: 4,
@@ -299,11 +308,12 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = [
   { cardKey: 'summary', x: 0, y: 0, w: 12, h: 8 },
   { cardKey: 'cash_flow', x: 0, y: 8, w: 8, h: 7 },
   { cardKey: 'pending_review', x: 8, y: 8, w: 4, h: 7 },
-  { cardKey: 'by_category', x: 0, y: 15, w: 6, h: 8 },
-  { cardKey: 'recent_transactions', x: 6, y: 15, w: 6, h: 8 },
-  { cardKey: 'balance_history', x: 0, y: 23, w: 6, h: 6 },
-  { cardKey: 'cards_vs_limit', x: 6, y: 23, w: 6, h: 6 },
-  { cardKey: 'activity_heatmap', x: 0, y: 29, w: 12, h: 6 },
+  { cardKey: 'expense_by_category', x: 0, y: 15, w: 6, h: 8 },
+  { cardKey: 'income_by_category', x: 6, y: 15, w: 6, h: 8 },
+  { cardKey: 'recent_transactions', x: 0, y: 23, w: 6, h: 8 },
+  { cardKey: 'balance_history', x: 6, y: 23, w: 6, h: 8 },
+  { cardKey: 'cards_vs_limit', x: 0, y: 31, w: 6, h: 6 },
+  { cardKey: 'activity_heatmap', x: 6, y: 31, w: 6, h: 6 },
 ];
 
 // --- Datos anuales (GET /reporting/yearly)

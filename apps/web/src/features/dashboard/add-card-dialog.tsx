@@ -38,7 +38,8 @@ const KIND: Record<DashboardCardKey, PreviewKind> = {
   balance_history: 'area',
   recent_transactions: 'list',
   pending_review: 'list',
-  by_category: 'rank',
+  expense_by_category: 'rank',
+  income_by_category: 'rank',
   activity_heatmap: 'heat',
   cards_vs_limit: 'progress',
   income_only: 'kpi',
@@ -248,9 +249,11 @@ function Preview({ cardKey, large = false }: { cardKey: DashboardCardKey; large?
                 <span
                   className={cn(
                     'block h-full rounded-full',
-                    i === 0 && cardKey === 'fixed_deposits_by_bank'
-                      ? 'bg-primary'
-                      : 'bg-primary/70',
+                    cardKey === 'expense_by_category'
+                      ? 'bg-negative/70'
+                      : i === 0 && cardKey === 'fixed_deposits_by_bank'
+                        ? 'bg-primary'
+                        : 'bg-primary/70',
                   )}
                   style={{ width: `${w}%` }}
                 />
@@ -399,42 +402,54 @@ export function AddCardDialog({
           {/* Catálogo agrupado: en celular ocupa la parte de arriba, con scroll propio. */}
           <nav
             aria-label="Gráficos disponibles"
-            className="grid max-h-[40%] shrink-0 content-start gap-6 overflow-y-auto border-b p-4 sm:p-6 md:max-h-none md:w-80 md:border-r md:border-b-0 xl:w-96"
+            className="grid max-h-[40%] shrink-0 content-start gap-5 overflow-y-auto border-b p-4 sm:p-6 md:max-h-none md:w-80 md:border-r md:border-b-0 xl:w-96"
           >
-            {(Object.keys(DASHBOARD_GROUPS) as DashboardGroup[]).map((group) => (
-              <section key={group} className="grid gap-1.5">
-                <h3 className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  {DASHBOARD_GROUPS[group]}
-                </h3>
-                {keys
-                  .filter((k) => DASHBOARD_CARDS[k].group === group)
-                  .map((key) => {
-                    const isSelected = key === selected;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setSelected(key)}
-                        className={cn(
-                          'flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted',
-                          isSelected
-                            ? 'bg-muted font-medium text-foreground'
-                            : 'text-muted-foreground',
-                        )}
-                      >
-                        <span className="truncate">{DASHBOARD_CARDS[key].title}</span>
-                        {added.includes(key) && (
-                          <Check
-                            aria-label="En el tablero"
-                            className="size-3.5 shrink-0 text-primary"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-              </section>
-            ))}
+            {(Object.keys(DASHBOARD_GROUPS) as DashboardGroup[]).map((group) => {
+              const items = keys.filter((k) => DASHBOARD_CARDS[k].group === group);
+              return (
+                <section
+                  key={group}
+                  className="grid gap-2 border-t pt-5 first:border-t-0 first:pt-0"
+                >
+                  <h3 className="flex items-center justify-between gap-3 px-1">
+                    <span className="text-sm font-semibold tracking-tight">
+                      {DASHBOARD_GROUPS[group]}
+                    </span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+                      {items.length}
+                    </span>
+                  </h3>
+                  {/* La línea vertical ata los items a su grupo. */}
+                  <div className="ml-2.5 grid gap-0.5 border-l pl-2">
+                    {items.map((key) => {
+                      const isSelected = key === selected;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setSelected(key)}
+                          className={cn(
+                            'flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted',
+                            isSelected
+                              ? 'bg-muted font-medium text-foreground'
+                              : 'text-muted-foreground',
+                          )}
+                        >
+                          <span className="truncate">{DASHBOARD_CARDS[key].title}</span>
+                          {added.includes(key) && (
+                            <Check
+                              aria-label="En el tablero"
+                              className="size-3.5 shrink-0 text-primary"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
           </nav>
 
           {/* Panel de configuración: la card elegida, grande, con su acción. */}

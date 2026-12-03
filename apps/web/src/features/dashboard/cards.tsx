@@ -647,15 +647,17 @@ function CategoryRanking({
   const total = sum(rows);
   const max = Number(rows[0]?.amount ?? 0);
   return (
-    <section aria-label={label} className="grid min-w-0 content-start gap-0.5">
-      <h4 className="mb-1 flex items-baseline justify-between gap-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {label}
-        {rows.length > 0 && (
-          <span className="text-sm font-semibold tracking-normal text-foreground normal-case tabular-nums">
+    <section aria-label={label} className="grid min-h-0 min-w-0 flex-1 content-start gap-0.5">
+      {rows.length > 0 && (
+        <div className="mb-2 grid gap-0.5">
+          <span className="text-[26px] leading-tight font-semibold tracking-[-.03em] tabular-nums">
             {formatMoney(String(total), currency)}
           </span>
-        )}
-      </h4>
+          <span className="text-xs text-muted-foreground">
+            {rows.length} {rows.length === 1 ? 'categoría' : 'categorías'}
+          </span>
+        </div>
+      )}
       {rows.length === 0 ? (
         <Empty>Sin {label.toLowerCase()}</Empty>
       ) : (
@@ -694,10 +696,12 @@ function CategoryRanking({
   );
 }
 
-/** Gastos y ingresos por categoría: dos rankings, uno al lado del otro si la card es ancha. */
-function ByCategory({ data, currency }: CardContext) {
+/** Ranking de gastos o de ingresos por categoría, cada uno en su propia card. */
+function ByCategory({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
+  const { data, currency } = ctx;
   const { data: categories = [] } = useQuery(categoriesQuery);
-  const title = DASHBOARD_CARDS.by_category.title;
+  const title =
+    DASHBOARD_CARDS[type === 'expense' ? 'expense_by_category' : 'income_by_category'].title;
   if (!data)
     return (
       <CardFrame title={title}>
@@ -706,16 +710,10 @@ function ByCategory({ data, currency }: CardContext) {
     );
   return (
     <CardFrame title={title}>
-      <div className="@container grid min-h-0 flex-1 content-start gap-x-6 gap-y-4 overflow-x-hidden overflow-y-auto @md:grid-cols-2">
+      <div className="grid min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <CategoryRanking
-          type="expense"
-          rows={data.categories.filter((c) => c.type === 'expense')}
-          categories={categories}
-          currency={currency}
-        />
-        <CategoryRanking
-          type="income"
-          rows={data.categories.filter((c) => c.type === 'income')}
+          type={type}
+          rows={data.categories.filter((c) => c.type === type)}
           categories={categories}
           currency={currency}
         />
@@ -1717,8 +1715,10 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       );
     case 'pending_review':
       return <PendingReview />;
-    case 'by_category':
-      return <ByCategory {...ctx} />;
+    case 'expense_by_category':
+      return <ByCategory type="expense" ctx={ctx} />;
+    case 'income_by_category':
+      return <ByCategory type="income" ctx={ctx} />;
     case 'activity_heatmap':
       return <Heatmap {...ctx} />;
     case 'cards_vs_limit':
