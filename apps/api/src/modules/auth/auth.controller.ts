@@ -43,6 +43,8 @@ export class AuthController {
     return withCookie(res, await this.auth.login(body));
   }
 
+  // Cada recarga de la app pide un refresh: el límite del login (10/min) lo dejaría afuera enseguida.
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Post('refresh')
   @HttpCode(200)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
