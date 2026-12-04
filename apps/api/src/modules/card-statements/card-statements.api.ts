@@ -21,7 +21,10 @@ async function readRows(file: Buffer): Promise<unknown[][]> {
     if (!first) throw new Error('sin hojas');
     return first.data;
   } catch {
-    throw new DomainError('VALIDATION_ERROR', 'No pude abrir el archivo. Subí el Excel del resumen.');
+    throw new DomainError(
+      'VALIDATION_ERROR',
+      'No pude abrir el archivo. Subí el Excel del resumen.',
+    );
   }
 }
 
@@ -34,6 +37,14 @@ export function parseRemoveIds(raw: unknown): string[] {
     throw new DomainError('VALIDATION_ERROR', 'La lista de movimientos a borrar no es válida');
   }
 }
+
+/** Un pago del resumen se identifica por fecha y monto. */
+export const paymentKey = (p: { occurredAt: string; amount: string }) =>
+  `${p.occurredAt}|${p.amount}`;
+
+/** Un pago de tarjeta se relaciona con un movimiento de la cuenta con ese monto hasta N días antes o después. */
+const PAYMENT_WINDOW_DAYS = 5;
+const DAY_MS = 86_400_000;
 
 @Injectable()
 export class CardStatementsApi {
@@ -66,7 +77,12 @@ export class CardStatementsApi {
    * guarda los días de cierre y vencimiento. Lo que el resumen no trae se marca como pendiente;
    * solo se borra lo que el usuario eligió en `removeIds`.
    */
-  async apply(userId: string, file: Buffer, removeIds: string[]): Promise<ApplyStatementResult> {
+  async apply(
+    userId: string,
+    file: Buffer,
+    removeIds: string[],
+    createPayments: string[] = [],
+  ): Promise<ApplyStatementResult> {
     const built = await this.build(userId, file);
     if (!built.canApply) {
       throw new DomainError('VALIDATION_ERROR', built.warnings.join('. '));
@@ -86,7 +102,8 @@ export class CardStatementsApi {
       await this.applyOperation(userId, card, op, removeIds, result);
     }
     for (const p of payments) {
-      if (p.exists || !payable) continue;
+      // El pago sin movimiento no se crea solo: se crea si el usuario lo marcó al revisar.
+      if (p.exists || !payable || !createPayments.includes(paymentKey(p))) continue;
       await this.transactions.createFromImport(
         userId,
         {
@@ -137,7 +154,8 @@ export class CardStatementsApi {
       const changes: Record<string, unknown> = { status: 'confirmed' };
       if (op.changes.includes('monto')) changes.amount = op.line.amount;
       if (op.changes.includes('descripción')) changes.description = op.line.description;
-      if (op.changes.includes('fecha')) changes.occurredAt = atNoon(op.line.occurredAt).toISOString();
+      if (op.changes.includes('fecha'))
+        changes.occurredAt = atNoon(op.line.occurredAt).toISOString();
       await this.transactions.update(userId, op.transactionId, changes);
       result.updated++;
     } else if (op.kind === 'missing' && op.transactionId) {
@@ -162,7 +180,9 @@ export class CardStatementsApi {
     // Si la marca no coincide, la tarjeta guardada no es la del resumen: no se aplica nada.
     const canApply = card.brand === read.brand;
     if (!canApply) {
-      warnings.push(`La marca no coincide: el resumen es ${read.brand} y la tarjeta guardada es ${card.brand}`);
+      warnings.push(
+        `La marca no coincide: el resumen es ${read.brand} y la tarjeta guardada es ${card.brand}`,
+      );
     }
     if (!new Decimal(read.readTotalPesos).equals(new Decimal(read.cardTotalPesos))) {
       warnings.push(
@@ -181,12 +201,14 @@ export class CardStatementsApi {
         (t) =>
           t.type === 'expense' &&
           t.currency === 'ARS' &&
-          t.day === p.occurredAt &&
+          Math.abs(Date.parse(t.day) - Date.parse(p.occurredAt)) <= PAYMENT_WINDOW_DAYS * DAY_MS &&
           new Decimal(t.amount).equals(new Decimal(p.amount)),
       ),
     }));
     if (payments.some((p) => !p.exists) && !payable) {
-      warnings.push('La cuenta de la tarjeta no es en pesos: el pago del resumen no se puede crear');
+      warnings.push(
+        'La cuenta de la tarjeta no es en pesos: el pago del resumen no se puede crear',
+      );
     }
     return { read, card, ops, payments, warnings, canApply, payable };
   }

@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight, Lightbulb, X } from '@/components/ico
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { TUTORIALS, type TutorialStep } from './tutorial-content';
+import { TUTORIAL_INTROS, TUTORIALS, type TutorialStep } from './tutorial-content';
 import { tutorialsQuery, useMarkTutorialsSeen } from './tutorial-queries';
 
 const GAP = 12;
@@ -44,7 +44,12 @@ export function PageTutorial({ tutorial }: { tutorial: TutorialKey }) {
 
   if (!open) return null;
 
-  const { screen, steps } = TUTORIALS[tutorial];
+  const { screen, steps: content } = TUTORIALS[tutorial];
+  // La primera vista de cada pantalla es su introducción; después vienen los pasos con su elemento.
+  const steps: TutorialStep[] = [
+    { title: 'Para qué sirve esta pantalla', body: TUTORIAL_INTROS[tutorial] },
+    ...content,
+  ];
   return (
     <TutorialCallout
       screen={screen}
@@ -57,7 +62,8 @@ export function PageTutorial({ tutorial }: { tutorial: TutorialKey }) {
   );
 }
 
-function findTarget(name: string) {
+function findTarget(name?: string) {
+  if (!name) return null;
   return document.querySelector<HTMLElement>(`[data-tutorial="${name}"]`);
 }
 
@@ -126,8 +132,8 @@ function TutorialCallout({
       const vh = window.innerHeight;
       const el = findTarget(current.target);
       if (!el) {
-        // Sin elemento: el globo queda abajo y centrado.
-        setPos({ top: Math.max(EDGE, vh - h - EDGE), left: Math.max(EDGE, (vw - w) / 2) });
+        // Sin elemento: el globo queda arriba y centrado, sin tapar el contenido de abajo.
+        setPos({ top: EDGE, left: Math.max(EDGE, (vw - w) / 2) });
         return;
       }
       const r = el.getBoundingClientRect();

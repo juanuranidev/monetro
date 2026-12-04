@@ -9,7 +9,10 @@ const MAX_BYTES = 5 * 1024 * 1024;
 function requireFile(file: Express.Multer.File | undefined): Buffer {
   if (!file) throw new DomainError('VALIDATION_ERROR', 'Subí el Excel del resumen');
   if (/\.pdf$/i.test(file.originalname) || file.mimetype === 'application/pdf') {
-    throw new DomainError('VALIDATION_ERROR', 'El PDF todavía no se puede leer: usá el Excel del resumen');
+    throw new DomainError(
+      'VALIDATION_ERROR',
+      'El PDF todavía no se puede leer: usá el Excel del resumen',
+    );
   }
   return file.buffer;
 }
@@ -31,8 +34,16 @@ export class CardStatementsController {
   apply(
     @UserId() userId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
-    @Body() body: { removeIds?: unknown },
+    @Body() body: { removeIds?: unknown; createPayments?: unknown },
   ) {
-    return this.statements.apply(userId, requireFile(file), parseRemoveIds(body?.removeIds));
+    const createPayments = Array.isArray(body?.createPayments)
+      ? body.createPayments.filter((x): x is string => typeof x === 'string')
+      : [];
+    return this.statements.apply(
+      userId,
+      requireFile(file),
+      parseRemoveIds(body?.removeIds),
+      createPayments,
+    );
   }
 }

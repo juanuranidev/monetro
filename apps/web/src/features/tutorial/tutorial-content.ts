@@ -1,8 +1,11 @@
 import type { TutorialKey } from '@monetro/shared';
 
 export interface TutorialStep {
-  /** Elemento de la pantalla que señala el paso: `data-tutorial` del elemento. */
-  target: string;
+  /**
+   * Elemento de la pantalla que señala el paso: `data-tutorial` del elemento. Sin elemento, el globo
+   * queda arriba y centrado.
+   */
+  target?: string;
   title: string;
   /** Qué es y para qué sirve. */
   body: string;
@@ -317,4 +320,31 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       },
     ],
   },
+};
+
+/** Primer paso de cada tutorial: qué es la pantalla. No señala ningún elemento. */
+export const TUTORIAL_INTROS: Record<TutorialKey, string> = {
+  dashboard:
+    'Acá ves cómo venís con la plata: ingresos, gastos, neto y cómo evoluciona tu saldo. Las cards se pueden mover y cambiar de tamaño.',
+  movimientos:
+    'Todos tus ingresos y gastos, de todas las cuentas. Desde acá cargás movimientos a mano y revisás los que llegaron por mail.',
+  cuentas:
+    'Tus cuentas, billeteras y tarjetas, con el saldo de cada una. Cada movimiento pertenece a una cuenta.',
+  cuenta: 'El detalle de una cuenta: su saldo, sus movimientos, sus tarjetas y sus plazos fijos.',
+  tarjetas:
+    'El detalle de una tarjeta de crédito: los consumos del resumen, su límite y lo que hay que pagar.',
+  'plazos-fijos':
+    'Tus plazos fijos vigentes y cobrados: capital, tasa, fechas y ganancia de cada uno.',
+  'gastos-recurrentes':
+    'Los gastos que se repiten cada mes o cada cierto tiempo. Cuando los pagás, Monetro crea el movimiento.',
+  categorias:
+    'Las categorías ordenan tus gastos e ingresos. Podés crear las tuyas y editar las que ya tenés.',
+  reglas:
+    'Las reglas completan categorías, descripciones o exclusiones solas. Se aplican en el orden que les des.',
+  herramientas: 'Cálculos que no guardan nada: simulá una inversión sin tocar tus datos.',
+  'interes-compuesto':
+    'Simulá cuánto crece un capital con interés compuesto. Cambiá los datos y el resultado se recalcula al momento.',
+  configuracion:
+    'Tu perfil, tus preferencias y cómo se importan los movimientos. Cada cambio se guarda al confirmarlo.',
+  importacion: 'Conectá tu casilla de Gmail para que Monetro cargue solos los avisos de Santander.',
 };

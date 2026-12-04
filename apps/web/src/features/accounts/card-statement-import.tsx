@@ -1,6 +1,7 @@
 import type { Currency, StatementOperation, StatementPreview } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,11 +38,16 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<StatementPreview | null>(null);
   const [removeIds, setRemoveIds] = useState<string[]>([]);
+  // Pagos sin movimiento que el usuario marcó para crear (por defecto, ninguno).
+  const [createKeys, setCreateKeys] = useState<string[]>([]);
 
   const body = (withRemove: boolean) => {
     const form = new FormData();
     form.append('file', file!);
-    if (withRemove) form.append('removeIds', JSON.stringify(removeIds));
+    if (withRemove) {
+      form.append('removeIds', JSON.stringify(removeIds));
+      form.append('createPayments', JSON.stringify(createKeys));
+    }
     return form;
   };
 
@@ -58,6 +64,7 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
   const reset = () => {
     setPreview(null);
     setRemoveIds([]);
+    setCreateKeys([]);
   };
   const changes = preview?.operations.filter((o) => o.kind !== 'keep') ?? [];
   const same = preview?.operations.filter((o) => o.kind === 'keep').length ?? 0;
@@ -165,15 +172,25 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
 
           {payments.length > 0 && (
             <div className="grid gap-1 text-sm">
-              <p className="font-medium">Pago del resumen</p>
-              {payments.map((p) => (
-                <p
-                  key={`${p.occurredAt}-${p.amount}`}
-                  className="tabular-nums text-muted-foreground"
-                >
-                  {formatDate(p.occurredAt)} · sale de la cuenta {formatMoney(p.amount, 'ARS')}
-                </p>
-              ))}
+              <p className="font-medium">Pago del resumen sin movimiento en la cuenta</p>
+              {payments.map((p) => {
+                const key = `${p.occurredAt}|${p.amount}`;
+                return (
+                  <label
+                    key={key}
+                    className="flex items-center gap-2 tabular-nums text-muted-foreground"
+                  >
+                    <Checkbox
+                      checked={createKeys.includes(key)}
+                      onCheckedChange={(on) =>
+                        setCreateKeys((ks) => (on ? [...ks, key] : ks.filter((k) => k !== key)))
+                      }
+                    />
+                    Crear: {formatDate(p.occurredAt)} · sale de la cuenta{' '}
+                    {formatMoney(p.amount, 'ARS')}
+                  </label>
+                );
+              })}
             </div>
           )}
 

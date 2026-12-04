@@ -85,10 +85,12 @@ export function CompoundKpis({ simulation }: { simulation: CompoundInterestSimul
           <span className="tabular-nums">{simulation.effectiveAnnualRate}%</span>
         </Kpi>
         <Kpi
-          label="Intereses sin reinvertir"
-          hint="Lo que daría el plazo si retirás el interés en cada período."
+          label="Rendimiento total"
+          hint="Intereses ganados sobre el capital inicial, con reinversión. Sirve para comparar plazos de distinto monto."
         >
-          <Money amount={simulation.withoutReinvestment.totalInterest} currency={currency} signed />
+          <span className="tabular-nums">
+            {((Number(simulation.totalInterest) / Number(simulation.principal)) * 100).toFixed(2)}%
+          </span>
         </Kpi>
         <Kpi
           label="Ganancia por reinvertir"
@@ -113,15 +115,32 @@ export function CompoundCharts({ simulation }: { simulation: CompoundInterestSim
     principal: Number(simulation.principal),
   }));
 
-  // Intereses por año y su acumulado, para el gráfico de barras y la línea.
-  const years = simulation.years.reduce<{ label: string; interest: number; cumulative: number }[]>(
-    (acc, y) => {
-      const previous = acc.at(-1)?.cumulative ?? 0;
-      const interest = Number(y.interest);
-      return [...acc, { label: `Año ${y.n}`, interest, cumulative: previous + interest }];
-    },
-    [],
-  );
+  // Barras de intereses: por año si el plazo pasa de 12 meses, por mes si pasa de 1 y por día si no.
+  // La línea es el interés acumulado con reinversión hasta cada barra.
+  const granularity = simulation.months > 12 ? 'year' : simulation.months > 1 ? 'month' : 'day';
+  const bars: { label: string; interest: number; cumulative: number }[] =
+    granularity === 'year'
+      ? simulation.years.map((y) => ({
+          label: `Año ${y.n}`,
+          interest: Number(y.interest),
+          cumulative: Number(y.endCapital) - Number(simulation.principal),
+        }))
+      : granularity === 'month'
+        ? simulation.monthly.slice(1).map((m) => ({
+            label: shortDate(m.date),
+            interest: Number(m.monthInterest),
+            cumulative: Number(m.interest),
+          }))
+        : simulation.daily.slice(1).map((d) => ({
+            label: shortDate(d.date),
+            interest: Number(d.dayInterest),
+            cumulative: Number(d.interest),
+          }));
+  const barsTitle = {
+    year: 'Intereses por año y acumulados',
+    month: 'Intereses por mes y acumulados',
+    day: 'Intereses por día y acumulados',
+  }[granularity];
 
   return (
     <>
@@ -168,9 +187,9 @@ export function CompoundCharts({ simulation }: { simulation: CompoundInterestSim
           </ChartContainer>
         </ChartCard>
 
-        <ChartCard title="Intereses por año y acumulados">
+        <ChartCard title={barsTitle}>
           <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
-            <ComposedChart data={years} margin={{ left: 4, right: 4, top: 8 }}>
+            <ComposedChart data={bars} margin={{ left: 4, right: 4, top: 8 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" {...axisProps} />
               <YAxis

@@ -17,6 +17,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = 'Borrar',
+  destructive = true,
   onConfirm,
 }: {
   open: boolean;
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel?: string;
+  /** Rojo para acciones que borran. Las demás usan el botón principal. */
+  destructive?: boolean;
   onConfirm: () => Promise<unknown>;
 }) {
   const [pending, setPending] = useState(false);
@@ -56,8 +59,12 @@ export function ConfirmDialog({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <Button variant="destructive" onClick={confirm} disabled={pending}>
-            {pending ? 'Borrando…' : confirmLabel}
+          <Button
+            variant={destructive ? 'destructive' : 'default'}
+            onClick={confirm}
+            disabled={pending}
+          >
+            {pending ? 'Procesando…' : confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

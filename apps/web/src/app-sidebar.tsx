@@ -22,7 +22,7 @@ import { useEffect, useState } from 'react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
 import { TOOLS } from '@/features/tools/catalog';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   DropdownMenu,
@@ -192,11 +192,7 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
   return (
     <>
       <SidebarMenuItem>
-        <SidebarMenuButton
-          asChild
-          isActive={!!matchRoute({ to: '/accounts' })}
-          tooltip="Cuentas"
-        >
+        <SidebarMenuButton asChild isActive={!!matchRoute({ to: '/accounts' })} tooltip="Cuentas">
           <Link to="/accounts" onClick={onNavigate}>
             <NavIndicator active={!!matchRoute({ to: '/accounts' })} />
             <WalletCards />
@@ -248,7 +244,10 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
                 >
                   <NavIndicator
                     active={
-                      !!matchRoute({ to: '/accounts/$accountId', params: { accountId: account.id } })
+                      !!matchRoute({
+                        to: '/accounts/$accountId',
+                        params: { accountId: account.id },
+                      })
                     }
                   />
                   <span aria-hidden className="text-sm">
@@ -401,6 +400,7 @@ function UserMenu() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
               <Avatar className="size-8">
+                {user.avatar && <AvatarImage src={user.avatar} alt="" />}
                 <AvatarFallback className="bg-primary/15 text-primary">
                   {initials(user.name)}
                 </AvatarFallback>

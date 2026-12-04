@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { accountsQuery, cardsQuery } from '@/lib/queries';
 
 /** De dónde salió el movimiento: a mano, o el mail del banco con lo que leyó Monetro. */
 export function TransactionOrigin({ transaction }: { transaction: Transaction }) {
@@ -15,6 +16,14 @@ export function TransactionOrigin({ transaction }: { transaction: Transaction })
     enabled: fromMail,
     staleTime: Infinity,
   });
+  const { data: accounts = [] } = useQuery(accountsQuery);
+  const { data: cards = [] } = useQuery(cardsQuery);
+  const account = accounts.find((a) => a.id === transaction.accountId);
+  const card = cards.find((c) => c.id === transaction.creditCardId);
+  // Débito: va a la cuenta donde se realizó. Crédito: a la tarjeta, que pertenece a una cuenta.
+  const associated = card
+    ? `Tarjeta ${card.name}${card.lastFour ? ` …${card.lastFour}` : ''} · ${account?.name ?? 'su cuenta'}`
+    : `Débito en la cuenta ${account?.name ?? '—'}`;
 
   if (transaction.source === 'adjustment') {
     return (
@@ -55,6 +64,7 @@ export function TransactionOrigin({ transaction }: { transaction: Transaction })
           </a>
         </Button>
       </div>
+      <p className="text-xs text-muted-foreground">Asociado a: {associated}</p>
       {data.excerpt ? (
         <details className="group">
           <summary className="cursor-pointer text-xs text-muted-foreground select-none hover:text-foreground">

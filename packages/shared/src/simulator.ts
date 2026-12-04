@@ -59,6 +59,19 @@ export interface SimulatedMonth {
   interestWithoutReinvestment: string;
 }
 
+/** Un día del plazo, solo para plazos de un mes o menos. */
+export interface SimulatedDay {
+  date: string;
+  /** Días transcurridos desde el inicio. */
+  days: number;
+  /** Capital + interés, con reinversión. */
+  value: string;
+  /** Interés generado en este día, con reinversión. */
+  dayInterest: string;
+  /** Interés acumulado desde el inicio, con reinversión. */
+  interest: string;
+}
+
 export interface CompoundInterestSimulation {
   currency: Currency;
   principal: string;
@@ -81,4 +94,6 @@ export interface CompoundInterestSimulation {
   reinvestmentGain: string;
   years: SimulatedYear[];
   monthly: SimulatedMonth[];
+  /** Detalle diario: solo si el plazo es de un mes o menos (si no, vacío). */
+  daily: SimulatedDay[];
 }

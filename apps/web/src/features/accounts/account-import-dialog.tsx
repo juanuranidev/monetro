@@ -13,12 +13,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Upload } from '@/components/icons';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDateWith, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 
 const REFRESH = [
   ['accounts'],
@@ -28,6 +30,74 @@ const REFRESH = [
   ['credit-cards'],
   ['dashboard'],
 ];
+
+/** Fecha de revisión en dd/mm/yyyy, sin importar el formato elegido en Configuración. */
+const shortDate = (iso: string) => formatDateWith(iso, 'dd/mm/yyyy');
+
+/** Zona para soltar un archivo o hacer clic y elegirlo. */
+function FileDrop({
+  id,
+  label,
+  hint,
+  accept,
+  file,
+  onFile,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  accept: string;
+  file: File | null;
+  onFile: (file: File | null) => void;
+}) {
+  const [over, setOver] = useState(false);
+  return (
+    <div className="grid content-start gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <label
+        htmlFor={id}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          const dropped = e.dataTransfer.files[0];
+          if (dropped) onFile(dropped);
+        }}
+        className={cn(
+          'grid min-h-36 cursor-pointer place-items-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition-colors hover:bg-muted/40',
+          over && 'border-primary bg-primary/5',
+          file && 'border-solid',
+        )}
+      >
+        <span className="mx-auto grid size-10 place-items-center rounded-lg border bg-background">
+          <Upload className="size-5 text-muted-foreground" />
+        </span>
+        {file ? (
+          <span className="grid min-w-0 gap-0.5">
+            <span className="truncate text-sm font-medium">{file.name}</span>
+            <span className="text-xs text-muted-foreground">Hacé clic para cambiarlo</span>
+          </span>
+        ) : (
+          <span className="grid gap-0.5">
+            <span className="text-sm font-medium">Arrastrá el archivo acá</span>
+            <span className="text-xs text-muted-foreground">o hacé clic · {hint}</span>
+          </span>
+        )}
+        <input
+          id={id}
+          type="file"
+          accept={accept}
+          className="sr-only"
+          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+        />
+      </label>
+    </div>
+  );
+}
 
 /** Bancos que tienen plantilla de exportación. Hoy solo Santander. */
 const IMPORTABLE_SLUGS = ['santander'];
@@ -147,31 +217,31 @@ export function AccountImportDialog({
             {bank && (
               <div className="flex items-center gap-2 text-sm">
                 <BankLogo slug={bank.slug} name={bank.name} />
-                <span className="font-medium">{bank.name}</span>
+                <span className="font-medium">Plantillas disponibles</span>
                 <span className="text-muted-foreground">· Más bancos llegan pronto</span>
               </div>
             )}
 
-            <div className="grid gap-2">
-              <Label htmlFor="ai-statement">Resumen de cuenta (PDF, obligatorio)</Label>
-              <Input
+            <div className="grid gap-4 md:grid-cols-2">
+              <FileDrop
                 id="ai-statement"
-                type="file"
+                label="Resumen de cuenta"
+                hint="PDF · obligatorio"
                 accept=".pdf,application/pdf"
-                onChange={(e) => {
-                  setStatement(e.target.files?.[0] ?? null);
+                file={statement}
+                onFile={(f) => {
+                  setStatement(f);
                   setPreview(null);
                 }}
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="ai-movements">Movimientos (Excel, opcional)</Label>
-              <Input
+              <FileDrop
                 id="ai-movements"
-                type="file"
+                label="Movimientos"
+                hint="Excel (.xlsx) · opcional"
                 accept=".xlsx"
-                onChange={(e) => {
-                  setMovements(e.target.files?.[0] ?? null);
+                file={movements}
+                onFile={(f) => {
+                  setMovements(f);
                   setPreview(null);
                 }}
               />
@@ -187,7 +257,7 @@ export function AccountImportDialog({
                   disabled={!statement || !bank || look.isPending}
                   onClick={() => load({ target: NEW_ACCOUNT, selected: undefined })}
                 >
-                  {look.isPending ? 'Leyendo…' : 'Ver qué se va a crear'}
+                  {look.isPending ? 'Leyendo…' : 'Revisar datos'}
                 </Button>
               </div>
             </DialogFooter>
@@ -250,156 +320,180 @@ export function AccountImportDialog({
               )}
             </section>
 
-            <section className="grid gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">
-                  Movimientos: {preview.counts.movementsToCreate} a crear
-                  {preview.counts.movementsSkipped > 0 && (
-                    <span className="text-muted-foreground">
-                      {' '}
-                      · {preview.counts.movementsSkipped} sin importar
-                    </span>
-                  )}
-                </h3>
-                {selectable.length > 0 && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <Switch
-                      size="sm"
-                      checked={allSelected}
-                      disabled={look.isPending}
-                      onCheckedChange={(on) =>
-                        load(choice({ selected: on ? selectable.map((m) => m.index) : [] }))
-                      }
-                    />
-                    Incluir todos
-                  </label>
-                )}
-              </div>
-              {preview.movements.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No subiste movimientos: solo se crea la cuenta y sus plazos.
-                </p>
-              ) : (
-                <div className="max-h-80 overflow-auto rounded-lg border">
-                  <table className="w-full min-w-[30rem] text-xs sm:text-sm">
-                    <thead className="sticky top-0 z-10 bg-popover text-left text-muted-foreground">
-                      <tr>
-                        <th className="w-8 p-2" />
-                        <th className="p-2 font-normal">Fecha</th>
-                        <th className="p-2 font-normal">Descripción</th>
-                        <th className="p-2 text-right font-normal">Monto</th>
-                        <th className="p-2 font-normal">Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {preview.movements.map((m) => {
-                        const isOn = selected.includes(m.index);
-                        const label = m.coveredByFixedDeposit
-                          ? 'Lo crea el plazo fijo'
-                          : m.duplicate
-                            ? 'Ya existe'
-                            : isOn
-                              ? 'Se importa'
-                              : 'No se importa';
-                        return (
-                          <tr
-                            key={m.index}
-                            className={`border-t ${isOn ? '' : 'text-muted-foreground'}`}
-                          >
-                            <td className="p-2">
-                              <Checkbox
-                                aria-label={`Importar ${m.description}`}
-                                checked={isOn}
-                                disabled={!m.selectable || look.isPending}
-                                onCheckedChange={(on) => {
-                                  const next = on
-                                    ? [...selected, m.index]
-                                    : selected.filter((i) => i !== m.index);
-                                  load(choice({ selected: next }));
-                                }}
-                              />
-                            </td>
-                            <td className="p-2 whitespace-nowrap">{formatDate(m.date)}</td>
-                            <td className="p-2">{m.description}</td>
-                            <td
-                              className={`p-2 text-right whitespace-nowrap tabular-nums ${m.type === 'income' ? 'text-positive' : 'text-negative'}`}
-                            >
-                              {m.type === 'income' ? '+' : '−'}
-                              {formatMoney(m.amount, 'ARS')}
-                            </td>
-                            <td className="p-2 whitespace-nowrap">{label}</td>
+            <Tabs defaultValue="movements" className="grid gap-3">
+              <TabsList className="h-auto flex-wrap justify-start">
+                <TabsTrigger value="movements">
+                  Movimientos · {preview.counts.movementsToCreate}
+                </TabsTrigger>
+                <TabsTrigger value="fixed">
+                  Plazos fijos · {preview.counts.fixedDepositsToCreate}
+                </TabsTrigger>
+                {preview.cards.map((card) => (
+                  <TabsTrigger key={card.lastFour} value={`card-${card.lastFour}`}>
+                    Tarjeta …{card.lastFour}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+
+              <TabsContent value="movements">
+                <section className="grid gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium">
+                      Movimientos: {preview.counts.movementsToCreate} a crear
+                      {preview.counts.movementsSkipped > 0 && (
+                        <span className="text-muted-foreground">
+                          {' '}
+                          · {preview.counts.movementsSkipped} sin importar
+                        </span>
+                      )}
+                    </h3>
+                    {selectable.length > 0 && (
+                      <label className="flex items-center gap-2 text-sm">
+                        <Switch
+                          size="sm"
+                          checked={allSelected}
+                          disabled={look.isPending}
+                          onCheckedChange={(on) =>
+                            load(choice({ selected: on ? selectable.map((m) => m.index) : [] }))
+                          }
+                        />
+                        Incluir todos
+                      </label>
+                    )}
+                  </div>
+                  {preview.movements.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No subiste movimientos: solo se crea la cuenta y sus plazos.
+                    </p>
+                  ) : (
+                    <div className="max-h-80 overflow-auto rounded-lg border">
+                      <table className="w-full min-w-[30rem] text-xs sm:text-sm">
+                        <thead className="sticky top-0 z-10 bg-popover text-left text-muted-foreground">
+                          <tr>
+                            <th className="w-8 p-2" />
+                            <th className="p-2 font-normal">Fecha</th>
+                            <th className="p-2 font-normal">Descripción</th>
+                            <th className="p-2 text-right font-normal">Monto</th>
+                            <th className="p-2 font-normal">Estado</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+                        </thead>
+                        <tbody>
+                          {preview.movements.map((m) => {
+                            const isOn = selected.includes(m.index);
+                            const label = m.coveredByFixedDeposit
+                              ? 'Lo crea el plazo fijo'
+                              : m.duplicate
+                                ? 'Ya existe'
+                                : isOn
+                                  ? 'Se importa'
+                                  : 'No se importa';
+                            return (
+                              <tr
+                                key={m.index}
+                                className={`border-t ${isOn ? '' : 'text-muted-foreground'}`}
+                              >
+                                <td className="p-2">
+                                  <Checkbox
+                                    aria-label={`Importar ${m.description}`}
+                                    checked={isOn}
+                                    disabled={!m.selectable || look.isPending}
+                                    onCheckedChange={(on) => {
+                                      const next = on
+                                        ? [...selected, m.index]
+                                        : selected.filter((i) => i !== m.index);
+                                      load(choice({ selected: next }));
+                                    }}
+                                  />
+                                </td>
+                                <td className="p-2 whitespace-nowrap">{shortDate(m.date)}</td>
+                                <td className="p-2">{m.description}</td>
+                                <td
+                                  className={`p-2 text-right whitespace-nowrap tabular-nums ${m.type === 'income' ? 'text-positive' : 'text-negative'}`}
+                                >
+                                  {m.type === 'income' ? '+' : '−'}
+                                  {formatMoney(m.amount, 'ARS')}
+                                </td>
+                                <td className="p-2 whitespace-nowrap">{label}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </TabsContent>
 
-            <section className="grid gap-2">
-              <h3 className="text-sm font-medium">
-                Plazos fijos: {preview.counts.fixedDepositsToCreate} a crear
-                {preview.counts.fixedDepositsSkipped > 0 && (
-                  <span className="text-muted-foreground">
-                    {' '}
-                    · {preview.counts.fixedDepositsSkipped} ya cargados
-                  </span>
-                )}
-              </h3>
-              {preview.fixedDeposits.length === 0 ? (
-                <p className="text-sm text-muted-foreground">El resumen no trae plazos fijos.</p>
-              ) : (
-                <ul className="grid gap-1.5">
-                  {preview.fixedDeposits.map((fd) => (
-                    <li
-                      key={fd.number}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs sm:text-sm"
-                    >
-                      <span>
-                        {formatDate(fd.startDate)} → {formatDate(fd.maturityDate)} · TNA{' '}
-                        {Number(fd.tna)}%
-                      </span>
-                      <span className="tabular-nums">{formatMoney(fd.principal, 'ARS')}</span>
+              <TabsContent value="fixed">
+                <section className="grid gap-2">
+                  <h3 className="text-sm font-medium">
+                    Plazos fijos: {preview.counts.fixedDepositsToCreate} a crear
+                    {preview.counts.fixedDepositsSkipped > 0 && (
                       <span className="text-muted-foreground">
-                        {fd.duplicate ? 'Ya cargado' : 'Se crea'}
+                        {' '}
+                        · {preview.counts.fixedDepositsSkipped} ya cargados
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+                    )}
+                  </h3>
+                  {preview.fixedDeposits.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      El resumen no trae plazos fijos.
+                    </p>
+                  ) : (
+                    <ul className="grid gap-1.5">
+                      {preview.fixedDeposits.map((fd) => (
+                        <li
+                          key={fd.number}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs sm:text-sm"
+                        >
+                          <span>
+                            {shortDate(fd.startDate)} → {shortDate(fd.maturityDate)} · TNA{' '}
+                            {Number(fd.tna)}%
+                          </span>
+                          <span className="tabular-nums">{formatMoney(fd.principal, 'ARS')}</span>
+                          <span className="text-muted-foreground">
+                            {fd.duplicate ? 'Ya cargado' : 'Se crea'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </TabsContent>
 
-            {preview.cards.map((card) => (
-              <section key={card.lastFour} className="grid gap-2">
-                <h3 className="text-sm font-medium">
-                  Tarjeta {LABELS.cardBrand[card.brand]} {LABELS.cardLevel[card.level]} …
-                  {card.lastFour}
-                  <span className="text-muted-foreground">
-                    {card.existingId
-                      ? ' · Ya existe: no se toca ni se cargan sus consumos'
-                      : ` · Se crea con ${card.consumptions.length} consumos`}
-                  </span>
-                </h3>
-                {card.consumptions.length > 0 && (
-                  <ul className="grid max-h-60 gap-1 overflow-auto text-xs sm:text-sm">
-                    {card.consumptions.map((c, i) => (
-                      <li
-                        key={i}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5"
-                      >
-                        <span>
-                          {formatDate(c.date)} · {c.description}
-                        </span>
-                        <span className="text-negative tabular-nums">
-                          −{formatMoney(c.amount, c.currency)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            ))}
+              {preview.cards.map((card) => (
+                <TabsContent key={card.lastFour} value={`card-${card.lastFour}`}>
+                  <section className="grid gap-2">
+                    <h3 className="text-sm font-medium">
+                      Tarjeta {LABELS.cardBrand[card.brand]} {LABELS.cardLevel[card.level]} …
+                      {card.lastFour}
+                      <span className="text-muted-foreground">
+                        {card.existingId
+                          ? ' · Ya existe: no se toca ni se cargan sus consumos'
+                          : ` · Se crea con ${card.consumptions.length} consumos`}
+                      </span>
+                    </h3>
+                    {card.consumptions.length > 0 && (
+                      <ul className="grid max-h-60 gap-1 overflow-auto text-xs sm:text-sm">
+                        {card.consumptions.map((c, i) => (
+                          <li
+                            key={i}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5"
+                          >
+                            <span>
+                              {shortDate(c.date)} · {c.description}
+                            </span>
+                            <span className="text-negative tabular-nums">
+                              −{formatMoney(c.amount, c.currency)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                </TabsContent>
+              ))}
+            </Tabs>
 
             <section className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">Estado de los movimientos:</span>
@@ -444,7 +538,7 @@ export function AccountImportDialog({
                   disabled={apply.isPending || look.isPending}
                   onClick={() => apply.mutate(choice({}), { onSuccess: () => close(false) })}
                 >
-                  {apply.isPending ? 'Importando…' : 'Confirmar e importar'}
+                  {apply.isPending ? 'Importando…' : 'Importar'}
                 </Button>
               </div>
             </DialogFooter>

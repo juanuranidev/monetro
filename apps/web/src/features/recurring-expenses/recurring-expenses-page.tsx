@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Money } from '@/components/money';
 import { MonthPicker } from '@/components/month-picker';
+import { formatMoney } from '@/lib/format';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -71,6 +72,7 @@ export function RecurringExpensesPage() {
   const { data: categories = [] } = useQuery(categoriesQuery);
   const [toDelete, setToDelete] = useState<RecurringExpense | null>(null);
   const [toUnpay, setToUnpay] = useState<RecurringOccurrence | null>(null);
+  const [toPay, setToPay] = useState<RecurringOccurrence | null>(null);
 
   const remove = useApiMutation(
     (id: string) => api(`/recurring-expenses/${id}`, { method: 'DELETE' }),
@@ -218,7 +220,7 @@ export function RecurringExpensesPage() {
                         occurrence={o}
                         account={expense ? accountName.get(expense.accountId) : undefined}
                         categoryLabel={category ? `${category.emoji} ${category.name}` : null}
-                        onQuickPay={() => quickPay.mutate(o.id)}
+                        onQuickPay={() => setToPay(o)}
                         onPayOther={() =>
                           openDialog({ kind: 'recurring-payment', occurrence: o, mode: 'create' })
                         }
@@ -256,6 +258,23 @@ export function RecurringExpensesPage() {
         description="Deja de aparecer en todos los meses. Los movimientos que ya registraste no se tocan."
         confirmLabel="Eliminar"
         onConfirm={() => (toDelete ? remove.mutateAsync(toDelete.id) : Promise.resolve())}
+      />
+      <ConfirmDialog
+        open={!!toPay}
+        onOpenChange={(open) => !open && setToPay(null)}
+        title={`Pagar "${toPay?.name ?? ''}"`}
+        description={
+          toPay
+            ? `Se crea un movimiento de gasto por ${formatMoney(toPay.amount, toPay.currency)}${
+                byId.get(toPay.recurringExpenseId)
+                  ? ` en ${accountName.get(byId.get(toPay.recurringExpenseId)!.accountId)?.name ?? 'su cuenta'}`
+                  : ''
+              }, y el vencimiento queda pagado. Si el monto o la fecha cambian, usá "Pagar con otro monto o fecha".`
+            : ''
+        }
+        confirmLabel="Pagar"
+        destructive={false}
+        onConfirm={() => (toPay ? quickPay.mutateAsync(toPay.id) : Promise.resolve())}
       />
       <ConfirmDialog
         open={!!toUnpay}

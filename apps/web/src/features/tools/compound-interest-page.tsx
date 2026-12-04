@@ -89,8 +89,8 @@ function CompoundInterestCalculator() {
     placeholderData: keepPreviousData,
   });
 
-  // Partir de un plazo fijo cargado: copia moneda, capital, TNA e inicio. El plazo se pasa a meses y
-  // la frecuencia a veces por año (un plazo de 30 días equivale a 12 veces por año).
+  // Partir de un plazo fijo cargado: copia moneda, capital, TNA e inicio. El plazo se pasa a meses. La
+  // frecuencia de capitalización no sale del plazo: es una decisión de la simulación (la del usuario).
   const applyDeposit = (id: string | null) => {
     setSourceId(id);
     const deposit = deposits.find((d) => d.id === id);
@@ -102,7 +102,6 @@ function CompoundInterestCalculator() {
     form.setValue('tna', amountInput(deposit.tna), opts);
     form.setValue('startDate', deposit.startDate, opts);
     form.setValue('months', Math.max(1, Math.round((days / 365) * 12)), opts);
-    form.setValue('timesPerYear', Math.min(365, Math.max(1, Math.round(365 / days))), opts);
   };
 
   return (

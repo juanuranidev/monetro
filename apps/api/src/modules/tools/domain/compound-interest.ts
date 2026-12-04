@@ -1,6 +1,7 @@
 import {
   type CompoundInterestSimulation,
   type Currency,
+  type SimulatedDay,
   type SimulatedMonth,
   type SimulatedYear,
 } from '@monetro/shared';
@@ -30,6 +31,11 @@ export const addMonths = (date: string, months: number) => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${year}-${pad(month + 1)}-${pad(Math.min(day, lastDay))}`;
 };
+
+const DAY_MS = 86_400_000;
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
 
 const money = (d: Decimal) => d.toFixed(2);
 
@@ -94,6 +100,25 @@ export const simulateCompoundInterest = (
     previous = value;
   }
 
+  // Un plazo de un mes o menos también se muestra por día. La fracción de mes se mide contra el total
+  // de días, así el último día coincide con el valor final.
+  const daily: SimulatedDay[] = [];
+  if (M <= 1) {
+    const totalDays = (Date.parse(addMonths(startDate, M)) - Date.parse(startDate)) / DAY_MS;
+    let previousValue = principal;
+    for (let d = 0; d <= totalDays; d++) {
+      const value = valueAt((d / totalDays) * M);
+      daily.push({
+        date: addDays(startDate, d),
+        days: d,
+        value: money(value),
+        dayInterest: money(value.minus(previousValue)),
+        interest: money(value.minus(principal)),
+      });
+      previousValue = value;
+    }
+  }
+
   const finalValue = valueAt(M);
   const noReinvestFinal = withoutAt(M);
   const effectiveRate = new Decimal(1).plus(periodRate).pow(n).minus(1).times(100);
@@ -116,5 +141,6 @@ export const simulateCompoundInterest = (
     reinvestmentGain: money(finalValue.minus(noReinvestFinal)),
     years,
     monthly,
+    daily,
   };
 };

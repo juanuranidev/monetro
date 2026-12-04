@@ -13,6 +13,7 @@ import {
   LABELS,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { LayoutGrid, Pencil, Plus, RotateCcw, WalletCards } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState, PageHeader } from '@/components/page-header';
@@ -26,7 +27,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import {
   accountsQuery,
@@ -46,7 +46,6 @@ import {
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function DashboardPage() {
-  const openDialog = useOpenDialog();
   const [preset, setPreset] = useState<RangePreset>('month');
   const [range, setRange] = useState<DateRange>(() => presetRange('month'));
   const [draft, setDraft] = useState<DashboardLayout | null>(null);
@@ -72,8 +71,10 @@ export function DashboardPage() {
           title="Empezá creando una cuenta"
           description="Con una cuenta ya podés cargar gastos e ingresos y ver acá cómo venís."
           action={
-            <Button onClick={() => openDialog({ kind: 'account' })}>
-              <Plus /> Nueva cuenta
+            <Button asChild>
+              <Link to="/accounts">
+                <Plus /> Ir a Cuentas
+              </Link>
             </Button>
           }
         />
