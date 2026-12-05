@@ -14,7 +14,7 @@ export const TUTORIAL_KEYS = [
   'herramientas',
   'interes-compuesto',
   'configuracion',
-  'importacion',
+  'santander',
 ] as const;
 export const tutorialKeySchema = z.enum(TUTORIAL_KEYS);
 export type TutorialKey = z.infer<typeof tutorialKeySchema>;

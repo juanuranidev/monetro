@@ -23,6 +23,7 @@ import { BANK_LOGO_SLUG, LOGO_TILE, METHOD_LABEL } from './integration-meta';
 import { ReadList, Section, StepList } from './integration-parts';
 import { ImportRow, MailboxRow } from './mail-rows';
 import { useMailSyncs } from './use-mail-syncs';
+import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 type Tone = 'positive' | 'warning' | 'neutral';
 
@@ -60,6 +61,7 @@ export function SantanderDetail({ info }: { info: IntegrationInfo }) {
 
   return (
     <div className="grid gap-4">
+      <PageTutorial tutorial="santander" />
       <header className="flex flex-wrap items-start gap-4">
         <BankLogo slug={BANK_LOGO_SLUG[info.slug]} name={info.name} className={LOGO_TILE} />
         <div className="grid min-w-0 flex-1 gap-2">
@@ -97,7 +99,7 @@ export function SantanderDetail({ info }: { info: IntegrationInfo }) {
         </div>
       </Section>
 
-      <Section title="Casillas">
+      <Section title="Casillas" tutorial="mail-card">
         {mail.isPending ? (
           <Skeleton className="h-16 rounded-xl" />
         ) : !connected ? (
@@ -142,6 +144,7 @@ export function SantanderDetail({ info }: { info: IntegrationInfo }) {
             <span className="text-sm font-medium">Cuando llega un aviso</span>
             <ToggleGroup
               type="single"
+              data-tutorial="mail-mode"
               variant="outline"
               value={settings?.importMode}
               onValueChange={(v) =>
@@ -167,7 +170,7 @@ export function SantanderDetail({ info }: { info: IntegrationInfo }) {
         )}
       </Section>
 
-      <Section title="Historial de mails">
+      <Section title="Historial de mails" tutorial="santander-history">
         {history.length === 0 ? (
           <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
             Todavía no se procesó ningún aviso de este banco.

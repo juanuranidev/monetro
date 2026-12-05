@@ -4,14 +4,17 @@ import { Check } from '@/components/icons';
 export function Section({
   id,
   title,
+  tutorial,
   children,
 }: {
   id?: string;
   title: string;
+  /** `data-tutorial` del bloque, para que el tutorial de la pantalla lo señale. */
+  tutorial?: string;
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="grid scroll-mt-24 gap-2">
+    <section id={id} data-tutorial={tutorial} className="grid scroll-mt-24 gap-2">
       <h3 className="mt-6 text-label">{title}</h3>
       {children}
     </section>

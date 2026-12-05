@@ -33,6 +33,7 @@ Desarrollo:
 - Cuentas y categorías tienen emoji (`EmojiPicker` con una lista curada, sin descargas externas).
 - Altas y ediciones abren un diálogo global (`useOpenDialog`), que se usa desde las páginas, la sidebar y el buscador.
 - Íconos: Tabler (`@tabler/icons-react`, MIT), reexportados desde `apps/web/src/components/icons.ts`. Radio base 8 px.
+- Integraciones: una card por entidad con su etiqueta visible («Se conecta por aplicación», «Se conecta por mail» o «Próximamente»). Cada detalle tiene «Cómo se conecta», «Qué lee» y «Qué no lee», desde el catálogo `INTEGRATIONS` de `@monetro/shared`.
 - Valores exactos de color, tipografía, espaciado, radios y motion, y la lista de patrones prohibidos: `apps/web/DESIGN.md`.
 
 ## Casos de uso del MVP
@@ -48,7 +49,7 @@ Desarrollo:
 | Reglas | Condiciones + acciones, con prioridad configurable y aplicables a las transacciones que ya existen (ver Reglas). |
 | Tipos de transacción | `income` / `expense`. |
 | Transacciones | CRUD completo, con borrado. Origen: `manual` o `email`. Estado: `confirmed` o `pending_review`. |
-| Importación por mail | IMAP + contraseña de aplicación de Gmail. Polling periódico, filtro por remitente de Santander, parser por plantilla y aplicación de reglas. Deduplicación por `Message-ID`. |
+| Integraciones | Configuración → Integraciones: una pantalla por entidad (`/settings/integrations/:slug`). Banco Santander se conecta por mail; Mercado Pago, por aplicación; Galicia figura como próximamente. Importación por mail (IMAP + contraseña de aplicación de Gmail). Polling periódico, filtro por remitente de Santander, parser por plantilla y aplicación de reglas. Deduplicación por `Message-ID`. |
 | Dashboard | Cards reordenables y redimensionables. Filtros globales: moneda y rango de fechas. |
 | Administración | Solo un seed interno de catálogos al arrancar. Nunca como endpoint. |
 
@@ -123,6 +124,7 @@ Desarrollo:
 
 ## Importación por mail
 
+- Santander se conecta por mail: su pantalla es `/settings/integrations/santander` (casillas, modo de importación, historial de mails). La pestaña «Importación por mail» se quitó; `?tab=importacion` redirige a esa pantalla.
 - Módulo `mail-ingestion`: casillas Gmail (`imap.gmail.com:993`) con contraseña de aplicación cifrada (`common/crypto.ts`, AES-256-GCM con `ENCRYPTION_KEY`). Al conectar se prueba el login antes de guardar.
 - pg-boss (`jobs/jobs.module.ts`, esquema `pgboss`): cron `poll-mailboxes` cada 5 min encola `poll-mailbox` por casilla (política `stately`: nunca dos a la vez de la misma). Con `JOBS_ENABLED=false` (tests) no arranca y "Revisar ahora" sincroniza en el momento.
 - Primera sincronización: últimos 30 días. Se buscan solo los remitentes de las plantillas registradas.
@@ -133,7 +135,7 @@ Desarrollo:
 
 ## Integración Mercado Pago
 
-- Módulo `mercadopago` (`apps/api/src/modules/mercadopago`). Pestaña **Integraciones** en Configuración: Gmail, Mercado Pago y Galicia (próximamente). El asistente explica la instalación con dos caminos: "Lo hago yo" y "Que lo haga Claude".
+- Módulo `mercadopago` (`apps/api/src/modules/mercadopago`). Se conecta por aplicación, no por mail: su pantalla es `/settings/integrations/mercado-pago` (Configuración → Integraciones). El asistente explica la instalación con dos caminos: "Lo hago yo" y "Que lo haga Claude".
 - La persona pega el Access Token de **producción** de su propia app (`APP_USR-`) y su saldo actual. El token se guarda cifrado (`common/crypto.ts`) y solo se usa para leer. Solo cuentas de Argentina (`site_id` MLA).
 - Monetro crea la cuenta "Mercado Pago" (banco del catálogo, ARS) y trae los últimos 90 días. Sync cada 15 min con pg-boss (`poll-mercadopago`). Deduplica por `paymentId` en `mercadopago_payments`, reservando antes de crear el movimiento.
 - Trae pagos donde cobra y donde paga (`collector.id` y `payer.id`), unidos por id. `classifyPayment` (`domain/classify.ts`) decide, en orden: (1) no aprobado → ignorar; (2) moneda distinta de ARS → ignorar; (3) cobro propio a sí mismo → ingreso excluido de estadísticas; (4) cobro recibido → ingreso; (5) pago con saldo o débito → gasto; (6) pago con otro medio → ignorar (no sale del saldo de Mercado Pago); (7) lo demás → ignorar.

@@ -291,19 +291,19 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
     steps: [
       {
         target: 'settings-tabs',
-        title: 'Perfil, preferencias e importación',
-        body: 'Perfil tiene tu nombre y tu foto. Preferencias tiene cómo se muestran los montos y el botón para volver a ver los tutoriales. Importación por mail configura cómo entran los avisos del banco.',
+        title: 'Perfil, preferencias e integraciones',
+        body: 'Perfil tiene tu nombre y tu foto. Preferencias tiene cómo se muestran los montos y el botón para volver a ver los tutoriales. Integraciones tiene un bloque por banco o aplicación que carga movimientos: Mercado Pago se conecta con su aplicación y Banco Santander con tu Gmail.',
         example: 'Cambiá tu nombre o subí una foto de hasta 2 MB.',
       },
     ],
   },
-  importacion: {
-    screen: 'Importación por mail',
+  santander: {
+    screen: 'Banco Santander',
     steps: [
       {
         target: 'mail-card',
         title: 'Qué hace',
-        body: 'Revisa tu casilla de Gmail cada 5 minutos y busca los avisos de Banco Santander: consumos con tarjeta y transferencias. Se conecta con una contraseña de aplicación de Gmail, no con tu clave normal.',
+        body: 'Revisa tu casilla de Gmail cada 5 minutos y busca los avisos de Banco Santander: consumos con tarjeta, anulaciones y transferencias enviadas. Se conecta con una contraseña de aplicación de Gmail, no con tu clave normal.',
         example: 'Generá la clave en myaccount.google.com/apppasswords y pegala en el formulario.',
       },
       {
@@ -317,6 +317,12 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
         title: 'Revisar ahora',
         body: 'Pide una revisión en el momento, sin esperar los 5 minutos. El botón aparece en cada casilla que conectes.',
         example: 'Acabás de pagar algo y querés verlo ya.',
+      },
+      {
+        target: 'santander-history',
+        title: 'Historial de mails',
+        body: 'Cada aviso procesado queda acá con su estado y el motivo. Los que fallaron o quedaron sin tarjeta o cuenta se pueden reprocesar, asignar o descartar.',
+        example: 'Un aviso pendiente de asignar lo elegís a qué tarjeta o cuenta pertenece.',
       },
     ],
   },
@@ -345,6 +351,6 @@ export const TUTORIAL_INTROS: Record<TutorialKey, string> = {
   'interes-compuesto':
     'Simulá cuánto crece un capital con interés compuesto. Cambiá los datos y el resultado se recalcula al momento.',
   configuracion:
-    'Tu perfil, tus preferencias y cómo se importan los movimientos. Cada cambio se guarda al confirmarlo.',
-  importacion: 'Conectá tu casilla de Gmail para que Monetro cargue solos los avisos de Santander.',
+    'Tu perfil, tus preferencias y tus integraciones bancarias. Cada cambio se guarda al confirmarlo.',
+  santander: 'Conectá tu casilla de Gmail para que Monetro cargue solos los avisos de Banco Santander.',
 };
