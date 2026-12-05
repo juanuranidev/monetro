@@ -81,30 +81,6 @@ export const assignImportSchema = z.object({
 });
 export type AssignImportInput = z.input<typeof assignImportSchema>;
 
-/**
- * Bancos y tipos de aviso que la app lee. `supported: false` = todavía no hay plantilla
- * (se muestra como próximamente, nunca como soportado). Los pendientes salen de CLAUDE.md.
- */
-export const MAIL_BANKS = [
-  {
-    name: 'Banco Santander',
-    supported: true,
-    notices: [
-      { kind: 'Consumo con tarjeta de crédito', supported: true },
-      { kind: 'Anulación de consumo', supported: true },
-      { kind: 'Consumo con tarjeta de débito', supported: false },
-      { kind: 'Transferencia enviada', supported: true },
-      { kind: 'Transferencia recibida', supported: false },
-      { kind: 'Pago de tarjeta', supported: false },
-    ],
-  },
-  { name: 'Otros bancos', supported: false, notices: [] },
-] as const satisfies readonly {
-  name: string;
-  supported: boolean;
-  notices: readonly { kind: string; supported: boolean }[];
-}[];
-
 /** Casilla vista desde el estado de la integración: sin contraseña. */
 export interface MailboxStatus {
   id: string;

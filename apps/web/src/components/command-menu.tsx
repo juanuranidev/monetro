@@ -117,7 +117,7 @@ const PAGES = [
   },
   { label: 'Categorías', to: '/categories', icon: <Tags /> },
   { label: 'Reglas', to: '/rules', icon: <Workflow /> },
-  { label: 'Configuración e importación por mail', to: '/settings', icon: <Settings /> },
+  { label: 'Integraciones bancarias', to: '/settings/integrations', icon: <Settings /> },
 ] as const;
 
 /** Buscador global (Ctrl/⌘ + K): navegar, crear cosas y cambiar el tema. */

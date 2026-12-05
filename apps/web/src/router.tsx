@@ -122,6 +122,7 @@ const rulesRoute = createRoute({
  * La tab de Configuración vive en la URL (?tab=). Al pasar a una ruta hija (Integraciones) el padre se
  * remonta, así que el estado local se perdería; en la URL sobrevive y se puede compartir.
  */
+// 'importacion' era la pestaña que se quitó: su URL vieja va al detalle de Santander (beforeLoad).
 const SETTINGS_TAB_SEARCH = ['preferencias', 'importacion'] as const;
 
 const settingsRoute = createRoute({
@@ -132,6 +133,14 @@ const settingsRoute = createRoute({
   ): { tab?: (typeof SETTINGS_TAB_SEARCH)[number] } => ({
     tab: SETTINGS_TAB_SEARCH.find((tab) => tab === search.tab),
   }),
+  beforeLoad: ({ search }) => {
+    if (search.tab === 'importacion')
+      throw redirect({
+        to: '/settings/integrations/$slug',
+        params: { slug: 'santander' },
+        replace: true,
+      });
+  },
   component: SettingsPage,
 });
 

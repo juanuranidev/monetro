@@ -1,10 +1,8 @@
 import { Outlet, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { PageHeader } from '@/components/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { MailImportTab } from './mail-import-tab';
 import { PreferencesTab } from './preferences-card';
 import { ProfileTab } from './profile-tab';
-import { useMailSyncs } from './use-mail-syncs';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 export function SettingsPage() {
@@ -23,10 +21,9 @@ export function SettingsPage() {
     }
     navigate({
       to: '/settings',
-      search: { tab: value === 'preferencias' || value === 'importacion' ? value : undefined },
+      search: { tab: value === 'preferencias' ? value : undefined },
     });
   };
-  const mail = useMailSyncs();
 
   return (
     <>
@@ -44,7 +41,6 @@ export function SettingsPage() {
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
           <TabsTrigger value="preferencias">Preferencias</TabsTrigger>
           <TabsTrigger value="integraciones">Integraciones</TabsTrigger>
-          <TabsTrigger value="importacion">Importación por mail</TabsTrigger>
         </TabsList>
         {onIntegrations ? (
           <Outlet />
@@ -57,17 +53,6 @@ export function SettingsPage() {
             </TabsContent>
             <TabsContent value="preferencias">
               <PreferencesTab />
-            </TabsContent>
-            <TabsContent value="importacion">
-              <MailImportTab
-                mailboxes={mail.mailboxes}
-                isPending={mail.isPending}
-                accounts={mail.accounts}
-                imports={mail.imports}
-                syncs={mail.syncs}
-                onStartSync={mail.startSync}
-                onDropSync={mail.dropSync}
-              />
             </TabsContent>
           </>
         )}
