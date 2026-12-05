@@ -6,9 +6,11 @@ import { cn } from 'cn';
  * de 20 px que la inicial, sin chip extra. `color` es el color del banco, que se usa para la inicial
  * cuando no hay logo.
  */
-const BANK_LOGOS: Record<string, { src: string; color: string }> = {
+const BANK_LOGOS: Record<string, { src?: string; color: string }> = {
   santander: { src: '/logos/santander.webp', color: '#EC0000' },
   galicia: { src: '/logos/galicia.png', color: '#FF7A00' },
+  // Sin isotipo: se muestra la inicial en su color.
+  mercadopago: { color: '#009EE3' },
 };
 
 /**
@@ -27,7 +29,7 @@ export function BankLogo({
   const logo = slug ? BANK_LOGOS[slug] : undefined;
   const [failed, setFailed] = useState(false);
 
-  if (logo && !failed) {
+  if (logo?.src && !failed) {
     return (
       <span
         aria-hidden

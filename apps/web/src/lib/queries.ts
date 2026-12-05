@@ -16,6 +16,7 @@ import type {
   RecurringOccurrence,
   RecurringPaymentSuggestion,
   ListTransactionsQuery,
+  MercadoPagoConnection,
   Rule,
   TransactionPage,
   UserSettings,
@@ -151,6 +152,14 @@ export const mailboxesQuery = queryOptions({
   queryKey: ['mailboxes'],
   queryFn: () => api<Mailbox[]>('/mail/mailboxes'),
   // Mientras se sincroniza, el estado cambia solo: se refresca seguido.
+  refetchInterval: 15_000,
+});
+
+export const mercadopagoQuery = queryOptions({
+  queryKey: ['mercadopago'],
+  // Sin conexión la API responde sin cuerpo (api() lo devuelve undefined): se guarda como null.
+  queryFn: async () =>
+    (await api<MercadoPagoConnection | undefined>('/mercadopago/connection')) ?? null,
   refetchInterval: 15_000,
 });
 

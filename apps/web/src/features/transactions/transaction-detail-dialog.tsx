@@ -21,6 +21,7 @@ const SOURCE_LABELS = {
   email: 'Mail del banco',
   adjustment: 'Ajuste de saldo',
   statement: 'Resumen de tarjeta',
+  mercadopago: 'Mercado Pago',
 };
 
 /**

@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { accountsQuery, importsQuery, mailboxesQuery } from '@/lib/queries';
 import { toast } from 'sonner';
 import { MailImportTab, type SyncBaseline } from './mail-import-tab';
+import { IntegrationsTab } from './integrations-tab';
 import { PreferencesTab } from './preferences-card';
 import { ProfileTab } from './profile-tab';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
@@ -14,6 +15,7 @@ const SYNC_TIMEOUT_MS = 2 * 60_000;
 
 export function SettingsPage() {
   const [syncs, setSyncs] = useState<Record<string, SyncBaseline>>({});
+  const [tab, setTab] = useState('perfil');
   // Con una revisión en curso, la casilla se refresca cada 2 s para ver el resultado.
   const { data: mailboxes = [], isPending } = useQuery({
     ...mailboxesQuery,
@@ -57,12 +59,13 @@ export function SettingsPage() {
       <PageTutorial tutorial="configuracion" />
       <PageHeader
         title="Configuración"
-        description="Tu perfil y cómo Monetro carga los movimientos que llegan por mail."
+        description="Tu perfil, tus preferencias y cómo Monetro carga tus movimientos"
       />
-      <Tabs defaultValue="perfil" className="max-w-4xl gap-6">
+      <Tabs value={tab} onValueChange={setTab} className="max-w-4xl gap-6">
         <TabsList data-tutorial="settings-tabs">
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
           <TabsTrigger value="preferencias">Preferencias</TabsTrigger>
+          <TabsTrigger value="integraciones">Integraciones</TabsTrigger>
           <TabsTrigger value="importacion">Importación por mail</TabsTrigger>
         </TabsList>
         <TabsContent value="perfil">
@@ -72,6 +75,9 @@ export function SettingsPage() {
         </TabsContent>
         <TabsContent value="preferencias">
           <PreferencesTab />
+        </TabsContent>
+        <TabsContent value="integraciones">
+          <IntegrationsTab onOpenMail={() => setTab('importacion')} />
         </TabsContent>
         <TabsContent value="importacion">
           <MailImportTab
