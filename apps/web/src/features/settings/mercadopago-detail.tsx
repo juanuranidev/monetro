@@ -585,10 +585,10 @@ export function MercadoPagoDetail({ info }: { info: IntegrationInfo }) {
           <AlertDialogHeader>
             <AlertDialogTitle>¿Desconectar Mercado Pago?</AlertDialogTitle>
             <AlertDialogDescription>
-              Se deja de sincronizar. Tu cuenta «Mercado Pago» y sus movimientos se conservan, y al
-              reconectar se retoma sin duplicar nada. Si además borrás la cuenta, se quita también
-              el historial de pagos: los movimientos ya importados quedan, pero no se vinculan con
-              una cuenta de Mercado Pago.
+              Se deja de sincronizar y se borra el historial de pagos. Tus movimientos ya importados
+              se conservan. Al reconectar, se crea una cuenta nueva y los pagos se importan como
+              movimientos nuevos, sin vincularse con los de antes. Si además borrás la cuenta, esa
+              cuenta también se quita (sus movimientos quedan sin cuenta).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-between">

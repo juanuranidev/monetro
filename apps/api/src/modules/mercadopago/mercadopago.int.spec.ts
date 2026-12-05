@@ -206,14 +206,25 @@ describe('integración Mercado Pago', () => {
     expect(accounts.some((a) => a.name === 'Mercado Pago')).toBe(true);
   });
 
-  it('reconectar después de desconectar reutiliza la cuenta, sin duplicarla', async () => {
+  it('reconectar después de desconectar crea una cuenta nueva y vuelve a importar', async () => {
+    const mpIds = async () =>
+      ((await http().get('/api/accounts').set(auth)).body as { id: string; name: string }[])
+        .filter((a) => a.name === 'Mercado Pago')
+        .map((a) => a.id);
+    const before = await mpIds();
     await http()
       .post('/api/mercadopago/connection')
       .set(auth)
       .send({ accessToken: TOKEN, currentBalance: '1700' })
       .expect(201);
-    const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
-    expect(accounts.filter((a) => a.name === 'Mercado Pago')).toHaveLength(1);
+    await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
+    const after = await mpIds();
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.filter((id) => !before.includes(id))).toHaveLength(1);
+    const payments = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+      total: number;
+    };
+    expect(payments.total).toBeGreaterThan(0);
   });
 
   it('desconectar borrando la cuenta quita la cuenta y el historial de pagos', async () => {
@@ -222,10 +233,13 @@ describe('integración Mercado Pago', () => {
     };
     expect(before.total).toBeGreaterThan(0);
 
+    const mpCount = async () =>
+      ((await http().get('/api/accounts').set(auth)).body as { name: string }[]).filter(
+        (a) => a.name === 'Mercado Pago',
+      ).length;
+    const countBefore = await mpCount();
     await http().delete('/api/mercadopago/connection?deleteAccount=true').set(auth).expect(204);
-
-    const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
-    expect(accounts.some((a) => a.name === 'Mercado Pago')).toBe(false);
+    expect(await mpCount()).toBe(countBefore - 1);
     const after = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
       total: number;
     };
@@ -233,31 +247,32 @@ describe('integración Mercado Pago', () => {
   });
 
   it('reconectar tras borrar la cuenta crea una cuenta nueva e importa de nuevo', async () => {
+    const mpCount = async () =>
+      ((await http().get('/api/accounts').set(auth)).body as { name: string }[]).filter(
+        (a) => a.name === 'Mercado Pago',
+      ).length;
+    const countBefore = await mpCount();
     await http()
       .post('/api/mercadopago/connection')
       .set(auth)
       .send({ accessToken: TOKEN, currentBalance: '1700' })
       .expect(201);
     await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
-    const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
-    expect(accounts.filter((a) => a.name === 'Mercado Pago')).toHaveLength(1);
+    expect(await mpCount()).toBe(countBefore + 1);
     const payments = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
       total: number;
     };
     expect(payments.total).toBeGreaterThan(0);
   });
 
-  it('borrar la cuenta desde Cuentas y reconectar la recupera, sin duplicar movimientos', async () => {
+  it('borrar la cuenta desde Cuentas y reconectar importa movimientos nuevos, sin tocar la cuenta borrada', async () => {
+    const mpIds = async () =>
+      ((await http().get('/api/accounts').set(auth)).body as { id: string; name: string }[])
+        .filter((a) => a.name === 'Mercado Pago')
+        .map((a) => a.id);
     await http().delete('/api/mercadopago/connection').set(auth).expect(204);
-    const before = (await http().get('/api/accounts').set(auth)).body as {
-      id: string;
-      name: string;
-    }[];
-    const mp = before.find((a) => a.name === 'Mercado Pago')!;
-    await http().delete(`/api/accounts/${mp.id}`).set(auth).expect(204);
-    const payments = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
-      total: number;
-    };
+    const [deleted] = await mpIds();
+    await http().delete(`/api/accounts/${deleted}`).set(auth).expect(204);
 
     await http()
       .post('/api/mercadopago/connection')
@@ -265,16 +280,11 @@ describe('integración Mercado Pago', () => {
       .send({ accessToken: TOKEN, currentBalance: '1700' })
       .expect(201);
 
-    const after = (await http().get('/api/accounts').set(auth)).body as {
-      id: string;
-      name: string;
-    }[];
-    const restored = after.filter((a) => a.name === 'Mercado Pago');
-    expect(restored).toHaveLength(1);
-    expect(restored[0]!.id).toBe(mp.id);
-    const again = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+    const ids = await mpIds();
+    expect(ids).not.toContain(deleted);
+    const payments = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
       total: number;
     };
-    expect(again.total).toBe(payments.total);
+    expect(payments.total).toBeGreaterThan(0);
   });
 });

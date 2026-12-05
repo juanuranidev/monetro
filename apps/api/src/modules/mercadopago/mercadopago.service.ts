@@ -145,33 +145,15 @@ export class MercadoPagoService implements OnApplicationBootstrap {
 
     const bankId = await this.banks.idBySlug(BANK_SLUG);
     if (!bankId) throw new DomainError('NOT_FOUND', 'Banco no encontrado');
-    // Se reutiliza la cuenta de esta misma cuenta de Mercado Pago, con sus movimientos ya importados:
-    // si sigue en la lista, o si fue borrada pero el historial de pagos todavía existe (así el
-    // historial no duplica nada). Sin historial, la cuenta anterior ya no sirve y se crea una nueva.
-    const [previous] = await this.db
-      .select({ accountId: mercadopagoConnections.accountId })
-      .from(mercadopagoConnections)
-      .where(
-        and(eq(mercadopagoConnections.userId, userId), eq(mercadopagoConnections.mpUserId, me.id)),
-      )
-      .orderBy(desc(mercadopagoConnections.createdAt))
-      .limit(1);
-    let kept: { id: string } | undefined;
-    if (previous) {
-      kept = (await this.accounts.listAccounts(userId)).find((a) => a.id === previous.accountId);
-      if (!kept && (await this.hasPaymentHistory(userId))) {
-        kept = await this.accounts.restoreAccount(userId, previous.accountId);
-      }
-    }
-    const account =
-      kept ??
-      (await this.accounts.createAccount(userId, {
-        name: 'Mercado Pago',
-        currency: 'ARS',
-        emoji: '💙',
-        bankId,
-        initialBalance: '0',
-      }));
+    // Cada conexión arranca de cero: cuenta nueva y movimientos nuevos. Los de conexiones anteriores
+    // no se vuelven a vincular.
+    const account = await this.accounts.createAccount(userId, {
+      name: 'Mercado Pago',
+      currency: 'ARS',
+      emoji: '💙',
+      bankId,
+      initialBalance: '0',
+    });
     const [row] = await this.db
       .insert(mercadopagoConnections)
       .values({
@@ -187,7 +169,10 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     return toConnection(row!);
   }
 
-  /** Deja de sincronizar. Por defecto la cuenta y sus movimientos se conservan; con `deleteAccount` se borran la cuenta y el historial de pagos (los movimientos quedan). */
+  /**
+   * Deja de sincronizar y borra el historial de pagos: una reconexión importa todo como movimientos nuevos.
+   * La cuenta y sus movimientos se conservan, salvo con `deleteAccount`, que además borra la cuenta.
+   */
   async disconnect(userId: string, deleteAccount: boolean) {
     const row = await this.active(userId);
     if (!row) throw new DomainError('NOT_FOUND', 'Mercado Pago no está conectado');
@@ -195,10 +180,8 @@ export class MercadoPagoService implements OnApplicationBootstrap {
       .update(mercadopagoConnections)
       .set({ deletedAt: new Date(), enabled: false, updatedAt: new Date() })
       .where(eq(mercadopagoConnections.id, row.id));
-    if (!deleteAccount) return;
-    // Sin cuenta ni historial, una reconexión arranca de cero (los movimientos ya creados quedan).
-    await this.accounts.deleteAccount(userId, row.accountId);
     await this.db.delete(mercadopagoPayments).where(eq(mercadopagoPayments.userId, userId));
+    if (deleteAccount) await this.accounts.deleteAccount(userId, row.accountId);
   }
 
   /** Encola una sincronización ya (o la corre en el momento si la cola está apagada). */
@@ -352,15 +335,6 @@ export class MercadoPagoService implements OnApplicationBootstrap {
         .set({ status: 'failed', detail: (e as Error).message })
         .where(eq(mercadopagoPayments.id, claimed.id));
     }
-  }
-
-  private async hasPaymentHistory(userId: string) {
-    const [row] = await this.db
-      .select({ id: mercadopagoPayments.id })
-      .from(mercadopagoPayments)
-      .where(eq(mercadopagoPayments.userId, userId))
-      .limit(1);
-    return !!row;
   }
 
   private async active(userId: string) {
