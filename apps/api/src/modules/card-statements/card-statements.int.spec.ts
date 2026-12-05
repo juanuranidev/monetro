@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../app.setup.js';
+import { paymentKey } from './card-statements.api.js';
 
 // Integración contra el Postgres de docker compose (DATABASE_URL de .env).
 const RESUMEN = readFileSync(
@@ -104,7 +105,13 @@ describe('carga de resúmenes de tarjeta', () => {
     const missing = preview.operations.find((o: { kind: string }) => o.kind === 'missing');
     expect(missing.transactionId).toBe(fantasma.id);
 
-    const first = (await a.upload('/api/card-statements/apply', RESUMEN).expect(200)).body;
+    // El pago sin movimiento solo se crea si la persona lo marca: la web manda su clave en createPayments.
+    const createPayments = JSON.stringify(
+      preview.payments.filter((p: { exists: boolean }) => !p.exists).map(paymentKey),
+    );
+    const first = (
+      await a.upload('/api/card-statements/apply', RESUMEN, 'resumen.xlsx', { createPayments }).expect(200)
+    ).body;
     expect(first).toMatchObject({
       added: 8,
       updated: 2,

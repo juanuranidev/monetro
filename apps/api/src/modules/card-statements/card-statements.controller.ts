@@ -17,6 +17,19 @@ function requireFile(file: Express.Multer.File | undefined): Buffer {
   return file.buffer;
 }
 
+/** La web manda las claves de los pagos a crear como texto JSON dentro del formulario multipart. */
+function parsePaymentKeys(raw: unknown): string[] {
+  let value = raw;
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      throw new DomainError('VALIDATION_ERROR', 'La lista de pagos a crear no es válida');
+    }
+  }
+  return Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : [];
+}
+
 @Controller('card-statements')
 export class CardStatementsController {
   constructor(private readonly statements: CardStatementsApi) {}
@@ -36,9 +49,7 @@ export class CardStatementsController {
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() body: { removeIds?: unknown; createPayments?: unknown },
   ) {
-    const createPayments = Array.isArray(body?.createPayments)
-      ? body.createPayments.filter((x): x is string => typeof x === 'string')
-      : [];
+    const createPayments = parsePaymentKeys(body?.createPayments);
     return this.statements.apply(
       userId,
       requireFile(file),
