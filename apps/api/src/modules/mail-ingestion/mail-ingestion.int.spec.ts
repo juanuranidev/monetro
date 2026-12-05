@@ -280,4 +280,50 @@ describe('importación por mail', () => {
       await http().post(`/api/mail/imports/${imported.id}/retry`).set(auth).expect(400);
     }
   });
+
+  it('el estado de mail cuenta los avisos por estado y no expone la contraseña', async () => {
+    const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body as {
+      status: string;
+      receivedAt: string;
+    }[];
+    const status = (await http().get('/api/mail/status').set(auth).expect(200)).body as {
+      lastEmailAt: string | null;
+      counts: Record<string, number>;
+      mailboxes: Record<string, unknown>[];
+    };
+
+    for (const key of ['imported', 'ignored', 'failed', 'pending_assignment']) {
+      expect(status.counts[key]).toBe(imports.filter((i) => i.status === key).length);
+    }
+    const newest =
+      imports
+        .map((i) => i.receivedAt)
+        .sort()
+        .at(-1) ?? null;
+    expect(status.lastEmailAt).toBe(newest);
+
+    expect(status.mailboxes).toHaveLength(1);
+    expect(Object.keys(status.mailboxes[0]!).sort()).toEqual(
+      ['email', 'enabled', 'id', 'lastError', 'lastSyncAt'].sort(),
+    );
+    expect(JSON.stringify(status)).not.toMatch(/passwordSealed|appPassword/);
+  });
+
+  it('el estado de mail de otro usuario no muestra avisos ni casillas', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Otro',
+        email: `mail-otro-${Date.now()}@monetro.test`,
+        password: 'clave-segura-123',
+      })
+      .expect(201);
+    const other = { Authorization: `Bearer ${res.body.accessToken}` };
+    const status = (await http().get('/api/mail/status').set(other).expect(200)).body;
+    expect(status).toEqual({
+      lastEmailAt: null,
+      counts: { imported: 0, ignored: 0, failed: 0, pending_assignment: 0 },
+      mailboxes: [],
+    });
+  });
 });

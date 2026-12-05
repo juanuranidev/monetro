@@ -1,5 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Post } from '@nestjs/common';
-import { type ConnectMercadoPagoInput, connectMercadoPagoSchema } from '@monetro/shared';
+import { Body, Controller, Delete, Get, HttpCode, Post, Query } from '@nestjs/common';
+import {
+  type ConnectMercadoPagoInput,
+  connectMercadoPagoSchema,
+  type MercadoPagoPaymentsQuery,
+  mercadoPagoPaymentsQuerySchema,
+} from '@monetro/shared';
 import { Throttle } from '@nestjs/throttler';
 import { UserId } from '../../common/user-id.decorator.js';
 import { MercadoPagoService } from './mercadopago.service.js';
@@ -7,6 +12,14 @@ import { MercadoPagoService } from './mercadopago.service.js';
 @Controller('mercadopago')
 export class MercadoPagoController {
   constructor(private readonly mercadopago: MercadoPagoService) {}
+
+  @Get('payments')
+  payments(
+    @UserId() userId: string,
+    @Query({ schema: mercadoPagoPaymentsQuerySchema }) query: MercadoPagoPaymentsQuery,
+  ) {
+    return this.mercadopago.payments(userId, query.limit);
+  }
 
   @Get('connection')
   get(@UserId() userId: string) {

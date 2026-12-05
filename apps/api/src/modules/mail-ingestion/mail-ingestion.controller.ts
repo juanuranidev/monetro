@@ -63,6 +63,11 @@ export class MailIngestionController {
     return this.mail.originOf(userId, transactionId);
   }
 
+  @Get('status')
+  status(@UserId() userId: string) {
+    return this.mail.status(userId);
+  }
+
   @Get('imports')
   imports(@UserId() userId: string) {
     return this.mail.listImports(userId);

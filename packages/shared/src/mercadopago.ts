@@ -22,3 +22,21 @@ export interface MercadoPagoConnection {
   lastError: string | null;
   createdAt: string;
 }
+
+export const mercadoPagoPaymentsQuerySchema = z.object({
+  /** Cuántos movimientos del historial traer: 50 por defecto, 200 como máximo. */
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type MercadoPagoPaymentsQuery = z.output<typeof mercadoPagoPaymentsQuerySchema>;
+
+/** Una línea procesada del reporte de Mercado Pago. Sin datos del pagador ni tokens. */
+export interface MercadoPagoPayment {
+  id: string;
+  status: 'imported' | 'ignored' | 'failed';
+  /** Por qué se ignoró o falló; en las importadas, null. */
+  detail: string | null;
+  /** Cuándo se procesó la línea (ISO). */
+  createdAt: string;
+  /** Movimiento creado a partir de la línea, si existe. */
+  transactionId: string | null;
+}

@@ -5,12 +5,13 @@ import type {
   ImportedEmail,
   ImportStatus,
   Mailbox,
+  MailStatus,
   PendingMovement,
   TransactionOrigin,
   UpdateMailboxInput,
 } from '@monetro/shared';
 import { assignImportSchema, connectMailboxSchema } from '@monetro/shared';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, max } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
 import { DomainError } from '../../common/domain-error.js';
@@ -190,6 +191,40 @@ export class MailIngestionService implements OnApplicationBootstrap {
       receivedAt: row.email.receivedAt.toISOString(),
       gmailUrl: gmailUrl(row.mailbox, row.email.messageId),
       excerpt: row.email.excerpt,
+    };
+  }
+
+  /** Resumen de la importación: último mail recibido, avisos por estado y casillas (sin contraseña). */
+  async status(userId: string): Promise<MailStatus> {
+    const boxes = await this.list(userId);
+    const [byStatus, [last]] = await Promise.all([
+      this.db
+        .select({ status: importedEmails.status, total: count() })
+        .from(importedEmails)
+        .where(eq(importedEmails.userId, userId))
+        .groupBy(importedEmails.status),
+      this.db
+        .select({ lastEmailAt: max(importedEmails.receivedAt) })
+        .from(importedEmails)
+        .where(eq(importedEmails.userId, userId)),
+    ]);
+    const counts: MailStatus['counts'] = {
+      imported: 0,
+      ignored: 0,
+      failed: 0,
+      pending_assignment: 0,
+    };
+    for (const row of byStatus) counts[row.status] = row.total;
+    return {
+      lastEmailAt: last?.lastEmailAt ? new Date(last.lastEmailAt).toISOString() : null,
+      counts,
+      mailboxes: boxes.map((b) => ({
+        id: b.id,
+        email: b.email,
+        enabled: b.enabled,
+        lastSyncAt: b.lastSyncAt,
+        lastError: b.lastError,
+      })),
     };
   }
 

@@ -104,3 +104,21 @@ export const MAIL_BANKS = [
   supported: boolean;
   notices: readonly { kind: string; supported: boolean }[];
 }[];
+
+/** Casilla vista desde el estado de la integración: sin contraseña. */
+export interface MailboxStatus {
+  id: string;
+  email: string;
+  enabled: boolean;
+  lastSyncAt: string | null;
+  lastError: string | null;
+}
+
+/** Resumen de la importación por mail del usuario. */
+export interface MailStatus {
+  /** Fecha del último mail recibido de todas sus casillas (ISO); null si no llegó ninguno. */
+  lastEmailAt: string | null;
+  /** Cantidad de avisos por estado; los estados sin avisos aparecen en 0. */
+  counts: Record<ImportStatus, number>;
+  mailboxes: MailboxStatus[];
+}

@@ -106,8 +106,11 @@ describe('integración Mercado Pago', () => {
     expect(account).toBeDefined();
     expect(account!.id).toBe(conn.accountId);
 
-    const txs = (await http().get('/api/transactions').set(auth).expect(200)).body
-      .items as { source: string; type: string; amount: string }[];
+    const txs = (await http().get('/api/transactions').set(auth).expect(200)).body.items as {
+      source: string;
+      type: string;
+      amount: string;
+    }[];
     const mp = txs.filter((t) => t.source === 'mercadopago');
     expect(mp).toHaveLength(4);
     expect(mp.map((t) => t.type).sort()).toEqual(['expense', 'income', 'income', 'income']);
@@ -121,6 +124,47 @@ describe('integración Mercado Pago', () => {
     await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
     const after = (await http().get('/api/transactions').set(auth)).body.items.length;
     expect(after).toBe(before);
+  });
+
+  it('el historial de pagos trae las líneas del usuario, sin tokens, y respeta el límite', async () => {
+    const all = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+      id: string;
+      status: string;
+      detail: string | null;
+      createdAt: string;
+      transactionId: string | null;
+    }[];
+    expect(all).toHaveLength(4);
+    expect(all.every((p) => p.status === 'imported' && p.transactionId !== null)).toBe(true);
+    expect(Object.keys(all[0]!).sort()).toEqual(
+      ['createdAt', 'detail', 'id', 'status', 'transactionId'].sort(),
+    );
+    expect(JSON.stringify(all)).not.toContain(TOKEN);
+    expect(JSON.stringify(all)).not.toContain('paymentId');
+
+    const limited = (await http().get('/api/mercadopago/payments?limit=2').set(auth).expect(200))
+      .body as unknown[];
+    expect(limited).toHaveLength(2);
+
+    // Más nuevas primero.
+    const dates = all.map((p) => new Date(p.createdAt).getTime());
+    expect([...dates].sort((a, b) => b - a)).toEqual(dates);
+
+    await http().get('/api/mercadopago/payments?limit=500').set(auth).expect(400);
+  });
+
+  it('el historial de pagos no muestra las líneas de otro usuario', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Otro',
+        email: `mp-otro-${Date.now()}@monetro.test`,
+        password: 'clave-segura-123',
+      })
+      .expect(201);
+    const other = { Authorization: `Bearer ${res.body.accessToken}` };
+    const payments = (await http().get('/api/mercadopago/payments').set(other).expect(200)).body;
+    expect(payments).toEqual([]);
   });
 
   it('un token rechazado desactiva la conexión con un mensaje', async () => {

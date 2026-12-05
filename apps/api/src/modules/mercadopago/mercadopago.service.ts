@@ -1,7 +1,11 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
-import type { ConnectMercadoPagoInput, MercadoPagoConnection } from '@monetro/shared';
+import type {
+  ConnectMercadoPagoInput,
+  MercadoPagoConnection,
+  MercadoPagoPayment,
+} from '@monetro/shared';
 import { connectMercadoPagoSchema } from '@monetro/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
 import { DomainError } from '../../common/domain-error.js';
@@ -93,6 +97,23 @@ export class MercadoPagoService implements OnApplicationBootstrap {
   async get(userId: string): Promise<MercadoPagoConnection | null> {
     const row = await this.active(userId);
     return row ? toConnection(row) : null;
+  }
+
+  /** Historial de líneas procesadas del reporte, más nuevas primero. Nunca trae tokens ni datos del pagador. */
+  async payments(userId: string, limit: number): Promise<MercadoPagoPayment[]> {
+    const rows = await this.db
+      .select()
+      .from(mercadopagoPayments)
+      .where(eq(mercadopagoPayments.userId, userId))
+      .orderBy(desc(mercadopagoPayments.createdAt))
+      .limit(limit);
+    return rows.map((r) => ({
+      id: r.id,
+      status: r.status,
+      detail: r.detail,
+      createdAt: r.createdAt.toISOString(),
+      transactionId: r.transactionId,
+    }));
   }
 
   /**
