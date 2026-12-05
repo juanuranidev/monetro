@@ -31,6 +31,15 @@ export const mercadoPagoPaymentsQuerySchema = z.object({
 });
 export type MercadoPagoPaymentsQuery = z.output<typeof mercadoPagoPaymentsQuerySchema>;
 
+/** Desconectar: con `deleteAccount=true` también se borra la cuenta y el historial de pagos. */
+export const mercadoPagoDisconnectQuerySchema = z.object({
+  deleteAccount: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+});
+export type MercadoPagoDisconnectQuery = z.output<typeof mercadoPagoDisconnectQuerySchema>;
+
 /** Una página del historial de pagos, con el total para armar el paginado. */
 export interface MercadoPagoPaymentsPage {
   items: MercadoPagoPayment[];

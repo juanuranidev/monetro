@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Post, Query } from '@nestjs/co
 import {
   type ConnectMercadoPagoInput,
   connectMercadoPagoSchema,
+  type MercadoPagoDisconnectQuery,
+  mercadoPagoDisconnectQuerySchema,
   type MercadoPagoPaymentsQuery,
   mercadoPagoPaymentsQuerySchema,
 } from '@monetro/shared';
@@ -38,8 +40,11 @@ export class MercadoPagoController {
 
   @Delete('connection')
   @HttpCode(204)
-  disconnect(@UserId() userId: string) {
-    return this.mercadopago.disconnect(userId);
+  disconnect(
+    @UserId() userId: string,
+    @Query({ schema: mercadoPagoDisconnectQuerySchema }) query: MercadoPagoDisconnectQuery,
+  ) {
+    return this.mercadopago.disconnect(userId, query.deleteAccount);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

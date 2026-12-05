@@ -13,7 +13,15 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { BankLogo } from '@/components/bank-logo';
-import { ConfirmDialog } from '@/components/confirm-dialog';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { PendingLabel } from '@/components/pending-label';
 import { FormField } from '@/components/form-field';
 import { AlertTriangle, Copy, ExternalLink, Inbox, RefreshCw, Trash2 } from '@/components/icons';
@@ -408,7 +416,8 @@ export function MercadoPagoDetail({ info }: { info: IntegrationInfo }) {
     'Revisión en curso. Los movimientos nuevos aparecen en unos segundos.',
   );
   const disconnect = useApiMutation(
-    () => api('/mercadopago/connection', { method: 'DELETE' }),
+    (deleteAccount: boolean) =>
+      api(`/mercadopago/connection?deleteAccount=${deleteAccount}`, { method: 'DELETE' }),
     REFRESH,
     'Mercado Pago desconectado',
   );
@@ -418,9 +427,9 @@ export function MercadoPagoDetail({ info }: { info: IntegrationInfo }) {
       onError: () => toast.error('No se pudo revisar Mercado Pago. Probá de nuevo en un rato.'),
     });
 
-  const onDisconnect = async () => {
+  const onDisconnect = async (deleteAccount: boolean) => {
     try {
-      await disconnect.mutateAsync(undefined);
+      await disconnect.mutateAsync(deleteAccount);
       setConfirming(false);
     } catch {
       toast.error('No se pudo desconectar Mercado Pago. Probá de nuevo.');
@@ -571,15 +580,35 @@ export function MercadoPagoDetail({ info }: { info: IntegrationInfo }) {
         )}
       </Section>
 
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title="¿Desconectar Mercado Pago?"
-        description="Se deja de sincronizar. Tu cuenta «Mercado Pago» y sus movimientos se conservan."
-        confirmLabel="Desconectar"
-        destructive={false}
-        onConfirm={onDisconnect}
-      />
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Desconectar Mercado Pago?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se deja de sincronizar. Tu cuenta «Mercado Pago» y sus movimientos se conservan, y al
+              reconectar se retoma sin duplicar nada. Si además borrás la cuenta, se quita también
+              el historial de pagos: los movimientos ya importados quedan, pero no se vinculan con
+              una cuenta de Mercado Pago.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="sm:justify-between">
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={disconnect.isPending}
+                onClick={() => onDisconnect(true)}
+                className="text-negative hover:text-negative"
+              >
+                Desconectar y borrar cuenta
+              </Button>
+              <Button disabled={disconnect.isPending} onClick={() => onDisconnect(false)}>
+                Desconectar
+              </Button>
+            </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

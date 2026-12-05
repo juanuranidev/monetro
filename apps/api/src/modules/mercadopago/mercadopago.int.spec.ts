@@ -205,4 +205,45 @@ describe('integración Mercado Pago', () => {
     const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
     expect(accounts.some((a) => a.name === 'Mercado Pago')).toBe(true);
   });
+
+  it('reconectar después de desconectar reutiliza la cuenta, sin duplicarla', async () => {
+    await http()
+      .post('/api/mercadopago/connection')
+      .set(auth)
+      .send({ accessToken: TOKEN, currentBalance: '1700' })
+      .expect(201);
+    const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
+    expect(accounts.filter((a) => a.name === 'Mercado Pago')).toHaveLength(1);
+  });
+
+  it('desconectar borrando la cuenta quita la cuenta y el historial de pagos', async () => {
+    const before = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+      total: number;
+    };
+    expect(before.total).toBeGreaterThan(0);
+
+    await http().delete('/api/mercadopago/connection?deleteAccount=true').set(auth).expect(204);
+
+    const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
+    expect(accounts.some((a) => a.name === 'Mercado Pago')).toBe(false);
+    const after = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+      total: number;
+    };
+    expect(after.total).toBe(0);
+  });
+
+  it('reconectar tras borrar la cuenta crea una cuenta nueva e importa de nuevo', async () => {
+    await http()
+      .post('/api/mercadopago/connection')
+      .set(auth)
+      .send({ accessToken: TOKEN, currentBalance: '1700' })
+      .expect(201);
+    await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
+    const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
+    expect(accounts.filter((a) => a.name === 'Mercado Pago')).toHaveLength(1);
+    const payments = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+      total: number;
+    };
+    expect(payments.total).toBeGreaterThan(0);
+  });
 });
