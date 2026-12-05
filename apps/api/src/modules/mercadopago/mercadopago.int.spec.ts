@@ -246,4 +246,35 @@ describe('integración Mercado Pago', () => {
     };
     expect(payments.total).toBeGreaterThan(0);
   });
+
+  it('borrar la cuenta desde Cuentas y reconectar la recupera, sin duplicar movimientos', async () => {
+    await http().delete('/api/mercadopago/connection').set(auth).expect(204);
+    const before = (await http().get('/api/accounts').set(auth)).body as {
+      id: string;
+      name: string;
+    }[];
+    const mp = before.find((a) => a.name === 'Mercado Pago')!;
+    await http().delete(`/api/accounts/${mp.id}`).set(auth).expect(204);
+    const payments = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+      total: number;
+    };
+
+    await http()
+      .post('/api/mercadopago/connection')
+      .set(auth)
+      .send({ accessToken: TOKEN, currentBalance: '1700' })
+      .expect(201);
+
+    const after = (await http().get('/api/accounts').set(auth)).body as {
+      id: string;
+      name: string;
+    }[];
+    const restored = after.filter((a) => a.name === 'Mercado Pago');
+    expect(restored).toHaveLength(1);
+    expect(restored[0]!.id).toBe(mp.id);
+    const again = (await http().get('/api/mercadopago/payments').set(auth).expect(200)).body as {
+      total: number;
+    };
+    expect(again.total).toBe(payments.total);
+  });
 });

@@ -145,8 +145,9 @@ export class MercadoPagoService implements OnApplicationBootstrap {
 
     const bankId = await this.banks.idBySlug(BANK_SLUG);
     if (!bankId) throw new DomainError('NOT_FOUND', 'Banco no encontrado');
-    // Si la cuenta de esta misma cuenta de Mercado Pago sigue existiendo (se desconectó sin borrarla),
-    // se reutiliza: así no se duplica la cuenta ni los movimientos ya importados.
+    // Se reutiliza la cuenta de esta misma cuenta de Mercado Pago, con sus movimientos ya importados:
+    // si sigue en la lista, o si fue borrada pero el historial de pagos todavía existe (así el
+    // historial no duplica nada). Sin historial, la cuenta anterior ya no sirve y se crea una nueva.
     const [previous] = await this.db
       .select({ accountId: mercadopagoConnections.accountId })
       .from(mercadopagoConnections)
@@ -155,9 +156,13 @@ export class MercadoPagoService implements OnApplicationBootstrap {
       )
       .orderBy(desc(mercadopagoConnections.createdAt))
       .limit(1);
-    const kept = previous
-      ? (await this.accounts.listAccounts(userId)).find((a) => a.id === previous.accountId)
-      : undefined;
+    let kept: { id: string } | undefined;
+    if (previous) {
+      kept = (await this.accounts.listAccounts(userId)).find((a) => a.id === previous.accountId);
+      if (!kept && (await this.hasPaymentHistory(userId))) {
+        kept = await this.accounts.restoreAccount(userId, previous.accountId);
+      }
+    }
     const account =
       kept ??
       (await this.accounts.createAccount(userId, {
@@ -347,6 +352,15 @@ export class MercadoPagoService implements OnApplicationBootstrap {
         .set({ status: 'failed', detail: (e as Error).message })
         .where(eq(mercadopagoPayments.id, claimed.id));
     }
+  }
+
+  private async hasPaymentHistory(userId: string) {
+    const [row] = await this.db
+      .select({ id: mercadopagoPayments.id })
+      .from(mercadopagoPayments)
+      .where(eq(mercadopagoPayments.userId, userId))
+      .limit(1);
+    return !!row;
   }
 
   private async active(userId: string) {

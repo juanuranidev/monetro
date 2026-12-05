@@ -10,7 +10,7 @@ import {
   type UpdateAccountInput,
   type UpdateCreditCardInput,
 } from '@monetro/shared';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { DomainError } from '../../common/domain-error.js';
 import { BanksApi } from '../banks/index.js';
@@ -108,6 +108,17 @@ export class AccountsApi {
         .set({ deletedAt: now })
         .where(and(eq(creditCards.accountId, id), isNull(creditCards.deletedAt)));
     });
+  }
+
+  /** Devuelve a la lista una cuenta borrada. Sus tarjetas no vuelven: se cargan de nuevo. */
+  async restoreAccount(userId: string, id: string): Promise<Account> {
+    const [row] = await this.db
+      .update(accounts)
+      .set({ deletedAt: null })
+      .where(and(eq(accounts.id, id), eq(accounts.userId, userId), isNotNull(accounts.deletedAt)))
+      .returning();
+    if (!row) throw accountNotFound();
+    return toAccount(row);
   }
 
   // --- Tarjetas
