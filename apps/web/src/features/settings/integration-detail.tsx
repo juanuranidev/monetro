@@ -6,8 +6,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { BANK_LOGO_SLUG, LOGO_TILE, METHOD_LABEL } from './integration-meta';
 import { MercadoPagoDetail } from './mercadopago-detail';
+import { SantanderDetail } from './santander-detail';
 
-/** Detalle de una integración. Mercado Pago tiene su pantalla; las demás siguen provisorias. */
+/** Detalle de una integración. Mercado Pago y Santander tienen su pantalla; las demás siguen provisorias. */
 export function IntegrationDetail() {
   const { slug } = useParams({ strict: false });
   const info = INTEGRATIONS.find((item) => item.slug === slug);
@@ -25,6 +26,8 @@ export function IntegrationDetail() {
       </div>
       {info.slug === 'mercado-pago' ? (
         <MercadoPagoDetail info={info} />
+      ) : info.slug === 'santander' ? (
+        <SantanderDetail info={info} />
       ) : (
         <div className="flex items-center gap-3">
           <BankLogo slug={BANK_LOGO_SLUG[info.slug]} name={info.name} className={LOGO_TILE} />

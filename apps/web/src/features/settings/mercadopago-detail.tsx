@@ -7,7 +7,7 @@ import {
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
@@ -15,15 +15,7 @@ import { BankLogo } from '@/components/bank-logo';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
-import {
-  AlertTriangle,
-  Check,
-  Copy,
-  ExternalLink,
-  Inbox,
-  RefreshCw,
-  Trash2,
-} from '@/components/icons';
+import { AlertTriangle, Copy, ExternalLink, Inbox, RefreshCw, Trash2 } from '@/components/icons';
 import { EmptyState } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +36,7 @@ import { formatAgo, formatDateInList } from '@/lib/format';
 import { mercadopagoPaymentsQuery, mercadopagoQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { BANK_LOGO_SLUG, LOGO_TILE, METHOD_LABEL } from './integration-meta';
+import { ReadList, Section, StepList } from './integration-parts';
 
 type Values = z.input<typeof connectMercadoPagoSchema>;
 type Output = z.output<typeof connectMercadoPagoSchema>;
@@ -131,30 +124,6 @@ function formatWhen(iso: string) {
     hour12: false,
   }).format(new Date(iso));
   return `${formatDateInList(iso)}, ${time}`;
-}
-
-function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
-  return (
-    <section id={id} className="grid scroll-mt-24 gap-2">
-      <h3 className="mt-6 text-label">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function StepList({ steps }: { steps: ReactNode[] }) {
-  return (
-    <ol className="grid gap-2 rounded-lg border bg-muted/40 p-4 text-sm">
-      {steps.map((step, i) => (
-        <li key={i} className="flex gap-3">
-          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-            {i + 1}
-          </span>
-          <span>{step}</span>
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 function ConnectForm({ onDone }: { onDone: () => void }) {
@@ -248,26 +217,6 @@ function SetupView({ onDone }: { onDone: () => void }) {
 }
 
 /** Lista de lo que lee o ignora: sin tabla, con un punto o un check por línea. */
-function ReadList({ title, items, reads }: { title: string; items: string[]; reads: boolean }) {
-  return (
-    <div className="grid content-start gap-3 rounded-xl border p-5">
-      <h4 className="text-sm font-medium">{title}</h4>
-      <ul className="grid gap-2.5 text-sm text-secondary-foreground">
-        {items.map((item) => (
-          <li key={item} className="flex gap-2.5">
-            {reads ? (
-              <Check className="mt-0.5 size-4 shrink-0 text-positive" />
-            ) : (
-              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
-            )}
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 function PaymentsSkeleton() {
   return (
     <div className="grid gap-1" aria-hidden>
