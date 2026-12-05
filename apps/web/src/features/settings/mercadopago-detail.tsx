@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import type { z } from 'zod';
 import { BankLogo } from '@/components/bank-logo';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { FormActions } from '@/components/form-dialog';
+import { PendingLabel } from '@/components/pending-label';
 import { FormField } from '@/components/form-field';
 import { AlertTriangle, Copy, ExternalLink, Inbox, RefreshCw, Trash2 } from '@/components/icons';
 import { EmptyState } from '@/components/page-header';
@@ -165,7 +165,11 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
         {...form.register('currentBalance')}
       />
       <FormError error={connect.error} />
-      <FormActions pending={connect.isPending} submitLabel="Conectar" />
+      <div className="flex justify-end">
+        <Button type="submit" disabled={connect.isPending}>
+          <PendingLabel pending={connect.isPending} idle="Conectar" busy="Conectando…" />
+        </Button>
+      </div>
     </form>
   );
 }
