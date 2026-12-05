@@ -1,3 +1,4 @@
+import { INTEGRATIONS } from '@monetro/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   createRootRouteWithContext,
@@ -16,6 +17,8 @@ import { CategoriesPage } from './features/categories/categories-page';
 import { DashboardPage } from './features/dashboard/dashboard-page';
 import { RulesPage } from './features/rules/rules-page';
 import { SettingsPage } from './features/settings/settings-page';
+import { IntegrationsTab } from './features/settings/integrations-tab';
+import { IntegrationDetail } from './features/settings/integration-detail';
 import { TransactionsPage } from './features/transactions/transactions-page';
 import { CompoundInterestPage } from './features/tools/compound-interest-page';
 import { ToolsPage } from './features/tools/tools-page';
@@ -115,10 +118,38 @@ const rulesRoute = createRoute({
   component: RulesPage,
 });
 
+/**
+ * La tab de Configuración vive en la URL (?tab=). Al pasar a una ruta hija (Integraciones) el padre se
+ * remonta, así que el estado local se perdería; en la URL sobrevive y se puede compartir.
+ */
+const SETTINGS_TAB_SEARCH = ['preferencias', 'importacion'] as const;
+
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings',
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tab?: (typeof SETTINGS_TAB_SEARCH)[number] } => ({
+    tab: SETTINGS_TAB_SEARCH.find((tab) => tab === search.tab),
+  }),
   component: SettingsPage,
+});
+
+const integrationsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/integrations',
+  component: IntegrationsTab,
+});
+
+const integrationDetailRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/integrations/$slug',
+  // Un slug que no está en el catálogo vuelve a la lista.
+  beforeLoad: ({ params }) => {
+    if (!INTEGRATIONS.some((info) => info.slug === params.slug))
+      throw redirect({ to: '/settings/integrations', replace: true });
+  },
+  component: IntegrationDetail,
 });
 
 const categoriesRoute = createRoute({
@@ -187,7 +218,7 @@ export function createAppRouter(queryClient: QueryClient) {
         compoundInterestRoute,
         categoriesRoute,
         rulesRoute,
-        settingsRoute,
+        settingsRoute.addChildren([integrationsRoute, integrationDetailRoute]),
       ]),
       ...legacyRoutes,
       legacyAccountRoute,
