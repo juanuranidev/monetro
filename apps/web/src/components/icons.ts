@@ -2,6 +2,7 @@
 // así cambiar de set no toca los componentes; solo cambia el dibujo.
 export {
   IconCopy as Copy,
+  IconAlertTriangle as AlertTriangle,
   IconAlignLeft as AlignLeft,
   IconArrowDown as ArrowDown,
   IconArrowDownLeft as ArrowDownLeft,
