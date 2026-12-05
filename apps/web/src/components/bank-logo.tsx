@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { cn } from 'cn';
 
 /**
- * Isotipos en `public/logos`: el de Santander (WebP) y el de Galicia (PNG). Ocupan el mismo cuadrado
+ * Isotipos en `public/logos`: el de Santander (WebP), el de Galicia (PNG) y el de Mercado Pago (SVG, solo
+ * el ícono). Ocupan el mismo cuadrado
  * de 20 px que la inicial, sin chip extra. `color` es el color del banco, que se usa para la inicial
  * cuando no hay logo.
  */
 const BANK_LOGOS: Record<string, { src?: string; color: string }> = {
   santander: { src: '/logos/santander.webp', color: '#EC0000' },
   galicia: { src: '/logos/galicia.png', color: '#FF7A00' },
-  // Sin isotipo: se muestra la inicial en su color.
-  mercadopago: { color: '#009EE3' },
+  mercadopago: { src: '/logos/mercado-pago.svg', color: '#009EE3' },
 };
 
 /**
