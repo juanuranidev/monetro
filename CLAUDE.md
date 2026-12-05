@@ -103,7 +103,7 @@ Desarrollo:
 ## Modelo
 
 - Los catálogos fijos (monedas ARS/USD, marcas y niveles de tarjeta, tipos, estados y textos visibles en `LABELS`) viven en `@monetro/shared`, no en la base.
-- Bancos: son la excepción. Viven en la tabla `banks`, cargada al arrancar desde `BANK_CATALOG` de `@monetro/shared`: Santander disponible (plantillas de mail y de plazos fijos), Galicia próximamente. Cada cuenta de banco sale de ese catálogo o de un banco propio que crea el usuario. Importar (plazos fijos y mails) solo parte de bancos con plantilla. El resumen de cuenta en PDF también trae la tarjeta de crédito (últimos 4, marca, nivel, límite y consumos del mes): al importar se busca por últimos 4 y, si no existe, se crea en la cuenta importada con sus consumos; si ya existe, no se toca. Cada usuario recibe sus categorías por defecto (`DEFAULT_CATEGORIES`) al registrarse.
+- Bancos: son la excepción. Viven en la tabla `banks`, cargada al arrancar desde `BANK_CATALOG` de `@monetro/shared`: Santander disponible (plantillas de mail y de plazos fijos), Mercado Pago disponible (sin plantilla de mail: se conecta por su API, ver Integración Mercado Pago), Galicia próximamente. Cada cuenta de banco sale de ese catálogo o de un banco propio que crea el usuario. Importar (plazos fijos y mails) solo parte de bancos con plantilla. El resumen de cuenta en PDF también trae la tarjeta de crédito (últimos 4, marca, nivel, límite y consumos del mes): al importar se busca por últimos 4 y, si no existe, se crea en la cuenta importada con sus consumos; si ya existe, no se toca. Cada usuario recibe sus categorías por defecto (`DEFAULT_CATEGORIES`) al registrarse.
 - Cuenta: tiene moneda fija (no se edita) y saldo inicial. Su saldo lo calcula `reporting`: saldo inicial + ingresos − gastos confirmados **sin tarjeta**.
 - Tarjeta: pertenece a una cuenta. Sus consumos pueden ser en ARS o USD y no mueven el saldo de la cuenta hasta que se paga el resumen.
 - Movimiento sin tarjeta: tiene que estar en la moneda de la cuenta (`CURRENCY_MISMATCH`). Las altas manuales quedan `confirmed`/`manual`.
@@ -130,6 +130,16 @@ Desarrollo:
 - Tarjeta por últimos 4 números (`AccountsApi.findCardByLastFour`); si no hay, va a la cuenta por defecto de la casilla.
 - El usuario elige si lo importado queda `pending_review` (por defecto) o `confirmed` (`/users/me/settings`). Guardar un pendiente desde el formulario lo confirma.
 - Plantillas en `mail-ingestion/parsers/` (`BankParser`), registradas en `parsers/index.ts`. Los tests de integración reemplazan `BANK_PARSERS` por una plantilla falsa.
+
+## Integración Mercado Pago
+
+- Módulo `mercadopago` (`apps/api/src/modules/mercadopago`). Pestaña **Integraciones** en Configuración: Gmail, Mercado Pago y Galicia (próximamente). El asistente explica la instalación con dos caminos: "Lo hago yo" y "Que lo haga Claude".
+- La persona pega el Access Token de **producción** de su propia app (`APP_USR-`) y su saldo actual. El token se guarda cifrado (`common/crypto.ts`) y solo se usa para leer. Solo cuentas de Argentina (`site_id` MLA).
+- Monetro crea la cuenta "Mercado Pago" (banco del catálogo, ARS) y trae los últimos 90 días. Sync cada 15 min con pg-boss (`poll-mercadopago`). Deduplica por `paymentId` en `mercadopago_payments`, reservando antes de crear el movimiento.
+- Trae pagos donde cobra y donde paga (`collector.id` y `payer.id`), unidos por id. `classifyPayment` (`domain/classify.ts`) decide, en orden: (1) no aprobado → ignorar; (2) moneda distinta de ARS → ignorar; (3) cobro propio a sí mismo → ingreso excluido de estadísticas; (4) cobro recibido → ingreso; (5) pago con saldo o débito → gasto; (6) pago con otro medio → ignorar (no sale del saldo de Mercado Pago); (7) lo demás → ignorar.
+- Saldo inicial: `pendingBalance` guarda el saldo que escribió la persona. La primera sincronización trae todo **confirmado** y luego llama a `adjustBalance` para nivelar; después `pendingBalance` queda en null y se respeta la preferencia de importación.
+- Un 401 desactiva la conexión con un mensaje. Desconectar no borra la cuenta ni sus movimientos.
+- Límite conocido: la API no deja leer el saldo real (`/users/{id}/mercadopago_account/balance` responde 403). Por eso el saldo se escribe a mano y solo se nivela una vez; las reglas 6 y 7 pueden correr el saldo después.
 
 ## Dashboard
 
