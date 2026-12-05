@@ -169,6 +169,20 @@
       "when": 1796326858271,
       "tag": "0023_thankful_clea",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796359637449,
+      "tag": "0024_even_talos",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796446235215,
+      "tag": "0025_ambiguous_silhouette",
+      "breakpoints": true
     }
   ]
 }

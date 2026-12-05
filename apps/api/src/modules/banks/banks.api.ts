@@ -108,6 +108,15 @@ export class BanksApi implements OnApplicationBootstrap {
     return toBank(row);
   }
 
+  /** Id de un banco del catálogo por su slug. */
+  async idBySlug(slug: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ id: banks.id })
+      .from(banks)
+      .where(and(eq(banks.slug, slug), isNull(banks.deletedAt)));
+    return row?.id ?? null;
+  }
+
   /** Slugs del catálogo que importan mails. Sin esto no se busca ni se procesa ningún aviso de ese banco. */
   async mailImportSlugs(): Promise<string[]> {
     const rows = await this.db

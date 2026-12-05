@@ -1,0 +1,146 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../../app.module.js';
+import { setupApp } from '../../app.setup.js';
+import type { PaymentParties } from './domain/settlement.js';
+import {
+  MERCADOPAGO_CLIENT,
+  type MercadoPagoClient,
+  type MercadoPagoReport,
+  MercadoPagoError,
+} from './infrastructure/client.js';
+
+// Token de prueba: no es un token real de Mercado Pago.
+const TOKEN = 'APP_USR-prueba-000';
+const ME = '900001';
+const OTHER = '900002';
+
+const HEADER =
+  'SOURCE_ID;PAYMENT_METHOD_TYPE;TRANSACTION_TYPE;TRANSACTION_AMOUNT;TRANSACTION_DATE;FEE_AMOUNT;SETTLEMENT_DATE;REAL_AMOUNT;TAXES_AMOUNT;BUSINESS_UNIT;SUB_UNIT;MONEY_RELEASE_DATE';
+// Un cobro con saldo, un retiro, una transferencia de otra persona y una carga propia desde el banco.
+const CSV = [
+  HEADER,
+  '10;available_money;SETTLEMENT;500.00;2026-11-20T15:00:00.000-03:00;0.00;2026-11-20T15:00:00.000-03:00;500.00;0.00;;;',
+  '11;;PAYOUTS;-200.00;2026-11-21T15:00:00.000-03:00;0.00;2026-11-21T15:00:00.000-03:00;-200.00;0.00;;;',
+  '12;bank_transfer;SETTLEMENT;900.00;2026-11-22T15:00:00.000-03:00;0.00;2026-11-22T15:00:00.000-03:00;900.00;0.00;;;',
+  '13;bank_transfer;SETTLEMENT;300.00;2026-11-23T15:00:00.000-03:00;0.00;2026-11-23T15:00:00.000-03:00;300.00;0.00;;;',
+  '',
+].join('\n');
+
+const PARTIES: Record<string, PaymentParties> = {
+  '12': { collectorId: ME, payerId: OTHER },
+  '13': { collectorId: ME, payerId: ME },
+};
+
+let reports: MercadoPagoReport[] = [];
+let tokenRejected = false;
+
+const fakeClient: MercadoPagoClient = {
+  me: async () => ({ id: ME, siteId: 'MLA' }),
+  requestReport: async (_token, begin) => {
+    // El reporte queda listo enseguida, para que el test no espere.
+    reports.push({
+      id: String(reports.length + 1),
+      fileName: `reporte-${reports.length + 1}.csv`,
+      status: 'processed',
+      beginDate: begin,
+      createdAt: new Date(),
+    });
+  },
+  reports: async () => {
+    if (tokenRejected) throw new MercadoPagoError(401, 'Mercado Pago respondió 401');
+    return reports;
+  },
+  downloadReport: async () => CSV,
+  paymentParties: async (_token, id) => PARTIES[id] ?? null,
+};
+
+describe('integración Mercado Pago', () => {
+  let app: INestApplication;
+  let auth: { Authorization: string };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MERCADOPAGO_CLIENT)
+      .useValue(fakeClient)
+      .compile();
+    app = moduleRef.createNestApplication();
+    setupApp(app);
+    await app.init();
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Mp',
+        email: `mp-${Date.now()}@monetro.test`,
+        password: 'clave-segura-123',
+      })
+      .expect(201);
+    auth = { Authorization: `Bearer ${res.body.accessToken}` };
+  });
+  afterAll(() => app.close());
+
+  const http = () => request(app.getHttpServer());
+
+  it('conecta, pide el reporte, importa las líneas y nivela el saldo', async () => {
+    await http()
+      .post('/api/mercadopago/connection')
+      .set(auth)
+      .send({ accessToken: TOKEN, currentBalance: '1700' })
+      .expect(201);
+
+    // El alta solo pide el reporte: la primera sincronización lo importa.
+    await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
+
+    const conn = (await http().get('/api/mercadopago/connection').set(auth).expect(200)).body;
+    expect(conn.enabled).toBe(true);
+    expect(conn.lastError).toBeNull();
+    expect(conn.lastSyncAt).not.toBeNull();
+    expect(JSON.stringify(conn)).not.toContain(TOKEN);
+
+    const accounts = (await http().get('/api/accounts').set(auth).expect(200)).body as {
+      id: string;
+      name: string;
+    }[];
+    const account = accounts.find((a) => a.name === 'Mercado Pago');
+    expect(account).toBeDefined();
+    expect(account!.id).toBe(conn.accountId);
+
+    const txs = (await http().get('/api/transactions').set(auth).expect(200)).body
+      .items as { source: string; type: string; amount: string }[];
+    const mp = txs.filter((t) => t.source === 'mercadopago');
+    expect(mp).toHaveLength(4);
+    expect(mp.map((t) => t.type).sort()).toEqual(['expense', 'income', 'income', 'income']);
+    // Saldo: 500 - 200 + 900 + 300 = 1500; el banco dice 1700: ajuste de 200 a favor.
+    const adjust = txs.find((t) => t.source === 'adjustment');
+    expect(adjust).toMatchObject({ type: 'income', amount: '200.0000' });
+  });
+
+  it('una segunda sincronización no duplica movimientos', async () => {
+    const before = (await http().get('/api/transactions').set(auth)).body.items.length;
+    await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
+    const after = (await http().get('/api/transactions').set(auth)).body.items.length;
+    expect(after).toBe(before);
+  });
+
+  it('un token rechazado desactiva la conexión con un mensaje', async () => {
+    tokenRejected = true;
+    try {
+      await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
+      const conn = (await http().get('/api/mercadopago/connection').set(auth).expect(200)).body;
+      expect(conn.enabled).toBe(false);
+      expect(conn.lastError).toContain('rechazó el token');
+    } finally {
+      tokenRejected = false;
+    }
+  });
+
+  it('desconectar conserva la cuenta y deja de mostrar la conexión', async () => {
+    await http().delete('/api/mercadopago/connection').set(auth).expect(204);
+    // Sin conexión, la API responde sin cuerpo (el cliente web lo lee como undefined).
+    const conn = (await http().get('/api/mercadopago/connection').set(auth).expect(200)).body;
+    expect(conn.id).toBeUndefined();
+    const accounts = (await http().get('/api/accounts').set(auth)).body as { name: string }[];
+    expect(accounts.some((a) => a.name === 'Mercado Pago')).toBe(true);
+  });
+});

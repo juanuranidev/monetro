@@ -1,0 +1,1 @@
+ALTER TABLE "mercadopago_connections" ADD COLUMN "last_report_at" timestamp with time zone;

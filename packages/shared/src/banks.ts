@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { emojiSchema } from './catalogs.js';
 
 /**
- * Bancos. El catálogo se carga en la base al arrancar (seed): Santander está disponible y Galicia
- * está próximamente. Cada cuenta de banco sale de ahí o de un banco propio que crea el usuario.
+ * Bancos. El catálogo se carga en la base al arrancar (seed): Santander está disponible, Mercado Pago
+ * también (sin plantilla de mail: se conecta con su API) y Galicia está próximamente. Cada cuenta de banco sale de ahí o de un banco propio que crea el usuario.
  *
  * `status`: disponible (hay plantilla para procesar), proximamente (en el catálogo, sin plantilla)
  * y propio (creado por el usuario, sin plantilla).
@@ -29,6 +29,14 @@ export const BANK_CATALOG: readonly BankCatalogEntry[] = [
     status: 'disponible',
     mailImport: true,
     fixedDepositImport: true,
+  },
+  {
+    slug: 'mercadopago',
+    name: 'Mercado Pago',
+    emoji: '💙',
+    status: 'disponible',
+    mailImport: false,
+    fixedDepositImport: false,
   },
   {
     slug: 'galicia',

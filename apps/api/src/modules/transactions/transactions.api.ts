@@ -196,11 +196,13 @@ export class TransactionsApi {
       accountId: string;
       creditCardId: string | null;
       destinationCbu?: string | null;
+      /** Lo pide el origen (Mercado Pago: cargas de saldo propias). */
+      excludeFromStats?: boolean;
     },
     status: TransactionStatus,
-    source: Extract<TransactionSource, 'email' | 'statement'> = 'email',
+    source: Extract<TransactionSource, 'email' | 'statement' | 'mercadopago'> = 'email',
   ) {
-    const { destinationCbu, ...data } = input;
+    const { destinationCbu, excludeFromStats: fromOrigin, ...data } = input;
     const account = await this.accounts.getPostableAccount(userId, data);
     // Los importados reciben todas las acciones de las reglas (categoría, exclusión y descripción).
     const { effects, applications } = await this.rules.applyTo(userId, data);
@@ -210,7 +212,8 @@ export class TransactionsApi {
         ...data,
         description: effects.description ?? data.description,
         categoryId: await this.ownedCategory(userId, effects.categoryId),
-        excludeFromStats: !data.creditCardId && (!!target || !!effects.excludeFromStats),
+        excludeFromStats:
+          !data.creditCardId && (!!target || !!effects.excludeFromStats || !!fromOrigin),
         userId,
         status,
         source,

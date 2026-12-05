@@ -9,6 +9,7 @@ export * from './fixed-deposits.js';
 export * from './simulator.js';
 export * from './errors.js';
 export * from './mail.js';
+export * from './mercadopago.js';
 export * from './money.js';
 export * from './recurring-expenses.js';
 export * from './rules.js';
