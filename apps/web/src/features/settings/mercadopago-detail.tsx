@@ -3,9 +3,10 @@ import {
   type IntegrationInfo,
   type MercadoPagoConnection,
   type MercadoPagoPayment,
+  type MercadoPagoPaymentsPage,
   connectMercadoPagoSchema,
 } from '@monetro/shared';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -42,6 +43,7 @@ type Values = z.input<typeof connectMercadoPagoSchema>;
 type Output = z.output<typeof connectMercadoPagoSchema>;
 
 const REFRESH = [['mercadopago'], ['accounts'], ['balances'], ['transactions']];
+const PAYMENTS_PAGE_SIZE = 20;
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const MANUAL_STEPS = [
@@ -229,18 +231,22 @@ function PaymentsSkeleton() {
 
 function PaymentsHistory({
   payments,
+  page,
+  onPageChange,
   connected,
   onSync,
   syncing,
   onConnect,
 }: {
-  payments: MercadoPagoPayment[];
+  payments: MercadoPagoPaymentsPage | undefined;
+  page: number;
+  onPageChange: (page: number) => void;
   connected: boolean;
   onSync: () => void;
   syncing: boolean;
   onConnect: () => void;
 }) {
-  if (payments.length === 0) {
+  if (!payments || payments.total === 0) {
     return (
       <EmptyState
         icon={<Inbox />}
@@ -269,7 +275,7 @@ function PaymentsHistory({
     <>
       {/* Celular: dos líneas por pago, sin tabla con scroll horizontal. */}
       <ul className="grid divide-y rounded-xl border md:hidden">
-        {payments.map((payment) => (
+        {payments.items.map((payment) => (
           <li key={payment.id} className="grid gap-1 px-4 py-3 text-sm">
             <div className="flex items-center justify-between gap-3">
               <span className="tabular-nums">{formatWhen(payment.createdAt)}</span>
@@ -295,7 +301,7 @@ function PaymentsHistory({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {payments.map((payment) => (
+            {payments.items.map((payment) => (
               <TableRow key={payment.id} className="h-11">
                 <TableCell className="tabular-nums">{formatWhen(payment.createdAt)}</TableCell>
                 <TableCell>
@@ -308,7 +314,53 @@ function PaymentsHistory({
           </TableBody>
         </Table>
       </div>
+      {payments.total > PAYMENTS_PAGE_SIZE && (
+        <PaymentsPager page={page} total={payments.total} onPageChange={onPageChange} />
+      )}
     </>
+  );
+}
+
+/** Paginado del historial: cuenta las líneas y pasa entre páginas de 20. */
+function PaymentsPager({
+  page,
+  total,
+  onPageChange,
+}: {
+  page: number;
+  total: number;
+  onPageChange: (page: number) => void;
+}) {
+  const lastPage = Math.ceil(total / PAYMENTS_PAGE_SIZE) - 1;
+  const from = page * PAYMENTS_PAGE_SIZE + 1;
+  const to = Math.min(total, (page + 1) * PAYMENTS_PAGE_SIZE);
+  return (
+    <nav
+      aria-label="Paginado del historial de pagos"
+      className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+    >
+      <span className="tabular-nums">
+        Mostrando {from}–{to} de {total}
+      </span>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onPageChange(page - 1)}
+          disabled={page === 0}
+        >
+          Anterior
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onPageChange(page + 1)}
+          disabled={page >= lastPage}
+        >
+          Siguiente
+        </Button>
+      </div>
+    </nav>
   );
 }
 
@@ -334,7 +386,12 @@ function MovementLink() {
 
 export function MercadoPagoDetail({ info }: { info: IntegrationInfo }) {
   const { data: connection = null, isPending } = useQuery(mercadopagoQuery);
-  const { data: payments, isPending: paymentsPending } = useQuery(mercadopagoPaymentsQuery());
+  const [paymentsPage, setPaymentsPage] = useState(0);
+  const { data: payments, isPending: paymentsPending } = useQuery({
+    ...mercadopagoPaymentsQuery(PAYMENTS_PAGE_SIZE, paymentsPage * PAYMENTS_PAGE_SIZE),
+    // Al pasar de página se mantiene la anterior hasta que llega la nueva: no salta el layout.
+    placeholderData: keepPreviousData,
+  });
   const [reconnecting, setReconnecting] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -499,7 +556,9 @@ export function MercadoPagoDetail({ info }: { info: IntegrationInfo }) {
           <PaymentsSkeleton />
         ) : (
           <PaymentsHistory
-            payments={payments ?? []}
+            payments={payments}
+            page={paymentsPage}
+            onPageChange={setPaymentsPage}
             connected={connection !== null}
             onSync={onSync}
             syncing={sync.isPending}

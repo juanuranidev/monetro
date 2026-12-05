@@ -18,7 +18,7 @@ export class MercadoPagoController {
     @UserId() userId: string,
     @Query({ schema: mercadoPagoPaymentsQuerySchema }) query: MercadoPagoPaymentsQuery,
   ) {
-    return this.mercadopago.payments(userId, query.limit);
+    return this.mercadopago.payments(userId, query);
   }
 
   @Get('connection')
@@ -29,7 +29,10 @@ export class MercadoPagoController {
   // Cada intento prueba el token contra Mercado Pago: se limita igual que el login de Gmail.
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('connection')
-  connect(@UserId() userId: string, @Body({ schema: connectMercadoPagoSchema }) body: ConnectMercadoPagoInput) {
+  connect(
+    @UserId() userId: string,
+    @Body({ schema: connectMercadoPagoSchema }) body: ConnectMercadoPagoInput,
+  ) {
     return this.mercadopago.connect(userId, body);
   }
 

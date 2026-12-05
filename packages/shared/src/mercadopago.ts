@@ -24,10 +24,21 @@ export interface MercadoPagoConnection {
 }
 
 export const mercadoPagoPaymentsQuerySchema = z.object({
-  /** Cuántos movimientos del historial traer: 50 por defecto, 200 como máximo. */
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+  /** Líneas por página: 20 por defecto, 100 como máximo. */
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  /** Cuántas líneas saltear (más nuevas primero). */
+  offset: z.coerce.number().int().min(0).default(0),
 });
 export type MercadoPagoPaymentsQuery = z.output<typeof mercadoPagoPaymentsQuerySchema>;
+
+/** Una página del historial de pagos, con el total para armar el paginado. */
+export interface MercadoPagoPaymentsPage {
+  items: MercadoPagoPayment[];
+  /** Cantidad de líneas del historial, sin paginar. */
+  total: number;
+  limit: number;
+  offset: number;
+}
 
 /** Una línea procesada del reporte de Mercado Pago. Sin datos del pagador ni tokens. */
 export interface MercadoPagoPayment {

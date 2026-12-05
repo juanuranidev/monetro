@@ -2,10 +2,11 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs
 import type {
   ConnectMercadoPagoInput,
   MercadoPagoConnection,
-  MercadoPagoPayment,
+  MercadoPagoPaymentsPage,
+  MercadoPagoPaymentsQuery,
 } from '@monetro/shared';
 import { connectMercadoPagoSchema } from '@monetro/shared';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
 import { DomainError } from '../../common/domain-error.js';
@@ -99,21 +100,30 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     return row ? toConnection(row) : null;
   }
 
-  /** Historial de líneas procesadas del reporte, más nuevas primero. Nunca trae tokens ni datos del pagador. */
-  async payments(userId: string, limit: number): Promise<MercadoPagoPayment[]> {
-    const rows = await this.db
-      .select()
-      .from(mercadopagoPayments)
-      .where(eq(mercadopagoPayments.userId, userId))
-      .orderBy(desc(mercadopagoPayments.createdAt))
-      .limit(limit);
-    return rows.map((r) => ({
+  /** Historial de líneas procesadas del reporte, más nuevas primero, por página. Nunca trae tokens ni datos del pagador. */
+  async payments(
+    userId: string,
+    { limit, offset }: MercadoPagoPaymentsQuery,
+  ): Promise<MercadoPagoPaymentsPage> {
+    const owned = eq(mercadopagoPayments.userId, userId);
+    const [rows, [totals]] = await Promise.all([
+      this.db
+        .select()
+        .from(mercadopagoPayments)
+        .where(owned)
+        .orderBy(desc(mercadopagoPayments.createdAt), desc(mercadopagoPayments.id))
+        .limit(limit)
+        .offset(offset),
+      this.db.select({ total: count() }).from(mercadopagoPayments).where(owned),
+    ]);
+    const items = rows.map((r) => ({
       id: r.id,
       status: r.status,
       detail: r.detail,
       createdAt: r.createdAt.toISOString(),
       transactionId: r.transactionId,
     }));
+    return { items, total: totals?.total ?? 0, limit, offset };
   }
 
   /**
@@ -187,10 +197,7 @@ export class MercadoPagoService implements OnApplicationBootstrap {
       .select()
       .from(mercadopagoConnections)
       .where(
-        and(
-          eq(mercadopagoConnections.id, connectionId),
-          isNull(mercadopagoConnections.deletedAt),
-        ),
+        and(eq(mercadopagoConnections.id, connectionId), isNull(mercadopagoConnections.deletedAt)),
       );
     if (!conn?.enabled) return;
     const startedAt = new Date();
@@ -276,7 +283,9 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     importMode: 'confirmed' | 'pending_review',
   ) {
     // Si falla la consulta del detalle, se corta la sincronización y la línea se reintenta después.
-    const parties = needsParties(row) ? await this.client.paymentParties(token, row.sourceId) : null;
+    const parties = needsParties(row)
+      ? await this.client.paymentParties(token, row.sourceId)
+      : null;
     const verdict = classifySettlementRow(row, conn.mpUserId, parties);
 
     // Se reserva la línea antes de crear el movimiento: si ya estaba, no se hace nada.

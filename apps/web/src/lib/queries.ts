@@ -18,7 +18,7 @@ import type {
   ListTransactionsQuery,
   MailStatus,
   MercadoPagoConnection,
-  MercadoPagoPayment,
+  MercadoPagoPaymentsPage,
   Rule,
   TransactionPage,
   UserSettings,
@@ -165,10 +165,11 @@ export const mercadopagoQuery = queryOptions({
   refetchInterval: 15_000,
 });
 
-export const mercadopagoPaymentsQuery = (limit = 50) =>
+export const mercadopagoPaymentsQuery = (limit: number, offset: number) =>
   queryOptions({
-    queryKey: ['mercadopago', 'payments', limit],
-    queryFn: () => api<MercadoPagoPayment[]>(`/mercadopago/payments?limit=${limit}`),
+    queryKey: ['mercadopago', 'payments', limit, offset],
+    queryFn: () =>
+      api<MercadoPagoPaymentsPage>(`/mercadopago/payments?limit=${limit}&offset=${offset}`),
   });
 
 export const mailStatusQuery = queryOptions({
