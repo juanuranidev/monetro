@@ -1,5 +1,6 @@
 import { RULE_ACTION_LABELS, type TransactionDetails } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Search } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,10 +36,14 @@ export function TransactionDetailDialog({
   transactionId: string | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  // Al abrir la otra pata de una transferencia, se muestra esa sin cerrar el diálogo. Vale solo para el
+  // movimiento desde el que se abrió: si el padre cambia de movimiento, la navegación queda descartada.
+  const [hop, setHop] = useState<{ from: string; to: string } | null>(null);
+  const shownId = transactionId !== null && hop?.from === transactionId ? hop.to : transactionId;
   const open = transactionId !== null;
   const { data, isPending } = useQuery({
-    queryKey: ['transaction-details', transactionId],
-    queryFn: () => api<TransactionDetails>(`/transactions/${transactionId}/details`),
+    queryKey: ['transaction-details', shownId],
+    queryFn: () => api<TransactionDetails>(`/transactions/${shownId}/details`),
     enabled: open,
   });
   const { data: accounts = [] } = useQuery(accountsQuery);
@@ -113,6 +118,33 @@ export function TransactionDetailDialog({
                 <Field label="Origen">{SOURCE_LABELS[t.source]}</Field>
                 <Field label="Estadísticas">{t.excludeFromStats ? 'Excluido' : 'Incluido'}</Field>
               </dl>
+
+              {data.linkedLeg && (
+                <section className="grid gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/[0.06]">
+                  <h3 className="text-xs font-medium text-muted-foreground">
+                    Transferencia vinculada
+                  </h3>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
+                    <Field label="Cuenta">
+                      {accounts.find((a) => a.id === data.linkedLeg?.accountId)?.name ?? '—'}
+                    </Field>
+                    <Field label="Fecha">{formatDate(toDateInput(data.linkedLeg.occurredAt))}</Field>
+                    <Field label="Monto">
+                      {data.linkedLeg.type === 'income' ? '+' : '−'}
+                      {formatMoney(data.linkedLeg.amount, data.linkedLeg.currency)}
+                    </Field>
+                    <Field label="Descripción">{data.linkedLeg.description}</Field>
+                  </dl>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => setHop({ from: transactionId ?? '', to: data.linkedLeg?.id ?? '' })}
+                  >
+                    Ver el otro movimiento
+                  </Button>
+                </section>
+              )}
 
               {/* Valor del dólar ese día: si no hay dato de ese día, se muestra el último publicado. */}
               <section className="grid gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/[0.06]">

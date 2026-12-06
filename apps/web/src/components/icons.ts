@@ -1,6 +1,8 @@
 // Íconos de la app: set Tabler (MIT). Los nombres son los que ya usaba el código con Lucide,
 // así cambiar de set no toca los componentes; solo cambia el dibujo.
 export {
+  IconArrowsLeftRight as ArrowsLeftRight,
+  IconChartBarOff as ChartOff,
   IconCopy as Copy,
   IconAlertTriangle as AlertTriangle,
   IconAlignLeft as AlignLeft,

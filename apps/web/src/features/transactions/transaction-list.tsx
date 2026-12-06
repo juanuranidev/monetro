@@ -1,7 +1,17 @@
 import { TruncatedText } from '@/components/truncated-text';
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Coins, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
+import {
+  ArrowRight,
+  ArrowsLeftRight,
+  ChartOff,
+  Coins,
+  Eye,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -20,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Table,
   TableBody,
@@ -255,7 +266,7 @@ export function TransactionList({
                         Pendiente
                       </Badge>
                     )}
-                    {t.transferLinkId && <TransferChip />}
+                    {t.transferLinkId && <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {category ? (
@@ -363,16 +374,8 @@ export function TransactionList({
                             Pendiente
                           </Badge>
                         )}
-                        {countsOutOfStats(t) && (
-                          <Badge
-                            variant="outline"
-                            className="text-muted-foreground"
-                            title="No suma en estadísticas ni en los totales del listado"
-                          >
-                            No cuenta en estadísticas
-                          </Badge>
-                        )}
-                        {t.transferLinkId && <TransferChip />}
+                        {countsOutOfStats(t) && <StatusMark icon={ChartOff} label={NOT_IN_STATS} />}
+                        {t.transferLinkId && <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />}
                       </span>
                     </TableCell>
                     <TableCell
@@ -442,20 +445,29 @@ export function TransactionList({
   );
 }
 
+const NOT_IN_STATS = 'No suma en estadísticas ni en los totales del listado';
+const TRANSFER_LINK =
+  'Transferencia entre cuentas propias: las dos patas están vinculadas y fuera de estadísticas';
+
 /**
- * Si el movimiento no suma en estadísticas: lo excluye el propio movimiento o su cuenta.
- * Los que van a tarjeta o están pendientes también quedan fuera de los totales, pero eso es
- * otra regla (se paga con el resumen o se confirma) y no se marca acá.
+ * Marca de un movimiento como ícono con tooltip. Es enfocable por teclado y el aria-label dice lo mismo
+ * que el tooltip, así que el significado no depende del mouse.
  */
-function TransferChip() {
+function StatusMark({ icon: Icon, label }: { icon: typeof ChartOff; label: string }) {
   return (
-    <Badge
-      variant="outline"
-      className="border-foreground/20 text-foreground"
-      title="Transferencia entre cuentas propias: las dos patas están vinculadas y fuera de estadísticas"
-    >
-      Transferencia entre cuentas
-    </Badge>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          tabIndex={0}
+          aria-label={label}
+          className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <Icon aria-hidden size={15} stroke={1.75} />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -604,9 +616,11 @@ function RowMenu({
               Quitar vínculo de transferencia
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem onSelect={() => setLinking(true)}>
-              <ArrowRight /> Relacionar con transferencia
-            </DropdownMenuItem>
+            !t.creditCardId && (
+              <DropdownMenuItem onSelect={() => setLinking(true)}>
+                <ArrowRight /> Relacionar con transferencia
+              </DropdownMenuItem>
+            )
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>

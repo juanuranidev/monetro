@@ -195,4 +195,6 @@ export interface TransactionDetails {
   };
   /** Reglas que se aplicaron al movimiento. Vacío si fue anterior a guardar esta información. */
   appliedRules: TransactionAppliedRule[];
+  /** La otra pata del vínculo de transferencia, si el movimiento está vinculado. */
+  linkedLeg: Transaction | null;
 }

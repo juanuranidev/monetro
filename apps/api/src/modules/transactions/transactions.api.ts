@@ -260,6 +260,10 @@ export class TransactionsApi {
     if (!tx) throw notFound();
     const dto = toDto(tx);
     const day = dayOf(tx.snapshot.occurredAt);
+    const linkId = tx.snapshot.transferLinkId;
+    const otherLeg = linkId
+      ? (await this.repo.findByTransferLink(userId, linkId)).find((l) => l.snapshot.id !== id)
+      : undefined;
     const rate = (await this.exchangeRates.sellRates(USD_CASA, [day])).get(day) ?? null;
 
     // Lo que se guardó al aplicar cada regla, con su estado de hoy.
@@ -293,6 +297,7 @@ export class TransactionsApi {
         amount: toUsd(dto.amount, dto.currency, rate?.sell ?? null),
       },
       appliedRules,
+      linkedLeg: otherLeg ? toDto(otherLeg) : null,
     };
   }
 
