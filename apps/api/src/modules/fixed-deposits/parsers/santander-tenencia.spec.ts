@@ -41,26 +41,11 @@ describe('parseSantanderTenencia', () => {
       ['Fecha de emisión: 29/11/2026'],
       [],
       header,
-      [
-        '000-000000/0',
-        'PRECANCELABLE',
-        '13/11/2026',
-        '15/11/2027',
-        '25,00%',
-        '$ 1.000.000,00',
-        '$ 1.100.000,00',
-        '+ $ 100.000,00',
-      ],
+      ['000-000000/0', 'PRECANCELABLE', '13/11/2026', '15/11/2027', '25,00%', '$ 1.000.000,00', '$ 1.100.000,00', '+ $ 100.000,00'],
     ]);
     expect(result.errors).toEqual([]);
     expect(result.items).toEqual([
-      {
-        line: 4,
-        principal: '1000000.0000',
-        tna: '25.0000',
-        startDate: '2026-11-13',
-        maturityDate: '2027-11-15',
-      },
+      { line: 4, principal: '1000000.0000', tna: '25.0000', startDate: '2026-11-13', maturityDate: '2027-11-15' },
     ]);
   });
 
@@ -75,9 +60,7 @@ describe('parseSantanderTenencia', () => {
     expect(result.items.map((i) => i.line)).toEqual([2]);
     expect(result.errors.map((e) => e.line)).toEqual([4, 5]);
     expect(result.errors[0]!.message).toBe('No pude leer fecha de vencimiento');
-    expect(result.errors[1]!.message).toBe(
-      'El vencimiento tiene que ser posterior a la constitución',
-    );
+    expect(result.errors[1]!.message).toBe('El vencimiento tiene que ser posterior a la constitución');
   });
 
   it('avisa si el archivo no tiene el encabezado esperado', () => {

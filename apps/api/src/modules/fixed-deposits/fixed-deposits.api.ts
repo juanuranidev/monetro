@@ -10,7 +10,6 @@ import {
   type FixedDepositImportPreview,
   type FixedDepositImportRow,
   fixedDepositImportFieldsSchema,
-  inRange,
   type SettleFixedDepositInput,
   settleFixedDepositSchema,
 } from '@monetro/shared';
@@ -19,7 +18,6 @@ import { Decimal } from 'decimal.js';
 import readXlsxFile from 'read-excel-file/node';
 import { v7 as uuidv7 } from 'uuid';
 import { DomainError } from '../../common/domain-error.js';
-import { parseImportRange } from '../../common/import-range.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { AccountsApi } from '../accounts/index.js';
 import { BanksApi } from '../banks/index.js';
@@ -310,8 +308,6 @@ export class FixedDepositsApi {
     fields: unknown,
   ): Promise<FixedDepositImportPreview> {
     const { accountId } = fixedDepositImportFieldsSchema.parse(fields);
-    // Período: si es inválido o está vacío, no se lee el archivo.
-    const range = parseImportRange((fields as { range?: unknown } | null)?.range);
     // El banco es el de la cuenta de origen: si no tiene banco o no tiene plantilla, no se importa.
     const listed = (await this.accounts.listAccounts(userId)).find((a) => a.id === accountId);
     if (!listed) throw notFound();
@@ -339,9 +335,9 @@ export class FixedDepositsApi {
       const print = fingerprintOf({ ...item, accountId: account.accountId });
       const duplicate = existing.has(print) || seen.has(print);
       seen.add(print);
-      return { ...item, duplicate, outOfRange: !inRange(item.startDate, range) };
+      return { ...item, duplicate };
     });
-    return { range, rows: out, errors: parsed.errors };
+    return { rows: out, errors: parsed.errors };
   }
 
   /** Confirma la importación: valida todo de nuevo y solo después crea. Si hay errores, no crea nada. */
@@ -357,7 +353,7 @@ export class FixedDepositsApi {
     }
     let created = 0;
     for (const row of preview.rows) {
-      if (row.duplicate || row.outOfRange) continue;
+      if (row.duplicate) continue;
       await this.create(userId, {
         accountId,
         label: null,

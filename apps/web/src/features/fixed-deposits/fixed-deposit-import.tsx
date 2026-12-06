@@ -2,14 +2,13 @@ import type { FixedDepositImportPreview } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BankLogo } from '@/components/bank-logo';
-import { ImportRangeField } from '@/components/import-range-field';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
-import { currentMonth, formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { accountsQuery, banksQuery, useApiMutation } from '@/lib/queries';
 
 const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard']];
@@ -44,8 +43,6 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
     const form = new FormData();
     form.append('accountId', id);
     form.append('file', f);
-    // v1: solo el mes actual. Otros períodos se habilitan cuando se agreguen al componente.
-    form.append('range', JSON.stringify({ mode: 'month', month: currentMonth() }));
     return form;
   };
 
@@ -73,7 +70,7 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
     if (!id || !f || blockedFor(id)) return;
     look.mutate({ accountId: id, file: f }, { onSuccess: setPreview });
   };
-  const news = preview?.rows.filter((r) => !r.duplicate && !r.outOfRange) ?? [];
+  const news = preview?.rows.filter((r) => !r.duplicate) ?? [];
   const canConfirm = !!preview && preview.errors.length === 0 && news.length > 0;
 
   return (
@@ -140,7 +137,6 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
             </div>
           )}
 
-          <ImportRangeField range={preview.range} />
           {preview.rows.length > 0 && (
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
@@ -163,11 +159,7 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
                         {formatMoney(r.principal, account?.currency ?? 'ARS')}
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">
-                        {r.outOfRange
-                          ? 'Fuera del período'
-                          : r.duplicate
-                            ? 'Ya cargado'
-                            : 'Se crea'}
+                        {r.duplicate ? 'Ya cargado' : 'Se crea'}
                       </td>
                     </tr>
                   ))}
