@@ -219,7 +219,7 @@ export function RecurringExpensesPage() {
                         key={o.id}
                         occurrence={o}
                         account={expense ? accountName.get(expense.accountId) : undefined}
-                        categoryLabel={category ? `${category.emoji} ${category.name}` : null}
+                        categoryLabel={category ? category.name : null}
                         onQuickPay={() => setToPay(o)}
                         onPayOther={() =>
                           openDialog({ kind: 'recurring-payment', occurrence: o, mode: 'create' })

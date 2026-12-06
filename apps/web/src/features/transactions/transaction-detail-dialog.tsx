@@ -102,7 +102,7 @@ export function TransactionDetailDialog({
             <div className="grid gap-6 border-t bg-muted/20 px-6 py-5 text-sm">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                 <Field label="Categoría">
-                  {category ? `${category.emoji} ${category.name}` : 'Sin categoría'}
+                  {category ? category.name : 'Sin categoría'}
                 </Field>
                 <Field label="Cuenta">{account?.name ?? '—'}</Field>
                 {card && <Field label="Tarjeta">{card.name}</Field>}

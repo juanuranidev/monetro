@@ -1,3 +1,5 @@
+import type { CategoryIconKey } from '@monetro/shared';
+import { CategoryIcon } from '@/components/category-icon';
 import { TruncatedText } from '@/components/truncated-text';
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -192,7 +194,8 @@ export function TransactionList({
                         setCategory.mutate(c.id, { onSuccess: () => setSelected(new Set()) })
                       }
                     >
-                      {c.emoji} {c.name}
+                      <CategoryIcon category={c} className="size-4" />
+                      {c.name}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -270,7 +273,7 @@ export function TransactionList({
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {category ? (
-                      `${category.emoji} ${category.name}`
+                      category.name
                     ) : (
                       <CategoryPicker transaction={t} categories={categories} />
                     )}
@@ -394,7 +397,7 @@ export function TransactionList({
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {category ? (
-                        `${category.emoji} ${category.name}`
+                        category.name
                       ) : (
                         <CategoryPicker transaction={t} categories={categories} />
                       )}
@@ -481,7 +484,7 @@ function CategoryPicker({
   categories,
 }: {
   transaction: Row;
-  categories: { id: string; emoji: string; name: string }[];
+  categories: { id: string; icon: CategoryIconKey | null; emoji: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -531,7 +534,8 @@ function CategoryPicker({
                 onClick={() => assign.mutate(c.id, { onSuccess: () => setOpen(false) })}
                 className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted"
               >
-                {c.emoji} {c.name}
+                <CategoryIcon category={c} className="size-4" />
+                {c.name}
               </button>
             ))
           )}

@@ -37,7 +37,7 @@ export const describeCondition = (c: RuleCondition, l: Lookups) =>
 export function describeAction(a: RuleAction, l: Lookups) {
   if (a.type === 'set_category') {
     const cat = l.categories.find((c) => c.id === a.categoryId);
-    return `${RULE_ACTION_LABELS.set_category.toLowerCase()} ${cat ? `${cat.emoji} ${cat.name}` : '(borrada)'}`;
+    return `${RULE_ACTION_LABELS.set_category.toLowerCase()} ${cat ? cat.name : '(borrada)'}`;
   }
   if (a.type === 'set_description')
     return `${RULE_ACTION_LABELS.set_description.toLowerCase()} «${a.value}»`;
