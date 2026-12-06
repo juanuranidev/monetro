@@ -37,11 +37,15 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${mat
 export class TransactionsRepository {
   constructor(@InjectDb() private readonly db: Db) {}
 
-  /** Filtros del listado. Los movimientos borrados nunca entran. */
+  /**
+   * Filtros del listado. Los movimientos borrados nunca entran, ni los de una cuenta borrada (aunque
+   * algunos quedaron de antes de que el borrado de cuenta los marcara).
+   */
   private filter(userId: string, query: ListTransactionsQuery) {
     return and(
       eq(transactions.userId, userId),
       isNull(transactions.deletedAt),
+      this.accountActive,
       query.from ? gte(transactions.occurredAt, new Date(query.from)) : undefined,
       query.to ? lte(transactions.occurredAt, new Date(query.to)) : undefined,
       query.accountId ? eq(transactions.accountId, query.accountId) : undefined,
@@ -104,6 +108,12 @@ export class TransactionsRepository {
       .where(this.filter(userId, query));
     return row?.total ?? 0;
   }
+
+  /** La cuenta del movimiento sigue vigente (no borrada). */
+  private readonly accountActive = sql`exists (
+    select 1 from accounts a
+    where a.id = ${transactions.accountId} and a.deleted_at is null
+  )`;
 
   /** Si la cuenta del movimiento está excluida de estadísticas (la tabla de cuentas es de otro módulo). */
   private readonly accountExcluded = sql<boolean>`exists (
