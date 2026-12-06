@@ -274,6 +274,7 @@ export class TransactionsRepository {
           isNull(transactions.creditCardId),
           isNull(transactions.transferLinkId),
           isNull(transactions.deletedAt),
+          this.accountActive,
         ),
       );
     return rows.map(toEntity);

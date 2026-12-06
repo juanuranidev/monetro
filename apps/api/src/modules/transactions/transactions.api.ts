@@ -473,10 +473,7 @@ export class TransactionsApi {
    */
   async linkTransfer(userId: string, id: string, otherId: string) {
     if (id === otherId) throw new DomainError('VALIDATION_ERROR', 'Elegí otro movimiento');
-    const [a, b] = await Promise.all([
-      this.repo.find(userId, id),
-      this.repo.find(userId, otherId),
-    ]);
+    const [a, b] = await Promise.all([this.repo.find(userId, id), this.repo.find(userId, otherId)]);
     if (!a || !b) throw notFound();
     const sa = a.snapshot;
     const sb = b.snapshot;
@@ -552,8 +549,10 @@ export class TransactionsApi {
         from: new Date(`${day}T00:00:00-03:00`),
         to: new Date(`${day}T23:59:59.999-03:00`),
       });
-      if (candidates.length !== 1) continue;
-      await this.linkTransfer(userId, id, candidates[0].snapshot.id);
+      // Solo cuentan los candidatos que también son transferencia: un alquiler del mismo monto no.
+      const flagged = candidates.filter((c) => TRANSFER_DESCRIPTION.test(c.snapshot.description));
+      if (flagged.length !== 1) continue;
+      await this.linkTransfer(userId, id, flagged[0].snapshot.id);
     }
   }
 

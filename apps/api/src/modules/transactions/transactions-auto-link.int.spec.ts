@@ -69,9 +69,19 @@ describe('vínculo automático de transferencias al importar', () => {
       'Transferencia enviada',
       '2026-11-20T12:00:00-03:00',
     );
-    const entrada = await create(destino.id, 'income', 'Ingreso', '2026-11-20T15:00:00-03:00');
+    const entrada = await create(
+      destino.id,
+      'income',
+      'Transferencia recibida',
+      '2026-11-20T15:00:00-03:00',
+    );
     // Otra entrada de igual monto el mismo día: ahora hay dos candidatos y no se vincula nada.
-    const segunda = await create(otra.id, 'income', 'Ingreso', '2026-11-20T18:00:00-03:00');
+    const segunda = await create(
+      otra.id,
+      'income',
+      'Transferencia recibida',
+      '2026-11-20T18:00:00-03:00',
+    );
 
     const api = app.get(TransactionsApi);
     await api.autoLinkTransfers(userId, [salida.id]);
@@ -145,5 +155,59 @@ describe('vínculo automático de transferencias al importar', () => {
       .expect(200);
     const leg = other.body.items.find((t: { id: string }) => t.id === entrada.id);
     expect(leg.transferLinkId).toBeNull();
+  });
+
+  it('ignora candidatos que no son transferencia y los de cuentas borradas', async () => {
+    const headers = await signUp('autolink-candidatos');
+    const me = await request(app.getHttpServer()).get('/api/users/me').set(headers).expect(200);
+    const newAccount = async (name: string) =>
+      (
+        await request(app.getHttpServer())
+          .post('/api/accounts')
+          .set(headers)
+          .send({ name, currency: 'ARS', initialBalance: '0' })
+          .expect(201)
+      ).body;
+    const create = async (accountId: string, type: 'income' | 'expense', description: string) =>
+      (
+        await request(app.getHttpServer())
+          .post('/api/transactions')
+          .set(headers)
+          .send({
+            type,
+            amount: '700',
+            currency: 'ARS',
+            description,
+            occurredAt: '2026-11-22T12:00:00-03:00',
+            accountId,
+          })
+          .expect(201)
+      ).body;
+    const origen = await newAccount('Origen');
+    const salida = await create(origen.id, 'expense', 'Transferencia enviada');
+    // Mismo monto y día pero no es transferencia: no cuenta como candidato.
+    const otra = await newAccount('Otra');
+    const ingreso = await create(otra.id, 'income', 'Ingreso');
+    // Candidato de una cuenta borrada: tampoco cuenta.
+    const borrada = await newAccount('Borrada');
+    await create(borrada.id, 'income', 'Transferencia recibida');
+    await request(app.getHttpServer())
+      .delete(`/api/accounts/${borrada.id}`)
+      .set(headers)
+      .expect(204);
+
+    await app.get(TransactionsApi).autoLinkTransfers(me.body.id, [salida.id]);
+
+    const list = await request(app.getHttpServer())
+      .get(`/api/transactions?accountId=${otra.id}`)
+      .set(headers)
+      .expect(200);
+    const sinVincular = list.body.items.find((t: { id: string }) => t.id === ingreso.id);
+    expect(sinVincular.transferLinkId).toBeNull();
+    const origenList = await request(app.getHttpServer())
+      .get(`/api/transactions?accountId=${origen.id}`)
+      .set(headers)
+      .expect(200);
+    expect(origenList.body.items[0].transferLinkId).toBeNull();
   });
 });
