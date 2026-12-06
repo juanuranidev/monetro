@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
-import { currentMonth, formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { accountsQuery, cardsQuery, useApiMutation } from '@/lib/queries';
 
 const REFRESH = [['transactions'], ['balances'], ['dashboard'], ['credit-cards'], ['accounts']];
@@ -45,8 +45,7 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
   const body = (withRemove: boolean) => {
     const form = new FormData();
     form.append('file', file!);
-    // v1: solo el mes actual. Otros períodos se habilitan cuando se agreguen al componente.
-    form.append('range', JSON.stringify({ mode: 'month', month: currentMonth() }));
+    form.append('range', JSON.stringify({ mode: 'all' }));
     if (withRemove) {
       form.append('removeIds', JSON.stringify(removeIds));
       form.append('createPayments', JSON.stringify(createKeys));

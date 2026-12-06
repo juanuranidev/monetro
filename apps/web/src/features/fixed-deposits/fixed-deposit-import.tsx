@@ -9,7 +9,7 @@ import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
-import { currentMonth, formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { accountsQuery, banksQuery, useApiMutation } from '@/lib/queries';
 
 const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard']];
@@ -44,8 +44,7 @@ export function FixedDepositImport({ onDone }: { onDone: () => void }) {
     const form = new FormData();
     form.append('accountId', id);
     form.append('file', f);
-    // v1: solo el mes actual. Otros períodos se habilitan cuando se agreguen al componente.
-    form.append('range', JSON.stringify({ mode: 'month', month: currentMonth() }));
+    form.append('range', JSON.stringify({ mode: 'all' }));
     return form;
   };
 

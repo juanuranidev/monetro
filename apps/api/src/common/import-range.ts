@@ -1,15 +1,9 @@
-import {
-  currentMonth,
-  importRangeSchema,
-  isEmptyRange,
-  normalizeRange,
-  type ImportRange,
-} from '@monetro/shared';
+import { importRangeSchema, isEmptyRange, normalizeRange, type ImportRange } from '@monetro/shared';
 import { DomainError } from './domain-error.js';
 
 /**
  * Lee el límite de fechas que manda la persona al importar. Acepta el JSON como texto (campo de un
- * formulario multipart) o como objeto. Sin valor, la v1 usa el mes actual.
+ * formulario multipart) o como objeto. Sin valor, se importa todo lo que tenga el archivo.
  * Si el rango no tiene días posibles, lanza error antes de leer el archivo: no se crea nada.
  */
 export function parseImportRange(raw: unknown): ImportRange {
@@ -22,7 +16,7 @@ export function parseImportRange(raw: unknown): ImportRange {
     }
   }
   if (input === undefined || input === null || input === '') {
-    input = { mode: 'month', month: currentMonth() };
+    input = { mode: 'all' };
   }
   const parsed = importRangeSchema.safeParse(input);
   if (!parsed.success) {
