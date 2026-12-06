@@ -1,7 +1,8 @@
 import type { TransactionListItem } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ArrowRight } from '@/components/icons';
+import { toast } from 'sonner';
+import { ArrowRight, Check } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,8 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDateInList, formatMoney } from '@/lib/format';
 import { accountsQuery, transactionsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -32,13 +34,13 @@ function Leg({
   empty: string;
 }) {
   return (
-    <div className="grid min-w-0 gap-1 rounded-lg border border-border/70 p-3">
+    <div className="grid min-w-0 gap-0.5 rounded-lg border border-border/70 p-3">
       <span className="text-xs text-muted-foreground">{account || '—'}</span>
       {tx ? (
         <>
-          <span className="truncate font-medium">{tx.description}</span>
+          <span className="truncate text-sm font-medium">{tx.description}</span>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {formatDate(tx.occurredAt)} · {tx.type === 'income' ? '+' : '−'}
+            {formatDateInList(tx.occurredAt)} · {tx.type === 'income' ? '+' : '−'}
             {formatMoney(tx.amount, tx.currency)}
           </span>
         </>
@@ -51,7 +53,8 @@ function Leg({
 
 /**
  * Relaciona este movimiento con otro de otra cuenta propia como transferencia: los dos quedan fuera de
- * estadísticas y comparten el vínculo. Paso 1: elegir la cuenta. Paso 2: elegir el movimiento.
+ * estadísticas y comparten el vínculo. Paso 1: elegir la cuenta. Paso 2: elegir el movimiento, que
+ * tiene que tener el mismo monto y moneda (la API lo exige).
  */
 export function LinkTransferDialog({
   open,
@@ -83,8 +86,13 @@ export function LinkTransferDialog({
     }),
     enabled: !!accountId,
   });
+  // Solo lo que la API acepta: mismo monto, misma moneda y sin vínculo previo.
   const rows = (candidates.data?.items ?? []).filter(
-    (c) => c.id !== t.id && c.transferLinkId === null,
+    (c) =>
+      c.id !== t.id &&
+      c.transferLinkId === null &&
+      c.amount === t.amount &&
+      c.currency === t.currency,
   );
 
   const link = useApiMutation(
@@ -100,6 +108,15 @@ export function LinkTransferDialog({
     onOpenChange(false);
   };
 
+  const submit = async () => {
+    try {
+      await link.mutateAsync(undefined);
+      close();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo vincular la transferencia');
+    }
+  };
+
   return (
     <Dialog
       open={open}
@@ -108,12 +125,12 @@ export function LinkTransferDialog({
         else onOpenChange(true);
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Relacionar con transferencia</DialogTitle>
           <DialogDescription>
-            Elegí la otra cuenta propia y el movimiento que es la otra pata. Los dos quedan fuera de
-            estadísticas.
+            Elegí la otra cuenta propia y el movimiento de igual monto que es la otra pata. Los dos
+            quedan fuera de estadísticas.
           </DialogDescription>
         </DialogHeader>
 
@@ -153,46 +170,66 @@ export function LinkTransferDialog({
         </div>
 
         {accountId && (
-          <div className="grid max-h-64 gap-1.5 overflow-y-auto">
-            <span className="text-sm font-medium">Movimiento</span>
-            {candidates.isPending ? (
-              <p className="text-sm text-muted-foreground">Buscando…</p>
-            ) : rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No hay movimientos sin vincular a {WINDOW_DAYS} días de esta fecha.
-              </p>
-            ) : (
-              rows.map((c) => {
-                const sameAmount = c.amount === t.amount;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setPicked(c)}
-                    className={cn(
-                      'flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm',
-                      picked?.id === c.id ? 'border-primary bg-primary/5' : 'border-border/70',
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate">{c.description}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDate(c.occurredAt)}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-2 tabular-nums">
-                      {sameAmount && (
-                        <Badge variant="outline" className="text-primary">
-                          Mismo monto
-                        </Badge>
-                      )}
-                      {c.type === 'income' ? '+' : '−'}
-                      {formatMoney(c.amount, c.currency)}
-                    </span>
-                  </button>
-                );
-              })
-            )}
+          <div className="grid min-h-0 gap-2">
+            <span className="text-sm font-medium">Movimiento de {formatMoney(t.amount, t.currency)}</span>
+            <div className="min-h-0 overflow-y-auto rounded-lg border border-border/70">
+              {candidates.isPending ? (
+                <p className="p-4 text-sm text-muted-foreground">Buscando…</p>
+              ) : rows.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">
+                  No hay movimientos de igual monto sin vincular a {WINDOW_DAYS} días de esta fecha.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-28">Fecha</TableHead>
+                      <TableHead>Descripción</TableHead>
+                      <TableHead className="text-right">Monto</TableHead>
+                      <TableHead className="w-8" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((c) => {
+                      const selected = picked?.id === c.id;
+                      return (
+                        <TableRow
+                          key={c.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-selected={selected}
+                          onClick={() => setPicked(c)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') setPicked(c);
+                          }}
+                          className={cn('cursor-pointer', selected && 'bg-primary/5')}
+                        >
+                          <TableCell className="tabular-nums text-muted-foreground">
+                            {formatDateInList(c.occurredAt)}
+                          </TableCell>
+                          <TableCell className="max-w-[320px] truncate font-medium">
+                            {c.description}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums">
+                            {c.type === 'income' ? '+' : '−'}
+                            {formatMoney(c.amount, c.currency)}
+                          </TableCell>
+                          <TableCell className="pr-4">
+                            {selected ? (
+                              <Check className="text-primary" />
+                            ) : (
+                              <Badge variant="outline" className="hidden text-primary sm:inline-flex">
+                                Mismo monto
+                              </Badge>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
           </div>
         )}
 
@@ -200,13 +237,7 @@ export function LinkTransferDialog({
           <Button variant="outline" onClick={close}>
             Cancelar
           </Button>
-          <Button
-            disabled={!picked || link.isPending}
-            onClick={async () => {
-              await link.mutateAsync(undefined);
-              close();
-            }}
-          >
+          <Button disabled={!picked || link.isPending} onClick={submit}>
             Vincular
           </Button>
         </DialogFooter>
