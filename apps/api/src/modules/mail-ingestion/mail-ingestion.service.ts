@@ -162,6 +162,34 @@ export class MailIngestionService implements OnApplicationBootstrap {
     if (!row) throw notFound();
   }
 
+  /** Casillas que importan a esta cuenta (solo para mostrar qué se va a desconectar). */
+  async mailboxesForAccount(userId: string, accountId: string) {
+    return this.db
+      .select({ email: mailboxes.email })
+      .from(mailboxes)
+      .where(
+        and(
+          eq(mailboxes.userId, userId),
+          eq(mailboxes.defaultAccountId, accountId),
+          isNull(mailboxes.deletedAt),
+        ),
+      );
+  }
+
+  /** Desconecta las casillas que importan a esta cuenta (al borrar la cuenta, no quedan apuntando a nada). */
+  async removeForAccount(userId: string, accountId: string) {
+    await this.db
+      .update(mailboxes)
+      .set({ deletedAt: new Date(), enabled: false })
+      .where(
+        and(
+          eq(mailboxes.userId, userId),
+          eq(mailboxes.defaultAccountId, accountId),
+          isNull(mailboxes.deletedAt),
+        ),
+      );
+  }
+
   /** Encola una sincronización ya (o la corre en el momento si la cola está apagada). */
   async requestSync(userId: string, id: string) {
     const [row] = await this.db

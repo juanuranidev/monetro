@@ -173,6 +173,11 @@ export class MercadoPagoService implements OnApplicationBootstrap {
    * Deja de sincronizar y borra el historial de pagos: una reconexión importa todo como movimientos nuevos.
    * La cuenta y sus movimientos se conservan, salvo con `deleteAccount`, que además borra la cuenta.
    */
+  /** Cuenta de la conexión activa, o null si no hay conexión. */
+  async connectedAccountId(userId: string): Promise<string | null> {
+    return (await this.active(userId))?.accountId ?? null;
+  }
+
   async disconnect(userId: string, deleteAccount: boolean) {
     const row = await this.active(userId);
     if (!row) throw new DomainError('NOT_FOUND', 'Mercado Pago no está conectado');

@@ -3,6 +3,7 @@ import { AccountsModule } from '../accounts/index.js';
 import { BanksModule } from '../banks/index.js';
 import { TransactionsModule } from '../transactions/index.js';
 import { UsersModule } from '../users/index.js';
+import { MercadoPagoApi } from './mercadopago.api.js';
 import { MercadoPagoController } from './mercadopago.controller.js';
 import { MercadoPagoService } from './mercadopago.service.js';
 import { MERCADOPAGO_CLIENT, mercadoPagoHttpClient } from './infrastructure/client.js';
@@ -12,7 +13,9 @@ import { MERCADOPAGO_CLIENT, mercadoPagoHttpClient } from './infrastructure/clie
   controllers: [MercadoPagoController],
   providers: [
     MercadoPagoService,
+    MercadoPagoApi,
     { provide: MERCADOPAGO_CLIENT, useValue: mercadoPagoHttpClient },
   ],
+  exports: [MercadoPagoApi],
 })
 export class MercadoPagoModule {}

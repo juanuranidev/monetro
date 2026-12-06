@@ -41,11 +41,6 @@ export class AccountsController {
     return this.accounts.updateAccount(userId, id, body);
   }
 
-  @Delete(':id')
-  @HttpCode(204)
-  remove(@UserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
-    return this.accounts.deleteAccount(userId, id);
-  }
 }
 
 @Controller('credit-cards')

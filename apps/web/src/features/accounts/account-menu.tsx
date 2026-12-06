@@ -1,6 +1,7 @@
 import type { Account } from '@monetro/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { CreditCard, MoreHorizontal, Pencil, Trash2 } from '@/components/icons';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,20 @@ export function AccountMenu({ account, afterDelete }: { account: Account; afterD
   const openDialog = useOpenDialog();
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
+  const preview = useQuery({
+    queryKey: ['account-removal', account.id],
+    queryFn: () =>
+      api<{ mercadopago: boolean; mailboxes: string[] }>(
+        `/accounts/${account.id}/removal-preview`,
+      ),
+    enabled: confirm,
+  });
+  const integrations = [
+    preview.data?.mercadopago
+      ? 'Se desconecta Mercado Pago y se borra su historial de pagos.'
+      : null,
+    ...(preview.data?.mailboxes ?? []).map((email) => `Se desconecta la casilla ${email}.`),
+  ].filter(Boolean);
   const remove = useApiMutation(
     () => api(`/accounts/${account.id}`, { method: 'DELETE' }),
     [['accounts'], ['credit-cards'], ['balances']],
@@ -51,7 +66,10 @@ export function AccountMenu({ account, afterDelete }: { account: Account; afterD
         open={confirm}
         onOpenChange={setConfirm}
         title={`¿Borrar ${account.name}?`}
-        description="También se borran sus tarjetas. Los movimientos quedan guardados."
+        description={[
+          ...integrations,
+          'También se borran sus tarjetas. Los movimientos quedan guardados.',
+        ].join(' ')}
         onConfirm={async () => {
           await remove.mutateAsync(undefined);
           if (afterDelete) await navigate({ to: afterDelete });
