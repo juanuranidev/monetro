@@ -67,6 +67,3 @@ export const currentMonth = (now: Date = new Date()) => todayInBuenosAires(now).
 /** Atajo "Solo este mes": el mes actual completo en Argentina. */
 export const currentMonthRange = (now: Date = new Date()): ImportRange =>
   normalizeRange({ mode: 'month', month: currentMonth(now) });
-
-/** Primer día del mes (AAAA-MM-01) en el que cae un instante, en Buenos Aires. */
-export const monthStartDay = (instant: Date) => `${todayInBuenosAires(instant).slice(0, 7)}-01`;

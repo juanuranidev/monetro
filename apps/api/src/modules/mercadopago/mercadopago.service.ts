@@ -5,12 +5,7 @@ import type {
   MercadoPagoPaymentsPage,
   MercadoPagoPaymentsQuery,
 } from '@monetro/shared';
-import {
-  connectMercadoPagoSchema,
-  inRange,
-  monthStartDay,
-  todayInBuenosAires,
-} from '@monetro/shared';
+import { connectMercadoPagoSchema } from '@monetro/shared';
 import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
@@ -43,6 +38,11 @@ const POLL_ALL = 'poll-mercadopago';
 const POLL_ONE = 'poll-mercadopago-one';
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
+/**
+ * La primera sincronización trae los últimos 80 días. Mercado Pago rechaza rangos de 91 días
+ * (HTTP 400 "Error creating Statement"); 80 días sí se aceptan.
+ */
+const FIRST_SYNC_DAYS = 80;
 /** Un reporte manual nuevo como máximo cada 6 horas mientras la primera sincronización espera. */
 const REQUEST_COOLDOWN_MS = 6 * HOUR_MS;
 const SITE_ARGENTINA = 'MLA';
@@ -221,11 +221,8 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     const startedAt = new Date();
     const token = decrypt(conn.tokenSealed);
     const firstSync = conn.lastSyncAt === null;
-    // Se importa desde el primer día del mes en que se conectó (v1: solo el mes actual). Los reportes
-    // diarios pueden traer días anteriores: esos se descartan en cada sincronización.
-    const historyFrom = monthStartDay(conn.createdAt);
     const since = firstSync
-      ? new Date(`${historyFrom}T00:00:00-03:00`)
+      ? new Date(startedAt.getTime() - FIRST_SYNC_DAYS * DAY_MS)
       : new Date(conn.lastSyncAt!.getTime() - DAY_MS);
     const from = conn.lastReportAt ?? since;
     try {
@@ -258,10 +255,7 @@ export class MercadoPagoService implements OnApplicationBootstrap {
       let lastReportAt = conn.lastReportAt;
       for (const report of ready) {
         const rows = parseSettlementCsv(await this.client.downloadReport(token, report.fileName));
-        for (const row of rows) {
-          if (!inRange(todayInBuenosAires(row.date), { from: historyFrom, to: null })) continue;
-          await this.processRow(conn, token, row, mode);
-        }
+        for (const row of rows) await this.processRow(conn, token, row, mode);
         lastReportAt = report.createdAt;
       }
 
