@@ -24,6 +24,7 @@ import { type StatementCard, readSantanderCards } from './domain/santander-card.
 import { importBalances } from './domain/import-balances.js';
 import {
   type MovementRow,
+  isFundMovement,
   isOwnTransfer,
   readSantanderMovements,
 } from './domain/santander-movements.js';
@@ -194,7 +195,12 @@ export class AccountImportApi {
             occurredAt: new Date(atNoon(m.date)),
             accountId,
             creditCardId: null,
-            excludeFromStats: isOwnTransfer(m.description),
+            // Solo los envíos a una cuenta propia se excluyen de entrada. Las entradas por transferencia
+            // cuentan y se excluyen al vincularse con su pata (autoLinkTransfers). Los fondos comunes
+            // se excluyen siempre: el total de inversiones los suma aparte.
+            excludeFromStats:
+              isFundMovement(m.description) ||
+              (m.type === 'expense' && isOwnTransfer(m.description)),
           },
           chosen,
           'statement',

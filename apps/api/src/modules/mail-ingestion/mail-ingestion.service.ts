@@ -3,15 +3,17 @@ import type {
   AssignImportInput,
   ConnectMailboxInput,
   ImportedEmail,
+  ImportedEmailsPage,
   ImportStatus,
   Mailbox,
+  MailImportsQuery,
   MailStatus,
   PendingMovement,
   TransactionOrigin,
   UpdateMailboxInput,
 } from '@monetro/shared';
 import { assignImportSchema, connectMailboxSchema } from '@monetro/shared';
-import { and, count, desc, eq, isNull, max } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, isNull, max } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
 import { DomainError } from '../../common/domain-error.js';
@@ -105,10 +107,11 @@ export class MailIngestionService implements OnApplicationBootstrap {
   /** Prueba la conexión antes de guardar: así el usuario se entera ya si la contraseña está mal. */
   async connect(userId: string, input: ConnectMailboxInput) {
     const { email, appPassword, defaultAccountId } = connectMailboxSchema.parse(input);
-    await this.accounts.getPostableAccount(userId, {
-      accountId: defaultAccountId,
-      creditCardId: null,
-    });
+    if (defaultAccountId)
+      await this.accounts.getPostableAccount(userId, {
+        accountId: defaultAccountId,
+        creditCardId: null,
+      });
     const error = await verifyLogin(email, appPassword);
     if (error) {
       throw new DomainError(
@@ -130,7 +133,7 @@ export class MailIngestionService implements OnApplicationBootstrap {
         userId,
         email,
         passwordSealed: encrypt(appPassword),
-        defaultAccountId,
+        defaultAccountId: defaultAccountId ?? null,
       })
       .returning();
     await this.requestSync(userId, row!.id);
@@ -256,14 +259,24 @@ export class MailIngestionService implements OnApplicationBootstrap {
     };
   }
 
-  async listImports(userId: string, limit = 50): Promise<ImportedEmail[]> {
-    const rows = await this.db
-      .select()
-      .from(importedEmails)
-      .where(eq(importedEmails.userId, userId))
-      .orderBy(desc(importedEmails.createdAt))
-      .limit(limit);
-    return rows.map((r) => ({
+  /** Una página del historial de avisos (más nuevos primero), con el total del filtro. */
+  async listImports(
+    userId: string,
+    { limit, offset, from }: MailImportsQuery,
+  ): Promise<ImportedEmailsPage> {
+    const owned = eq(importedEmails.userId, userId);
+    const where = from ? and(owned, ilike(importedEmails.from, `%${escapeLike(from)}%`)) : owned;
+    const [rows, [totals]] = await Promise.all([
+      this.db
+        .select()
+        .from(importedEmails)
+        .where(where)
+        .orderBy(desc(importedEmails.createdAt), desc(importedEmails.id))
+        .limit(limit)
+        .offset(offset),
+      this.db.select({ total: count() }).from(importedEmails).where(where),
+    ]);
+    const items = rows.map((r) => ({
       id: r.id,
       mailboxId: r.mailboxId,
       from: r.from,
@@ -274,6 +287,7 @@ export class MailIngestionService implements OnApplicationBootstrap {
       transactionId: r.transactionId,
       movement: r.movement ?? null,
     }));
+    return { items, total: totals?.total ?? 0, limit, offset };
   }
 
   /**
@@ -481,7 +495,9 @@ export class MailIngestionService implements OnApplicationBootstrap {
         });
         return record('imported', null, tx.id);
       }
-      // Débito: va a la cuenta de la casilla, donde se realizó.
+      // Débito: va a la cuenta de la casilla. Sin cuenta, queda pendiente hasta que el usuario la asigne.
+      if (!mailbox.defaultAccountId)
+        return record('pending_assignment', 'Falta asignar la cuenta', null, movement);
       const tx = await this.createMovement(mailbox.userId, movement, {
         accountId: mailbox.defaultAccountId,
         creditCardId: null,
@@ -526,3 +542,6 @@ export class MailIngestionService implements OnApplicationBootstrap {
     return and(eq(mailboxes.id, id), eq(mailboxes.userId, userId), isNull(mailboxes.deletedAt));
   }
 }
+
+/** Escapa `%`, `_` y `\` para usarlos literales dentro de un LIKE. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);

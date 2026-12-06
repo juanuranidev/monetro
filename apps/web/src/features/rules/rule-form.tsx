@@ -254,7 +254,7 @@ export function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) 
                         placeholder="Elegí una categoría"
                         options={categories.map((c) => ({
                           value: c.id,
-                          label: `${c.emoji} ${c.name}`,
+                          label: c.name,
                         }))}
                         error={err?.categoryId?.message}
                       />

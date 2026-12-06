@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "description_max_chars" integer;

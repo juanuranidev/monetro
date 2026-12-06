@@ -251,7 +251,7 @@ export function TransactionForm({
               value={field.value}
               onChange={field.onChange}
               emptyLabel="Sin categoría"
-              options={categories.map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}` }))}
+              options={categories.map((c) => ({ value: c.id, label: c.name }))}
               error={errors.categoryId?.message}
             />
           )}

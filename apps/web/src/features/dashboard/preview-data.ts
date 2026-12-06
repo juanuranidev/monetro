@@ -26,17 +26,18 @@ const money = (n: number) => n.toFixed(4);
 const wave = (i: number, salt: number) => Math.abs(Math.sin(i * 12.9898 + salt * 78.233));
 
 const CATEGORIES: Category[] = [
-  ['Supermercado', '🛒'],
-  ['Comida', '🍔'],
-  ['Transporte', '🚌'],
-  ['Servicios', '💡'],
-  ['Salidas', '🎬'],
-  ['Sueldo', '💼'],
-  ['Freelance', '💻'],
-].map(([name, emoji], i) => ({
+  ['Supermercado', 'cart'],
+  ['Comida', 'food'],
+  ['Transporte', 'bus'],
+  ['Servicios', 'bulb'],
+  ['Salidas', 'movie'],
+  ['Sueldo', 'briefcase'],
+  ['Freelance', 'laptop'],
+].map(([name, icon], i) => ({
   id: `sample-cat-${i}`,
   name: name!,
-  emoji: emoji!,
+  icon: icon as Category['icon'],
+  emoji: '🏷️',
   createdAt: '2026-01-01T00:00:00Z',
 }));
 

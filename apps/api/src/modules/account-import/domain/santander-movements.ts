@@ -124,3 +124,11 @@ export function isOwnTransfer(description: string): boolean {
   const d = fold(description);
   return d.startsWith('envio de dinero a su cta') || d.includes('cvu mismo titular');
 }
+
+/**
+ * Rescates y suscripciones de fondos comunes. No cuentan en estadísticas: su saldo lo suma el total
+ * de inversiones, igual que los plazos fijos.
+ */
+export function isFundMovement(description: string): boolean {
+  return fold(description).includes('fondos comunes');
+}

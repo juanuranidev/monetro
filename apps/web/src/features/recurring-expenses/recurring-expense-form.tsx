@@ -131,7 +131,7 @@ export function RecurringExpenseForm({
             value={field.value ?? ''}
             onChange={(v) => field.onChange(v || null)}
             placeholder="Sin categoría"
-            options={categories.map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}` }))}
+            options={categories.map((c) => ({ value: c.id, label: c.name }))}
           />
         )}
       />

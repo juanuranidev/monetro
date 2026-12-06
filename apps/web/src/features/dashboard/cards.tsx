@@ -1,3 +1,5 @@
+import { CategoryIcon } from '@/components/category-icon';
+import { TruncatedText } from '@/components/truncated-text';
 /*
  * Cards del dashboard. Cada una responde una pregunta; los números salen de GET /reporting/dashboard,
  * ya convertidos a la moneda del filtro. Comparación: mismo tramo del período anterior.
@@ -399,7 +401,8 @@ function TypePro({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
               const cat = categories.find((x) => x.id === c.categoryId);
               return (
                 <span key={c.categoryId ?? 'none'} className="truncate">
-                  {cat?.emoji ?? '🏷️'} {cat?.name ?? 'Sin categoría'}{' '}
+                  {cat && <CategoryIcon category={cat} className="mr-1 inline size-3.5 align-[-2px]" />}
+                  {cat?.name ?? 'Sin categoría'}{' '}
                   <span className="tabular-nums">
                     {Math.round((100 * Number(c.amount)) / (total || 1))}%
                   </span>
@@ -629,10 +632,14 @@ function TransactionRows({
             onClick={() => openDialog({ kind: 'transaction', transaction: t })}
             className="flex h-10 min-w-0 shrink-0 items-center gap-3 rounded-lg px-2 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
           >
-            <span aria-hidden className="shrink-0 text-base">
-              {cat?.emoji ?? (t.type === 'income' ? '💰' : '🧾')}
-            </span>
-            <span className="min-w-0 flex-1 truncate">{t.description}</span>
+            {cat ? (
+              <CategoryIcon category={cat} className="size-4 text-muted-foreground" />
+            ) : (
+              <span aria-hidden className="shrink-0 text-base">
+                {t.type === 'income' ? '💰' : '🧾'}
+              </span>
+            )}
+            <TruncatedText className="min-w-0 flex-1">{t.description}</TruncatedText>
             <span className="text-xs text-muted-foreground @max-sm:hidden">
               {formatShortDate(t.occurredAt)}
             </span>
@@ -715,9 +722,7 @@ function CategoryRanking({
               key={`${type}-${row.categoryId ?? 'none'}`}
               className="relative flex h-10 shrink-0 items-center gap-3 px-1 pb-1.5"
             >
-              <span aria-hidden className="text-base">
-                {cat?.emoji ?? '🏷️'}
-              </span>
+              {cat && <CategoryIcon category={cat} className="size-4 text-muted-foreground" />}
               <span className="flex-1 truncate">{cat?.name ?? 'Sin categoría'}</span>
               <span className="tabular-nums">{formatMoney(row.amount, currency)}</span>
               <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
@@ -1021,7 +1026,7 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
     const cat = categories.find((c) => c.id === r.categoryId);
     return {
       name: cat?.name ?? 'Sin categoría',
-      emoji: cat?.emoji ?? '🏷️',
+      category: cat ?? null,
       amount: Number(r.amount),
       fill: color,
       opacity: SLICE_OPACITY[i]!,
@@ -1031,7 +1036,7 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
   if (rest > 0)
     slices.push({
       name: 'Otras',
-      emoji: '…',
+      category: null,
       amount: rest,
       fill: 'var(--muted-foreground)',
       opacity: 0.35,
@@ -1084,7 +1089,10 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {slices.map((s, i) => (
               <span key={i} className="truncate">
-                {s.emoji} {s.name}{' '}
+                {s.category ? (
+                  <CategoryIcon category={s.category} className="mr-1 inline size-3.5 align-[-2px]" />
+                ) : null}
+                {s.name}{' '}
                 <span className="tabular-nums">{Math.round((100 * s.amount) / (total || 1))}%</span>
               </span>
             ))}
@@ -1557,7 +1565,7 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
           <SelectContent>
             {categories.map((c) => (
               <SelectItem key={c.id} value={c.id}>
-                {c.emoji} {c.name}
+                {c.name}
               </SelectItem>
             ))}
           </SelectContent>

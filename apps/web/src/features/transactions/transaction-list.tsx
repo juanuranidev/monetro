@@ -1,6 +1,19 @@
+import type { CategoryIconKey } from '@monetro/shared';
+import { CategoryIcon } from '@/components/category-icon';
+import { TruncatedText } from '@/components/truncated-text';
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Coins, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
+import {
+  ArrowRight,
+  ArrowsLeftRight,
+  ChartOff,
+  Coins,
+  Eye,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -19,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Table,
   TableBody,
@@ -147,6 +161,7 @@ export function TransactionList({
   const usdEquivalent = settings?.showUsdEquivalent && dollar?.sell ? dollar.sell : null;
   // Descripción completa (varias líneas) o recortada en una.
   const fullDescriptions = !!settings?.fullDescriptions;
+  const descriptionMaxChars = fullDescriptions ? null : (settings?.descriptionMaxChars ?? null);
 
   return (
     <>
@@ -180,7 +195,8 @@ export function TransactionList({
                         setCategory.mutate(c.id, { onSuccess: () => setSelected(new Set()) })
                       }
                     >
-                      {c.emoji} {c.name}
+                      <CategoryIcon category={c} className="size-4" />
+                      {c.name}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -248,17 +264,19 @@ export function TransactionList({
                 />
                 <div className="grid min-w-0 flex-1 gap-0.5">
                   <span className="flex items-center gap-2">
-                    <span className="truncate font-medium">{t.description}</span>
+                    <TruncatedText className="font-medium" maxChars={descriptionMaxChars}>
+                      {t.description}
+                    </TruncatedText>
                     {pending && (
                       <Badge variant="outline" className="border-warning/50 text-warning">
                         Pendiente
                       </Badge>
                     )}
-                    {t.transferLinkId && <TransferChip />}
+                    {t.transferLinkId && <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {category ? (
-                      `${category.emoji} ${category.name}`
+                      <CategoryName category={category} />
                     ) : (
                       <CategoryPicker transaction={t} categories={categories} />
                     )}
@@ -349,29 +367,20 @@ export function TransactionList({
                       <span
                         className={cn('flex items-center gap-2', fullDescriptions && 'flex-wrap')}
                       >
-                        <span
-                          className={cn(
-                            'font-medium',
-                            fullDescriptions ? 'break-words' : 'truncate',
-                          )}
-                        >
-                          {t.description}
-                        </span>
+                        {fullDescriptions ? (
+                          <span className="font-medium break-words">{t.description}</span>
+                        ) : (
+                          <TruncatedText className="font-medium" maxChars={descriptionMaxChars}>
+                            {t.description}
+                          </TruncatedText>
+                        )}
                         {pending && (
                           <Badge variant="outline" className="border-warning/50 text-warning">
                             Pendiente
                           </Badge>
                         )}
-                        {countsOutOfStats(t) && (
-                          <Badge
-                            variant="outline"
-                            className="text-muted-foreground"
-                            title="No suma en estadísticas ni en los totales del listado"
-                          >
-                            No cuenta en estadísticas
-                          </Badge>
-                        )}
-                        {t.transferLinkId && <TransferChip />}
+                        {countsOutOfStats(t) && <StatusMark icon={ChartOff} label={NOT_IN_STATS} />}
+                        {t.transferLinkId && <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />}
                       </span>
                     </TableCell>
                     <TableCell
@@ -390,7 +399,7 @@ export function TransactionList({
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {category ? (
-                        `${category.emoji} ${category.name}`
+                        <CategoryName category={category} />
                       ) : (
                         <CategoryPicker transaction={t} categories={categories} />
                       )}
@@ -441,20 +450,39 @@ export function TransactionList({
   );
 }
 
-/**
- * Si el movimiento no suma en estadísticas: lo excluye el propio movimiento o su cuenta.
- * Los que van a tarjeta o están pendientes también quedan fuera de los totales, pero eso es
- * otra regla (se paga con el resumen o se confirma) y no se marca acá.
- */
-function TransferChip() {
+/** Nombre de una categoría con su ícono delante. */
+function CategoryName({ category }: { category: { icon: CategoryIconKey | null; emoji: string; name: string } }) {
   return (
-    <Badge
-      variant="outline"
-      className="border-foreground/20 text-foreground"
-      title="Transferencia entre cuentas propias: las dos patas están vinculadas y fuera de estadísticas"
-    >
-      Transferencia entre cuentas
-    </Badge>
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <CategoryIcon category={category} className="size-3.5" />
+      <span className="truncate">{category.name}</span>
+    </span>
+  );
+}
+
+const NOT_IN_STATS = 'No suma en estadísticas ni en los totales del listado';
+const TRANSFER_LINK =
+  'Transferencia entre cuentas propias: las dos patas están vinculadas y fuera de estadísticas';
+
+/**
+ * Marca de un movimiento como ícono con tooltip. Es enfocable por teclado y el aria-label dice lo mismo
+ * que el tooltip, así que el significado no depende del mouse.
+ */
+function StatusMark({ icon: Icon, label }: { icon: typeof ChartOff; label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          tabIndex={0}
+          aria-label={label}
+          className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <Icon aria-hidden size={15} stroke={1.75} />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -468,7 +496,7 @@ function CategoryPicker({
   categories,
 }: {
   transaction: Row;
-  categories: { id: string; emoji: string; name: string }[];
+  categories: { id: string; icon: CategoryIconKey | null; emoji: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -518,7 +546,8 @@ function CategoryPicker({
                 onClick={() => assign.mutate(c.id, { onSuccess: () => setOpen(false) })}
                 className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted"
               >
-                {c.emoji} {c.name}
+                <CategoryIcon category={c} className="size-4" />
+                {c.name}
               </button>
             ))
           )}
@@ -603,9 +632,11 @@ function RowMenu({
               Quitar vínculo de transferencia
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem onSelect={() => setLinking(true)}>
-              <ArrowRight /> Relacionar con transferencia
-            </DropdownMenuItem>
+            !t.creditCardId && (
+              <DropdownMenuItem onSelect={() => setLinking(true)}>
+                <ArrowRight /> Relacionar con transferencia
+              </DropdownMenuItem>
+            )
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>

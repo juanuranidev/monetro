@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type Category, categoryInputSchema } from '@monetro/shared';
+import { type Category, categoryIconKey, categoryInputSchema } from '@monetro/shared';
 import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { EmojiPicker } from '@/components/emoji-picker';
+import { CategoryIconPicker } from '@/components/category-icon-picker';
 import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
 import { FormError } from '@/features/auth/auth-card';
@@ -15,7 +15,9 @@ type Output = z.output<typeof categoryInputSchema>;
 export function CategoryForm({ category, onDone }: { category?: Category; onDone: () => void }) {
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(categoryInputSchema),
-    defaultValues: category ?? { name: '', emoji: '🏷️' },
+    defaultValues: category
+      ? { name: category.name, icon: categoryIconKey(category) ?? 'tag', emoji: category.emoji }
+      : { name: '', icon: 'tag' },
   });
   const save = useApiMutation(
     (body: Output) =>
@@ -35,11 +37,11 @@ export function CategoryForm({ category, onDone }: { category?: Category; onDone
       <div className="flex items-end gap-3">
         <Controller
           control={form.control}
-          name="emoji"
+          name="icon"
           render={({ field }) => (
-            <EmojiPicker
-              label="Emoji de la categoría"
-              value={field.value ?? '🏷️'}
+            <CategoryIconPicker
+              label="Ícono de la categoría"
+              value={field.value ?? 'tag'}
               onChange={field.onChange}
             />
           )}

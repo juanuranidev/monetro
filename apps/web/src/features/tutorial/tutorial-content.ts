@@ -217,19 +217,19 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       {
         target: 'categories-list',
         title: 'Tus categorías',
-        body: 'Sirven para agrupar movimientos y ver en qué se va la plata. Cada una tiene un emoji para reconocerla de un vistazo.',
+        body: 'Sirven para agrupar movimientos y ver en qué se va la plata. Cada una tiene un ícono para reconocerla de un vistazo.',
         example: '🛒 Supermercado y 🚌 Transporte.',
       },
       {
         target: 'categories-new',
         title: 'Nueva categoría',
-        body: 'Creá una categoría con su nombre y su emoji. Después la elegís al cargar cada movimiento.',
+        body: 'Creá una categoría con su nombre y su ícono. Después la elegís al cargar cada movimiento.',
         example: '🍕 Delivery.',
       },
       {
         target: 'categories-list',
         title: 'Editar',
-        body: 'En los ⋯ de una categoría elegí Editar para cambiar su nombre o su emoji. Los movimientos que la usan se actualizan solos.',
+        body: 'En los ⋯ de una categoría elegí Editar para cambiar su nombre o su ícono. Los movimientos que la usan se actualizan solos.',
         example: 'Renombrá "Comida" a "Restaurantes".',
       },
     ],

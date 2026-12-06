@@ -133,7 +133,7 @@ describe('importación por mail', () => {
     // Consumo con tarjeta no cargada: no crea movimiento, queda pendiente hasta asignarla o descartarla.
     expect(txs.find((t: { amount: string }) => t.amount === '99.0000')).toBeUndefined();
 
-    const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body;
+    const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body.items;
     expect(imports.map((i: { status: string }) => i.status).sort()).toEqual([
       'ignored',
       'ignored',
@@ -170,11 +170,11 @@ describe('importación por mail', () => {
       mailbox!,
       mail({ messageId: '<8888@example.com>', text: 'Compra $ 55,00 tarjeta 8888' }),
     );
-    const toDiscard = (await http().get('/api/mail/imports').set(auth)).body.find(
+    const toDiscard = (await http().get('/api/mail/imports').set(auth)).body.items.find(
       (i: { status: string }) => i.status === 'pending_assignment',
     );
     await http().post(`/api/mail/imports/${toDiscard.id}/discard`).set(auth).expect(204);
-    const discarded = (await http().get('/api/mail/imports').set(auth)).body.find(
+    const discarded = (await http().get('/api/mail/imports').set(auth)).body.items.find(
       (i: { id: string }) => i.id === toDiscard.id,
     );
     expect(discarded).toMatchObject({ status: 'ignored', transactionId: null, movement: null });
@@ -230,7 +230,7 @@ describe('importación por mail', () => {
       box!,
       mail({ from: 'avisos@galicia.test', messageId: '<galicia@example.com>' }),
     );
-    const rows = (await http().get('/api/mail/imports').set(auth)).body as {
+    const rows = (await http().get('/api/mail/imports').set(auth)).body.items as {
       from: string;
       status: string;
       detail: string | null;
@@ -258,7 +258,7 @@ describe('importación por mail', () => {
       date: received,
     });
     await service.ingest(box!, ignored);
-    const before = (await http().get('/api/mail/imports').set(auth)).body as {
+    const before = (await http().get('/api/mail/imports').set(auth)).body.items as {
       id: string;
       status: string;
       receivedAt: string;
@@ -269,7 +269,7 @@ describe('importación por mail', () => {
     expect(row).toBeTruthy();
 
     await http().post(`/api/mail/imports/${row!.id}/retry`).set(auth).expect(202);
-    const after = (await http().get('/api/mail/imports').set(auth)).body as { id: string }[];
+    const after = (await http().get('/api/mail/imports').set(auth)).body.items as { id: string }[];
     expect(after.some((i) => i.id === row!.id)).toBe(false);
     const [moved] = await db.select().from(mailboxes).where(eq(mailboxes.id, box!.id));
     expect(moved!.lastSyncAt?.toISOString()).toBe(received.toISOString());
@@ -282,7 +282,7 @@ describe('importación por mail', () => {
   });
 
   it('el estado de mail cuenta los avisos por estado y no expone la contraseña', async () => {
-    const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body as {
+    const imports = (await http().get('/api/mail/imports').set(auth).expect(200)).body.items as {
       status: string;
       receivedAt: string;
     }[];

@@ -218,7 +218,7 @@ export function RulePriorityDialog({
           <div className="grid gap-1 rounded-lg bg-muted/40 p-3 text-sm">
             <span>
               <span className="text-muted-foreground">Categoría: </span>
-              {categoryName ? `${categoryName.emoji} ${categoryName.name}` : 'sin cambios'}
+              {categoryName ? categoryName.name : 'sin cambios'}
             </span>
             <span>
               <span className="text-muted-foreground">Descripción: </span>

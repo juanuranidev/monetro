@@ -1,6 +1,7 @@
 import { LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
+import { AccountAvatar } from '@/components/account-avatar';
 import { ArrowLeft, CreditCard, Info, ListOrdered, Plus, Scale } from '@/components/icons';
 import { useState } from 'react';
 import { Money } from '@/components/money';
@@ -81,12 +82,11 @@ export function AccountDetailPage() {
       <header className="mb-8 grid gap-6">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex min-w-0 items-center gap-4">
-            <span
-              aria-hidden
-              className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted text-2xl"
-            >
-              {account.emoji}
-            </span>
+            <AccountAvatar
+              account={account}
+              className="size-12 text-2xl"
+              logoClassName="size-8"
+            />
             <div className="grid min-w-0 gap-0.5">
               <h1 className="truncate text-title">{account.name}</h1>
               {account.alias && (

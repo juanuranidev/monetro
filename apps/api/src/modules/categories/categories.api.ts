@@ -17,6 +17,7 @@ const notFound = () => new DomainError('NOT_FOUND', 'Categoría no encontrada');
 const toCategory = (row: typeof categories.$inferSelect): Category => ({
   id: row.id,
   name: row.name,
+  icon: (row.icon as Category['icon']) ?? null,
   emoji: row.emoji,
   createdAt: row.createdAt.toISOString(),
 });
@@ -47,9 +48,12 @@ export class CategoriesApi {
   }
 
   async create(userId: string, input: CategoryInput) {
-    const { name, emoji } = categoryInputSchema.parse(input);
+    const { name, emoji, icon } = categoryInputSchema.parse(input);
     const [row] = await uniqueName(
-      this.db.insert(categories).values({ id: uuidv7(), userId, name, emoji }).returning(),
+      this.db
+        .insert(categories)
+        .values({ id: uuidv7(), userId, name, emoji, icon: icon ?? null })
+        .returning(),
     );
     return toCategory(row!);
   }

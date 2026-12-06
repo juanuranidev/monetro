@@ -5,9 +5,10 @@ import {
   type UpdateUserSettingsInput,
   type UserSettings,
 } from '@monetro/shared';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BankLogo } from '@/components/bank-logo';
+import { Pagination } from '@/components/pagination';
 import { FormDialog } from '@/components/form-dialog';
 import { Mail, Plus } from '@/components/icons';
 import { EmptyState } from '@/components/page-header';
@@ -16,8 +17,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { formatAgo } from '@/lib/format';
-import { mailStatusQuery, settingsQuery, useApiMutation } from '@/lib/queries';
-import { bankOf } from './bank-mail';
+import { mailImportsQuery, mailStatusQuery, settingsQuery, useApiMutation } from '@/lib/queries';
+import { SANTANDER_SENDER } from './bank-mail';
 import { ConnectMailboxForm } from './connect-mailbox-form';
 import { BANK_LOGO_SLUG, LOGO_TILE, METHOD_LABEL } from './integration-meta';
 import { ReadList, Section, StepList } from './integration-parts';
@@ -26,6 +27,9 @@ import { useMailSyncs } from './use-mail-syncs';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 type Tone = 'positive' | 'warning' | 'neutral';
+
+/** Avisos por página en el historial de mails. */
+const HISTORY_PAGE_SIZE = 15;
 
 const TONE: Record<Tone, string> = {
   positive: 'border-positive/40 text-positive',
@@ -57,7 +61,11 @@ export function SantanderDetail({ info }: { info: IntegrationInfo }) {
     : allDisabled
       ? { label: 'Desactivada', tone: 'warning' as const }
       : { label: 'Conectado', tone: 'positive' as const };
-  const history = mail.imports.filter((i) => bankOf(i.from) === info.name);
+  const [historyPage, setHistoryPage] = useState(0);
+  const { data: history } = useQuery({
+    ...mailImportsQuery(HISTORY_PAGE_SIZE, historyPage * HISTORY_PAGE_SIZE, SANTANDER_SENDER),
+    placeholderData: keepPreviousData,
+  });
 
   return (
     <div className="grid gap-4">
@@ -171,19 +179,27 @@ export function SantanderDetail({ info }: { info: IntegrationInfo }) {
       </Section>
 
       <Section title="Historial de mails" tutorial="santander-history">
-        {history.length === 0 ? (
+        {!history || history.total === 0 ? (
           <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
             Todavía no se procesó ningún aviso de este banco.
           </p>
         ) : (
-          <div className="grid divide-y rounded-xl border px-4">
-            {history.map((item) => (
-              <ImportRow
-                key={item.id}
-                item={item}
-                label={mail.mailboxes.find((m) => m.id === item.mailboxId)?.email}
-              />
-            ))}
+          <div className="grid gap-3">
+            <div className="grid divide-y rounded-xl border px-4">
+              {history.items.map((item) => (
+                <ImportRow
+                  key={item.id}
+                  item={item}
+                  label={mail.mailboxes.find((m) => m.id === item.mailboxId)?.email}
+                />
+              ))}
+            </div>
+            <Pagination
+              page={historyPage}
+              pageSize={HISTORY_PAGE_SIZE}
+              total={history.total}
+              onPageChange={setHistoryPage}
+            />
           </div>
         )}
       </Section>

@@ -1,3 +1,4 @@
+import { CategoryIcon } from '@/components/category-icon';
 import type { Category, CategoryUsage } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { MoreHorizontal, Pencil, Plus, Tags, Trash2 } from '@/components/icons';
@@ -108,11 +109,8 @@ export function CategoriesPage() {
                   <TableRow key={category.id}>
                     <TableCell className="py-0 pl-5">
                       <span className="flex items-center gap-3">
-                        <span
-                          aria-hidden
-                          className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-base"
-                        >
-                          {category.emoji}
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                          <CategoryIcon category={category} className="size-4" />
                         </span>
                         <span className="font-medium">{category.name}</span>
                       </span>

@@ -52,6 +52,7 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { SlidingIndicator } from '@/components/ui/active-indicator';
 import { useLastCount } from '@/lib/last-count';
 import { Money } from '@/components/money';
+import { AccountAvatar } from '@/components/account-avatar';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { accountsQuery, balancesQuery, dollarRateQuery } from '@/lib/queries';
@@ -250,9 +251,11 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
                       })
                     }
                   />
-                  <span aria-hidden className="text-sm">
-                    {account.emoji}
-                  </span>
+                  <AccountAvatar
+                    account={account}
+                    className="size-5 rounded-md bg-transparent text-sm"
+                    logoClassName="size-4"
+                  />
                   {/* Nombre y saldo en dos líneas: el nombre completo se ve sin cortarse. */}
                   <span className="grid min-w-0 flex-1 leading-tight">
                     <span className="truncate">{account.name}</span>

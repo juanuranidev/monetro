@@ -65,7 +65,7 @@ const toDto = (tx: Transaction): TransactionDto => {
 
 /** Dólar con el que se pasan los movimientos a USD: oficial, venta. */
 /** Descripción de un movimiento que es transferencia (Santander y Mercado Pago). */
-const TRANSFER_DESCRIPTION = /transferencia|envio de dinero/i;
+const TRANSFER_DESCRIPTION = /transferencia|envio de dinero|transf\.? recibida/i;
 
 const USD_CASA = 'oficial';
 
@@ -260,6 +260,10 @@ export class TransactionsApi {
     if (!tx) throw notFound();
     const dto = toDto(tx);
     const day = dayOf(tx.snapshot.occurredAt);
+    const linkId = tx.snapshot.transferLinkId;
+    const otherLeg = linkId
+      ? (await this.repo.findByTransferLink(userId, linkId)).find((l) => l.snapshot.id !== id)
+      : undefined;
     const rate = (await this.exchangeRates.sellRates(USD_CASA, [day])).get(day) ?? null;
 
     // Lo que se guardó al aplicar cada regla, con su estado de hoy.
@@ -293,6 +297,7 @@ export class TransactionsApi {
         amount: toUsd(dto.amount, dto.currency, rate?.sell ?? null),
       },
       appliedRules,
+      linkedLeg: otherLeg ? toDto(otherLeg) : null,
     };
   }
 

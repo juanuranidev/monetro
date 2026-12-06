@@ -21,7 +21,8 @@ export function Pagination({
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
-  onPageSizeChange: (size: number) => void;
+  /** Sin esta función, el tamaño de página es fijo y no se muestra el selector. */
+  onPageSizeChange?: (size: number) => void;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : page * pageSize + 1;
@@ -30,19 +31,23 @@ export function Pagination({
   return (
     <nav aria-label="Paginación" className="flex items-center justify-between gap-3 text-sm">
       <div className="flex items-center gap-2 text-muted-foreground">
-        <span className="hidden sm:inline">Mostrar</span>
-        <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
-          <SelectTrigger size="sm" aria-label="Movimientos por página" className="w-20">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {TRANSACTION_PAGE_SIZES.map((size) => (
-              <SelectItem key={size} value={String(size)}>
-                {size}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {onPageSizeChange && (
+          <>
+            <span className="hidden sm:inline">Mostrar</span>
+            <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
+              <SelectTrigger size="sm" aria-label="Movimientos por página" className="w-20">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TRANSACTION_PAGE_SIZES.map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
         <span className="tabular-nums">
           {from}–{to} de {total}
         </span>

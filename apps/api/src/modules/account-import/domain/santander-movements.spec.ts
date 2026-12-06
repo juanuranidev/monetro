@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '../../../common/domain-error.js';
-import { isOwnTransfer, readSantanderMovements } from './santander-movements.js';
+import { isFundMovement, isOwnTransfer, readSantanderMovements } from './santander-movements.js';
 
 // Hoja inventada con el mismo diseño que el Excel de Santander.
 const SHEET = [
@@ -134,5 +134,19 @@ describe('isOwnTransfer', () => {
     expect(isOwnTransfer('Transferencia no gravada A tercero ejemplo / - var / 00000000000')).toBe(false);
     expect(isOwnTransfer('Alquiler')).toBe(false);
     expect(isOwnTransfer('Transferencia enviada')).toBe(false);
+  });
+});
+
+describe('isFundMovement', () => {
+  it('reconoce rescates y suscripciones de fondos comunes, sin importar mayúsculas ni tildes', () => {
+    expect(isFundMovement('Rescate fondos comunes inversion')).toBe(true);
+    expect(isFundMovement('Suscripcion fondos comunes invers Inversion en super ahorro plus')).toBe(true);
+    expect(isFundMovement('Fondos Comunes de Inversión')).toBe(true);
+  });
+
+  it('no marca otros movimientos', () => {
+    expect(isFundMovement('Plazo fijo (TNA 25.0000%)')).toBe(false);
+    expect(isFundMovement('Liquidacion/vto pzo fijo o interes')).toBe(false);
+    expect(isFundMovement('Alquiler')).toBe(false);
   });
 });

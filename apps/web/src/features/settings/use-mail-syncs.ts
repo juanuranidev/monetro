@@ -2,7 +2,7 @@ import type { Mailbox } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { accountsQuery, importsQuery, mailboxesQuery } from '@/lib/queries';
+import { accountsQuery, mailboxesQuery } from '@/lib/queries';
 
 export type SyncBaseline = { lastSyncAt: string | null; lastError: string | null; since: number };
 
@@ -19,7 +19,6 @@ export function useMailSyncs() {
     ...mailboxesQuery,
     refetchInterval: Object.keys(syncs).length ? 2_000 : 15_000,
   });
-  const { data: imports = [] } = useQuery(importsQuery);
   const { data: accounts = [] } = useQuery(accountsQuery);
 
   const dropSync = (id: string) =>
@@ -58,5 +57,5 @@ export function useMailSyncs() {
     return () => timers.forEach(clearTimeout);
   }, [syncs]);
 
-  return { mailboxes, isPending, imports, accounts, syncs, startSync, dropSync };
+  return { mailboxes, isPending, accounts, syncs, startSync, dropSync };
 }
