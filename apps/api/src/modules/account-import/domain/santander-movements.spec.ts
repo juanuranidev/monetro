@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '../../../common/domain-error.js';
-import { readSantanderMovements } from './santander-movements.js';
+import { isOwnTransfer, readSantanderMovements } from './santander-movements.js';
 
 // Hoja inventada con el mismo diseño que el Excel de Santander.
 const SHEET = [
@@ -121,5 +121,18 @@ describe('readSantanderMovements', () => {
         : r,
     );
     expect(() => readSantanderMovements(broken)).toThrow(DomainError);
+  });
+});
+
+describe('isOwnTransfer', () => {
+  it('reconoce los envíos a una cuenta de Mercado Pago propia y las entradas de mismo titular', () => {
+    expect(isOwnTransfer('Envio de dinero A su cta. mercado pago 0000000000000000000000 00000000000')).toBe(true);
+    expect(isOwnTransfer('Transf recibida cvu mismo titular De titular ejemplo / mercado pago /00000000000')).toBe(true);
+  });
+
+  it('no marca transferencias a terceros ni otros movimientos', () => {
+    expect(isOwnTransfer('Transferencia no gravada A tercero ejemplo / - var / 00000000000')).toBe(false);
+    expect(isOwnTransfer('Alquiler')).toBe(false);
+    expect(isOwnTransfer('Transferencia enviada')).toBe(false);
   });
 });

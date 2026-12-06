@@ -22,7 +22,11 @@ import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { TransactionsApi } from '../transactions/index.js';
 import { type StatementCard, readSantanderCards } from './domain/santander-card.js';
 import { importBalances } from './domain/import-balances.js';
-import { type MovementRow, readSantanderMovements } from './domain/santander-movements.js';
+import {
+  type MovementRow,
+  isOwnTransfer,
+  readSantanderMovements,
+} from './domain/santander-movements.js';
 import {
   type StatementFixedDeposit,
   readSantanderStatement,
@@ -189,6 +193,7 @@ export class AccountImportApi {
             occurredAt: new Date(atNoon(m.date)),
             accountId,
             creditCardId: null,
+            excludeFromStats: isOwnTransfer(m.description),
           },
           chosen,
           'statement',

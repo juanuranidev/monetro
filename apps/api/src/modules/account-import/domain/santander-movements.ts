@@ -115,3 +115,12 @@ export function readSantanderMovements(rows: Cell[][]): ReadMovements {
   }
   return { accountNumber, movements };
 }
+
+/**
+ * Transferencias entre cuentas propias, según el texto que pone Santander: el envío a una cuenta
+ * de Mercado Pago propia y la entrada de una cuenta de mismo titular. No cuentan en estadísticas.
+ */
+export function isOwnTransfer(description: string): boolean {
+  const d = fold(description);
+  return d.startsWith('envio de dinero a su cta') || d.includes('cvu mismo titular');
+}
