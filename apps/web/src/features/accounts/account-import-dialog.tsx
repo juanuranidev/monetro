@@ -2,7 +2,6 @@ import { type AccountImportPreview, type AccountImportStatus, LABELS } from '@mo
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BankLogo } from '@/components/bank-logo';
-import { ImportRangeField } from '@/components/import-range-field';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Upload } from '@/components/icons';
 import { api } from '@/lib/api';
-import { currentMonth, formatDateWith, formatMoney } from '@/lib/format';
+import { formatDateWith, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -157,8 +156,6 @@ export function AccountImportDialog({
     if (movements) form.append('movements', movements);
     if (choice.target !== NEW_ACCOUNT) form.append('targetAccountId', choice.target);
     if (choice.selected) form.append('selected', JSON.stringify(choice.selected));
-    // v1: solo el mes actual. Otros períodos se habilitan cuando se agreguen al componente.
-    form.append('range', JSON.stringify({ mode: 'month', month: currentMonth() }));
     return form;
   };
 
@@ -323,8 +320,6 @@ export function AccountImportDialog({
               )}
             </section>
 
-            <ImportRangeField range={preview.range} />
-
             <Tabs defaultValue="movements" className="grid gap-3">
               <TabsList className="h-auto flex-wrap justify-start">
                 <TabsTrigger value="movements">
@@ -349,12 +344,6 @@ export function AccountImportDialog({
                         <span className="text-muted-foreground">
                           {' '}
                           · {preview.counts.movementsSkipped} sin importar
-                        </span>
-                      )}
-                      {preview.movements.some((m) => m.outOfRange) && (
-                        <span className="text-muted-foreground">
-                          {' '}
-                          · {preview.movements.filter((m) => m.outOfRange).length} fuera del período
                         </span>
                       )}
                     </h3>
@@ -391,15 +380,13 @@ export function AccountImportDialog({
                         <tbody>
                           {preview.movements.map((m) => {
                             const isOn = selected.includes(m.index);
-                            const label = m.outOfRange
-                              ? 'Fuera del período'
-                              : m.coveredByFixedDeposit
-                                ? 'Lo crea el plazo fijo'
-                                : m.duplicate
-                                  ? 'Ya existe'
-                                  : isOn
-                                    ? 'Se importa'
-                                    : 'No se importa';
+                            const label = m.coveredByFixedDeposit
+                              ? 'Lo crea el plazo fijo'
+                              : m.duplicate
+                                ? 'Ya existe'
+                                : isOn
+                                  ? 'Se importa'
+                                  : 'No se importa';
                             return (
                               <tr
                                 key={m.index}
@@ -465,11 +452,7 @@ export function AccountImportDialog({
                           </span>
                           <span className="tabular-nums">{formatMoney(fd.principal, 'ARS')}</span>
                           <span className="text-muted-foreground">
-                            {fd.outOfRange
-                              ? 'Fuera del período'
-                              : fd.duplicate
-                                ? 'Ya cargado'
-                                : 'Se crea'}
+                            {fd.duplicate ? 'Ya cargado' : 'Se crea'}
                           </span>
                         </li>
                       ))}
