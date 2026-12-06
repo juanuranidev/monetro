@@ -104,9 +104,13 @@ export interface FixedDepositImportRow {
   maturityDate: string;
   /** Ya cargado antes: no se vuelve a crear. */
   duplicate: boolean;
+  /** Empieza fuera del período elegido: no se crea. */
+  outOfRange: boolean;
 }
 
 export interface FixedDepositImportPreview {
+  /** Período elegido para importar (AAAA-MM-DD, inclusivo). Null en un límite: sin límite de ese lado. */
+  range: { from: string | null; to: string | null };
   rows: FixedDepositImportRow[];
   /** Si hay errores, no se crea nada. */
   errors: { line: number; message: string }[];

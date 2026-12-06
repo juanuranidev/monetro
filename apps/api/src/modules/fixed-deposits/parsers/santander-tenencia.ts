@@ -103,7 +103,12 @@ export function parseSantanderTenencia(rows: Cell[][]): ParseResult {
   rows.forEach((row, index) => {
     if (index <= header.index) return;
     const cells = row ?? [];
-    if (cells.every((c) => c === null || c === undefined || (typeof c === 'string' && c.trim() === ''))) return;
+    if (
+      cells.every(
+        (c) => c === null || c === undefined || (typeof c === 'string' && c.trim() === ''),
+      )
+    )
+      return;
 
     const line = index + 1;
     const problems: string[] = [];

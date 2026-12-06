@@ -36,8 +36,8 @@ describe('valuación de plazos fijos', () => {
     expect(statusAt({ maturityDate: '2026-03-02', settledAt: null, asOf: '2026-03-02' })).toBe(
       'vencido',
     );
-    expect(statusAt({ maturityDate: '2026-03-02', settledAt: '2026-03-02', asOf: '2026-04-01' })).toBe(
-      'cobrado',
-    );
+    expect(
+      statusAt({ maturityDate: '2026-03-02', settledAt: '2026-03-02', asOf: '2026-04-01' }),
+    ).toBe('cobrado');
   });
 });
