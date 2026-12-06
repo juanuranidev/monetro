@@ -10,7 +10,7 @@ import type {
   DashboardQuery,
   DollarRate,
   FixedDeposit,
-  ImportedEmail,
+  ImportedEmailsPage,
   Mailbox,
   RecurringExpense,
   RecurringOccurrence,
@@ -178,11 +178,17 @@ export const mailStatusQuery = queryOptions({
   refetchInterval: 15_000,
 });
 
-export const importsQuery = queryOptions({
-  queryKey: ['imports'],
-  queryFn: () => api<ImportedEmail[]>('/mail/imports'),
-  refetchInterval: 15_000,
-});
+/** Una página del historial de avisos; `from` filtra por remitente. */
+export const mailImportsQuery = (limit: number, offset: number, from?: string) =>
+  queryOptions({
+    queryKey: ['imports', { limit, offset, from: from ?? null }],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (from) params.set('from', from);
+      return api<ImportedEmailsPage>(`/mail/imports?${params}`);
+    },
+    refetchInterval: 15_000,
+  });
 
 export const rulesQuery = queryOptions({
   queryKey: ['rules'],

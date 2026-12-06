@@ -3,15 +3,17 @@ import type {
   AssignImportInput,
   ConnectMailboxInput,
   ImportedEmail,
+  ImportedEmailsPage,
   ImportStatus,
   Mailbox,
+  MailImportsQuery,
   MailStatus,
   PendingMovement,
   TransactionOrigin,
   UpdateMailboxInput,
 } from '@monetro/shared';
 import { assignImportSchema, connectMailboxSchema } from '@monetro/shared';
-import { and, count, desc, eq, isNull, max } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, isNull, max } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
 import { DomainError } from '../../common/domain-error.js';
@@ -256,14 +258,24 @@ export class MailIngestionService implements OnApplicationBootstrap {
     };
   }
 
-  async listImports(userId: string, limit = 50): Promise<ImportedEmail[]> {
-    const rows = await this.db
-      .select()
-      .from(importedEmails)
-      .where(eq(importedEmails.userId, userId))
-      .orderBy(desc(importedEmails.createdAt))
-      .limit(limit);
-    return rows.map((r) => ({
+  /** Una página del historial de avisos (más nuevos primero), con el total del filtro. */
+  async listImports(
+    userId: string,
+    { limit, offset, from }: MailImportsQuery,
+  ): Promise<ImportedEmailsPage> {
+    const owned = eq(importedEmails.userId, userId);
+    const where = from ? and(owned, ilike(importedEmails.from, `%${escapeLike(from)}%`)) : owned;
+    const [rows, [totals]] = await Promise.all([
+      this.db
+        .select()
+        .from(importedEmails)
+        .where(where)
+        .orderBy(desc(importedEmails.createdAt), desc(importedEmails.id))
+        .limit(limit)
+        .offset(offset),
+      this.db.select({ total: count() }).from(importedEmails).where(where),
+    ]);
+    const items = rows.map((r) => ({
       id: r.id,
       mailboxId: r.mailboxId,
       from: r.from,
@@ -274,6 +286,7 @@ export class MailIngestionService implements OnApplicationBootstrap {
       transactionId: r.transactionId,
       movement: r.movement ?? null,
     }));
+    return { items, total: totals?.total ?? 0, limit, offset };
   }
 
   /**
@@ -526,3 +539,6 @@ export class MailIngestionService implements OnApplicationBootstrap {
     return and(eq(mailboxes.id, id), eq(mailboxes.userId, userId), isNull(mailboxes.deletedAt));
   }
 }
+
+/** Escapa `%`, `_` y `\` para usarlos literales dentro de un LIKE. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);

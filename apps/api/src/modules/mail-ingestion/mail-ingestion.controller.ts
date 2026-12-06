@@ -1,9 +1,21 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   type AssignImportInput,
   assignImportSchema,
   type ConnectMailboxInput,
   connectMailboxSchema,
+  mailImportsQuerySchema,
+  type MailImportsQuery,
   type UpdateMailboxInput,
   updateMailboxSchema,
 } from '@monetro/shared';
@@ -69,8 +81,11 @@ export class MailIngestionController {
   }
 
   @Get('imports')
-  imports(@UserId() userId: string) {
-    return this.mail.listImports(userId);
+  imports(
+    @UserId() userId: string,
+    @Query({ schema: mailImportsQuerySchema }) query: MailImportsQuery,
+  ) {
+    return this.mail.listImports(userId, query);
   }
 
   @Post('imports/:id/retry')
