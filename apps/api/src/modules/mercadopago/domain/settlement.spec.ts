@@ -65,13 +65,13 @@ describe('classifySettlementRow', () => {
     expect(v).toMatchObject({ type: 'expense', amount: '18650.0000', description: 'Movimiento por saldo de Mercado Pago' });
   });
 
-  it('una carga de saldo propia (banco → Mercado Pago de la misma persona) no cuenta en estadísticas', () => {
+  it('una carga de saldo propia cuenta como ingreso hasta que se vincula con su pata del banco', () => {
     const v = classifySettlementRow(
       row({ paymentMethod: 'bank_transfer', amount: 18650 }),
       ME,
       { collectorId: ME, payerId: ME },
     );
-    expect(v).toMatchObject({ type: 'income', excludeFromStats: true });
+    expect(v).toMatchObject({ type: 'income', excludeFromStats: false });
   });
 
   it('una transferencia que te hace otra persona es ingreso que sí cuenta', () => {

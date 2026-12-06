@@ -65,7 +65,7 @@ const toDto = (tx: Transaction): TransactionDto => {
 
 /** Dólar con el que se pasan los movimientos a USD: oficial, venta. */
 /** Descripción de un movimiento que es transferencia (Santander y Mercado Pago). */
-const TRANSFER_DESCRIPTION = /transferencia|envio de dinero/i;
+const TRANSFER_DESCRIPTION = /transferencia|envio de dinero|transf\.? recibida/i;
 
 const USD_CASA = 'oficial';
 

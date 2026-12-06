@@ -85,7 +85,7 @@ function describe(row: SettlementRow): string {
 /**
  * Decide qué hace Monetro con una línea del reporte. Función pura.
  * `parties` solo se pide para ingresos por transferencia bancaria: ahí hace falta saber si la plata
- * es de la misma persona (carga de saldo) o de otra (cobro).
+ * es para la persona (si no, se ignora).
  */
 export function classifySettlementRow(
   row: SettlementRow,
@@ -105,10 +105,9 @@ export function classifySettlementRow(
   if (row.amount < 0) return { ...base, type: 'expense', excludeFromStats: false };
 
   if (row.paymentMethod === 'bank_transfer' && parties) {
-    const toMe = parties.collectorId === myId;
-    const fromMe = parties.payerId === myId;
-    if (toMe && fromMe) return { ...base, type: 'income', excludeFromStats: true };
-    if (toMe) return { ...base, type: 'income', excludeFromStats: false };
+    // Un ingreso por transferencia cuenta en estadísticas por defecto. Si es la pata de una transferencia
+    // entre cuentas propias (carga de saldo desde tu banco), se excluye al vincularla con esa pata.
+    if (parties.collectorId === myId) return { ...base, type: 'income', excludeFromStats: false };
     return { action: 'ignore', reason: 'Transferencia que no es para vos' };
   }
   return { ...base, type: 'income', excludeFromStats: false };
