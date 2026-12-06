@@ -171,7 +171,7 @@ export class MercadoPagoService implements OnApplicationBootstrap {
 
   /**
    * Deja de sincronizar y borra el historial de pagos: una reconexión importa todo como movimientos nuevos.
-   * La cuenta y sus movimientos se conservan, salvo con `deleteAccount`, que además borra la cuenta.
+   * La cuenta y sus movimientos se conservan, salvo con `deleteAccount`, que además borra la cuenta y sus movimientos.
    */
   /** Cuenta de la conexión activa, o null si no hay conexión. */
   async connectedAccountId(userId: string): Promise<string | null> {
@@ -186,7 +186,10 @@ export class MercadoPagoService implements OnApplicationBootstrap {
       .set({ deletedAt: new Date(), enabled: false, updatedAt: new Date() })
       .where(eq(mercadopagoConnections.id, row.id));
     await this.db.delete(mercadopagoPayments).where(eq(mercadopagoPayments.userId, userId));
-    if (deleteAccount) await this.accounts.deleteAccount(userId, row.accountId);
+    if (deleteAccount) {
+      await this.transactions.removeOfAccount(userId, row.accountId);
+      await this.accounts.deleteAccount(userId, row.accountId);
+    }
   }
 
   /** Encola una sincronización ya (o la corre en el momento si la cola está apagada). */

@@ -93,7 +93,7 @@ export class AccountsApi {
     return toAccount(row);
   }
 
-  /** Borra la cuenta y sus tarjetas (soft delete). Sus movimientos quedan guardados. */
+  /** Borra la cuenta y sus tarjetas (soft delete). Los movimientos los borra antes el llamador. */
   async deleteAccount(userId: string, id: string) {
     await this.db.transaction(async (tx) => {
       const now = new Date();

@@ -3,10 +3,12 @@ import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi } from '../accounts/index.js';
 import { MailIngestionApi } from '../mail-ingestion/index.js';
 import { MercadoPagoApi } from '../mercadopago/index.js';
+import { TransactionsApi } from '../transactions/index.js';
 
 /**
  * Borrado de una cuenta, igual para todas: si una integración la usa (Mercado Pago o una casilla
- * de mail), se desconecta antes. Así no queda nada apuntando a una cuenta borrada.
+ * de mail), se desconecta antes. Después se borran sus movimientos y sus tarjetas, así no queda nada
+ * apuntando a una cuenta borrada.
  */
 @Injectable()
 export class AccountRemovalService {
@@ -14,6 +16,7 @@ export class AccountRemovalService {
     private readonly accounts: AccountsApi,
     private readonly mercadopago: MercadoPagoApi,
     private readonly mail: MailIngestionApi,
+    private readonly transactions: TransactionsApi,
   ) {}
 
   /** Qué se va a desconectar al borrar la cuenta. Sin cambios: se usa para el diálogo de confirmación. */
@@ -36,6 +39,9 @@ export class AccountRemovalService {
 
     await this.mail.removeMailboxesForAccount(userId, accountId);
     const removedWithMercadoPago = await this.mercadopago.removeIfConnectedTo(userId, accountId);
-    if (!removedWithMercadoPago) await this.accounts.deleteAccount(userId, accountId);
+    if (!removedWithMercadoPago) {
+      await this.transactions.removeOfAccount(userId, accountId);
+      await this.accounts.deleteAccount(userId, accountId);
+    }
   }
 }

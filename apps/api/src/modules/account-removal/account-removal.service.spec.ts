@@ -17,23 +17,31 @@ function setup({ exists = true, mpConnected = false } = {}) {
     removeMailboxesForAccount: vi.fn(async () => undefined),
     mailboxesForAccount: vi.fn(async () => [{ email: 'casilla@ejemplo.com' }]),
   };
-  const service = new AccountRemovalService(accounts as never, mercadopago as never, mail as never);
-  return { service, accounts, mercadopago, mail };
+  const transactions = { removeOfAccount: vi.fn(async () => undefined) };
+  const service = new AccountRemovalService(
+    accounts as never,
+    mercadopago as never,
+    mail as never,
+    transactions as never,
+  );
+  return { service, accounts, mercadopago, mail, transactions };
 }
 
 describe('AccountRemovalService', () => {
-  it('una cuenta común: desconecta las casillas y borra la cuenta', async () => {
-    const { service, accounts, mail, mercadopago } = setup();
+  it('una cuenta común: desconecta las casillas, borra sus movimientos y después la cuenta', async () => {
+    const { service, accounts, mail, mercadopago, transactions } = setup();
     await service.remove('user', ACCOUNT);
     expect(mail.removeMailboxesForAccount).toHaveBeenCalledWith('user', ACCOUNT);
     expect(mercadopago.removeIfConnectedTo).toHaveBeenCalledWith('user', ACCOUNT);
+    expect(transactions.removeOfAccount).toHaveBeenCalledWith('user', ACCOUNT);
     expect(accounts.deleteAccount).toHaveBeenCalledWith('user', ACCOUNT);
   });
 
-  it('una cuenta de Mercado Pago: la desconexión ya la borra, no se borra dos veces', async () => {
-    const { service, accounts, mercadopago } = setup({ mpConnected: true });
+  it('una cuenta de Mercado Pago: la desconexión ya borra movimientos y cuenta, no se hace dos veces', async () => {
+    const { service, accounts, mercadopago, transactions } = setup({ mpConnected: true });
     await service.remove('user', ACCOUNT);
     expect(mercadopago.removeIfConnectedTo).toHaveBeenCalledWith('user', ACCOUNT);
+    expect(transactions.removeOfAccount).not.toHaveBeenCalled();
     expect(accounts.deleteAccount).not.toHaveBeenCalled();
   });
 

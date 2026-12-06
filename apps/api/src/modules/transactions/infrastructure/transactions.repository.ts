@@ -286,6 +286,35 @@ export class TransactionsRepository {
       .where(this.owned(userId, id));
   }
 
+  /** Movimientos vigentes de una cuenta, con o sin tarjeta. */
+  async listOfAccount(userId: string, accountId: string) {
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.accountId, accountId),
+          isNull(transactions.deletedAt),
+        ),
+      );
+    return rows.map(toEntity);
+  }
+
+  /** Borra los movimientos vigentes de una cuenta (soft delete). */
+  async softDeleteOfAccount(userId: string, accountId: string) {
+    await this.db
+      .update(transactions)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.accountId, accountId),
+          isNull(transactions.deletedAt),
+        ),
+      );
+  }
+
   async softDelete(userId: string, id: string) {
     const rows = await this.db
       .update(transactions)

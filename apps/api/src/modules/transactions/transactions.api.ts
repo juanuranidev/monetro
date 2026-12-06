@@ -515,6 +515,25 @@ export class TransactionsApi {
   }
 
   /**
+   * Borra los movimientos de una cuenta (y de sus tarjetas). Si alguno era pata de una transferencia,
+   * la otra pata queda sin vínculo; sigue fuera de estadísticas, como con `unlinkTransfer`.
+   */
+  async removeOfAccount(userId: string, accountId: string) {
+    const mine = await this.repo.listOfAccount(userId, accountId);
+    const linkIds = new Set(
+      mine.map((t) => t.snapshot.transferLinkId).filter((id): id is string => !!id),
+    );
+    for (const linkId of linkIds) {
+      for (const leg of await this.repo.findByTransferLink(userId, linkId)) {
+        if (leg.snapshot.accountId === accountId) continue;
+        leg.unlinkTransfer();
+        await this.repo.update(leg);
+      }
+    }
+    await this.repo.softDeleteOfAccount(userId, accountId);
+  }
+
+  /**
    * Después de importar: cada movimiento con descripción de transferencia busca otro de igual monto y
    * moneda, en otra cuenta propia y el mismo día (en Argentina). Solo vincula si hay exactamente uno.
    */
