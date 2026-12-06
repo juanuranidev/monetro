@@ -124,8 +124,8 @@ export const DASHBOARD_CARDS = {
   },
   balance_history: {
     group: 'flow',
-    title: 'Balance histórico',
-    description: 'Saldo total de tus cuentas día a día.',
+    title: 'Evolución del capital total',
+    description: 'Saldo total de tus cuentas y plazos fijos, día a día.',
     w: 4,
     h: 7,
     minW: 3,
@@ -241,7 +241,7 @@ export const DASHBOARD_CARDS = {
   },
   capital_evolution: {
     group: 'annual',
-    title: 'Evolución del capital total',
+    title: 'Balance histórico',
     description: 'Todas tus cuentas más tus plazos fijos, al cierre de cada mes del año.',
     w: 12,
     h: 7,
