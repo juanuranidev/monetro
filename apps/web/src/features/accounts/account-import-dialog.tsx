@@ -16,7 +16,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Check, Upload } from '@/components/icons';
+import { Upload } from '@/components/icons';
+import { type ImportGuideStep, IMPORT_GUIDES } from './account-import-guides';
 import { api } from '@/lib/api';
 import { formatDateWith, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
@@ -96,6 +97,33 @@ function FileDrop({
         />
       </label>
     </div>
+  );
+}
+
+/** Captura de dónde sacar un dato. Sin imagen, muestra un espacio reservado del mismo tamaño. */
+function GuideCard({ step }: { step: ImportGuideStep }) {
+  return (
+    <figure className="grid content-start gap-2 rounded-lg border p-3">
+      {step.image ? (
+        <img
+          src={step.image}
+          alt={step.alt}
+          className="aspect-video w-full rounded-md border object-cover"
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={`Captura pendiente: ${step.alt}`}
+          className="grid aspect-video place-items-center rounded-md border border-dashed bg-muted/40 px-3 text-center text-xs text-muted-foreground"
+        >
+          Espacio para la captura
+        </div>
+      )}
+      <figcaption className="grid gap-0.5 text-sm">
+        <span className="font-medium">{step.label}</span>
+        <span className="text-muted-foreground">{step.caption}</span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -207,43 +235,43 @@ export function AccountImportDialog({
 
         {!preview ? (
           <div className="grid gap-5">
-            <div className="grid gap-2">
-              <p className="text-sm font-medium">Banco</p>
-              <div role="group" aria-label="Banco" className="grid gap-2 sm:grid-cols-2">
+            <Tabs value={bank?.id ?? ''} onValueChange={setBankId} className="gap-4">
+              <TabsList aria-label="Banco" className="w-full justify-start overflow-x-auto">
                 {banks.map((b) => {
                   const ok = importable.some((i) => i.id === b.id);
-                  const active = bank?.id === b.id;
                   return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      disabled={!ok}
-                      aria-pressed={active}
-                      onClick={() => setBankId(b.id)}
-                      className={cn(
-                        'flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors',
-                        active ? 'border-primary bg-primary/10' : 'border-border hover:bg-raised',
-                        !ok && 'cursor-not-allowed opacity-60 hover:bg-transparent',
-                      )}
-                    >
+                    <TabsTrigger key={b.id} value={b.id} disabled={!ok} className="gap-2">
                       <BankLogo slug={b.slug} name={b.name} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{b.name}</span>
-                        <span
-                          className={cn(
-                            'block text-xs',
-                            ok ? 'text-primary' : 'text-muted-foreground',
-                          )}
-                        >
-                          {ok ? 'Importa resumen y movimientos' : 'Sin plantilla de importación'}
-                        </span>
-                      </span>
-                      {active && <Check className="size-4 shrink-0 text-primary" />}
-                    </button>
+                      {b.name}
+                      {!ok && <span className="text-xs text-muted-foreground">(sin plantilla)</span>}
+                    </TabsTrigger>
                   );
                 })}
-              </div>
-            </div>
+              </TabsList>
+              {banks.map((b) => {
+                const guides = b.slug ? IMPORT_GUIDES[b.slug] : undefined;
+                return (
+                  <TabsContent key={b.id} value={b.id} className="grid gap-3">
+                    {guides ? (
+                      <>
+                        <p className="text-sm text-muted-foreground">
+                          Cómo sacar cada archivo de {b.name.replace(/^Banco\s+/i, '')}:
+                        </p>
+                        <div className="grid gap-3 md:grid-cols-2">
+                          {guides.map((step) => (
+                            <GuideCard key={step.key} step={step} />
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                        Todavía no se puede importar una cuenta desde {b.name}.
+                      </p>
+                    )}
+                  </TabsContent>
+                );
+              })}
+            </Tabs>
 
             <div className="grid gap-4 md:grid-cols-2">
               <FileDrop
