@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { monthStartDay } from '@monetro/shared';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../app.setup.js';
 import type { PaymentParties } from './domain/settlement.js';
@@ -19,12 +20,14 @@ const OTHER = '900002';
 const HEADER =
   'SOURCE_ID;PAYMENT_METHOD_TYPE;TRANSACTION_TYPE;TRANSACTION_AMOUNT;TRANSACTION_DATE;FEE_AMOUNT;SETTLEMENT_DATE;REAL_AMOUNT;TAXES_AMOUNT;BUSINESS_UNIT;SUB_UNIT;MONEY_RELEASE_DATE';
 // Un cobro con saldo, un retiro, una transferencia de otra persona y una carga propia desde el banco.
+/** Días de prueba dentro del mes actual: la primera sincronización trae solo el mes en curso. */
+const D = monthStartDay(new Date()).slice(0, 8);
 const CSV = [
   HEADER,
-  '10;available_money;SETTLEMENT;500.00;2026-11-20T15:00:00.000-03:00;0.00;2026-11-20T15:00:00.000-03:00;500.00;0.00;;;',
-  '11;;PAYOUTS;-200.00;2026-11-21T15:00:00.000-03:00;0.00;2026-11-21T15:00:00.000-03:00;-200.00;0.00;;;',
-  '12;bank_transfer;SETTLEMENT;900.00;2026-11-22T15:00:00.000-03:00;0.00;2026-11-22T15:00:00.000-03:00;900.00;0.00;;;',
-  '13;bank_transfer;SETTLEMENT;300.00;2026-11-23T15:00:00.000-03:00;0.00;2026-11-23T15:00:00.000-03:00;300.00;0.00;;;',
+  `10;available_money;SETTLEMENT;500.00;${D}20T15:00:00.000-03:00;0.00;${D}20T15:00:00.000-03:00;500.00;0.00;;;`,
+  `11;;PAYOUTS;-200.00;${D}21T15:00:00.000-03:00;0.00;${D}21T15:00:00.000-03:00;-200.00;0.00;;;`,
+  `12;bank_transfer;SETTLEMENT;900.00;${D}22T15:00:00.000-03:00;0.00;${D}22T15:00:00.000-03:00;900.00;0.00;;;`,
+  `13;bank_transfer;SETTLEMENT;300.00;${D}23T15:00:00.000-03:00;0.00;${D}23T15:00:00.000-03:00;300.00;0.00;;;`,
   '',
 ].join('\n');
 

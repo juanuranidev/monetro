@@ -10,7 +10,7 @@ import type {
   TransactionOrigin,
   UpdateMailboxInput,
 } from '@monetro/shared';
-import { assignImportSchema, connectMailboxSchema } from '@monetro/shared';
+import { assignImportSchema, connectMailboxSchema, monthStartDay } from '@monetro/shared';
 import { and, count, desc, eq, isNull, max } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { decrypt, encrypt } from '../../common/crypto.js';
@@ -28,8 +28,6 @@ import { htmlToText } from './parsers/html-text.js';
 
 const POLL_ALL = 'poll-mailboxes';
 const POLL_ONE = 'poll-mailbox';
-/** En la primera sincronización se miran los últimos 30 días. */
-const FIRST_SYNC_DAYS = 30;
 const EXCERPT_MAX = 4000;
 
 /** Busca ese mail exacto en la casilla correcta de Gmail. */
@@ -374,7 +372,9 @@ export class MailIngestionService implements OnApplicationBootstrap {
       .where(and(eq(mailboxes.id, mailboxId), isNull(mailboxes.deletedAt)));
     if (!mailbox?.enabled) return;
     const startedAt = new Date();
-    const since = mailbox.lastSyncAt ?? new Date(Date.now() - FIRST_SYNC_DAYS * 86_400_000);
+    // Primera sincronización: desde el primer día del mes en que se conectó la casilla (v1: solo el mes actual).
+    const since =
+      mailbox.lastSyncAt ?? new Date(`${monthStartDay(mailbox.createdAt)}T00:00:00-03:00`);
     try {
       const parsers = await this.activeParsers();
       const mails = fetchMails(
