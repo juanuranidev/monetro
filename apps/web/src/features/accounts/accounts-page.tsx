@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Info, Plus, WalletCards } from '@/components/icons';
 import { Money } from '@/components/money';
+import { AccountAvatar } from '@/components/account-avatar';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -170,12 +171,11 @@ export function AccountsPage() {
               <Card key={account.id} className="relative gap-4 transition-colors hover:bg-muted/30">
                 <CardContent className="grid gap-4">
                   <div className="flex items-start gap-3">
-                    <span
-                      aria-hidden
-                      className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-2xl"
-                    >
-                      {account.emoji}
-                    </span>
+                    <AccountAvatar
+                      account={account}
+                      className="size-11 text-2xl"
+                      logoClassName="size-7"
+                    />
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       {/* El enlace cubre toda la card; lo de encima (tarjetas, menú) se clickea aparte. */}
                       <Link

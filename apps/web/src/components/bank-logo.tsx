@@ -7,7 +7,7 @@ import { cn } from 'cn';
  * de 20 px que la inicial, sin chip extra. `color` es el color del banco, que se usa para la inicial
  * cuando no hay logo.
  */
-const BANK_LOGOS: Record<string, { src?: string; color: string }> = {
+export const BANK_LOGOS: Record<string, { src?: string; color: string }> = {
   santander: { src: '/logos/santander.webp', color: '#EC0000' },
   galicia: { src: '/logos/galicia.png', color: '#FF7A00' },
   mercadopago: { src: '/logos/mercado-pago.svg', color: '#009EE3' },
