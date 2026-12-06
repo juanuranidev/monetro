@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/truncated-text';
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Coins, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
@@ -248,7 +249,7 @@ export function TransactionList({
                 />
                 <div className="grid min-w-0 flex-1 gap-0.5">
                   <span className="flex items-center gap-2">
-                    <span className="truncate font-medium">{t.description}</span>
+                    <TruncatedText className="font-medium">{t.description}</TruncatedText>
                     {pending && (
                       <Badge variant="outline" className="border-warning/50 text-warning">
                         Pendiente

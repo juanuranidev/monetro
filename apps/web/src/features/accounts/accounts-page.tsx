@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/truncated-text';
 import { useState } from 'react';
 import { CURRENCIES, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -186,9 +187,9 @@ export function AccountsPage() {
                         {account.name}
                       </Link>
                       {account.alias && (
-                        <span className="truncate text-sm text-muted-foreground">
+                        <TruncatedText className="text-sm text-muted-foreground">
                           {account.alias}
-                        </span>
+                        </TruncatedText>
                       )}
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
                         {LABELS.currency[account.currency]}

@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/truncated-text';
 /*
  * Cards del dashboard. Cada una responde una pregunta; los números salen de GET /reporting/dashboard,
  * ya convertidos a la moneda del filtro. Comparación: mismo tramo del período anterior.
@@ -632,7 +633,7 @@ function TransactionRows({
             <span aria-hidden className="shrink-0 text-base">
               {cat?.emoji ?? (t.type === 'income' ? '💰' : '🧾')}
             </span>
-            <span className="min-w-0 flex-1 truncate">{t.description}</span>
+            <TruncatedText className="min-w-0 flex-1">{t.description}</TruncatedText>
             <span className="text-xs text-muted-foreground @max-sm:hidden">
               {formatShortDate(t.occurredAt)}
             </span>
