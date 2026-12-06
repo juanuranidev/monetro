@@ -68,7 +68,7 @@ export function AccountMenu({ account, afterDelete }: { account: Account; afterD
         title={`¿Borrar ${account.name}?`}
         description={[
           ...integrations,
-          'También se borran sus tarjetas. Los movimientos quedan guardados.',
+          'También se borran sus tarjetas y todos sus movimientos. No se puede deshacer desde la app.',
         ].join(' ')}
         onConfirm={async () => {
           await remove.mutateAsync(undefined);
