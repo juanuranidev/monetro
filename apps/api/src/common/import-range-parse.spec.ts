@@ -17,8 +17,10 @@ describe('parseImportRange', () => {
     });
   });
 
-  it('sin valor importa todo lo que haya', () => {
-    expect(parseImportRange(undefined)).toEqual({ from: null, to: null });
+  it('sin valor usa el mes actual', () => {
+    const r = parseImportRange(undefined);
+    expect(r.from).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(r.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('un rango vacío falla sin crear nada', () => {

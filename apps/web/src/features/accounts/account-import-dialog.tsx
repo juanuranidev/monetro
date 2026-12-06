@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Upload } from '@/components/icons';
 import { api } from '@/lib/api';
-import { formatDateWith, formatMoney } from '@/lib/format';
+import { currentMonth, formatDateWith, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -157,7 +157,8 @@ export function AccountImportDialog({
     if (movements) form.append('movements', movements);
     if (choice.target !== NEW_ACCOUNT) form.append('targetAccountId', choice.target);
     if (choice.selected) form.append('selected', JSON.stringify(choice.selected));
-    form.append('range', JSON.stringify({ mode: 'all' }));
+    // v1: solo el mes actual. Otros períodos se habilitan cuando se agreguen al componente.
+    form.append('range', JSON.stringify({ mode: 'month', month: currentMonth() }));
     return form;
   };
 
