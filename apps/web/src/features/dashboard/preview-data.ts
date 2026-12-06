@@ -178,6 +178,7 @@ function sampleTransactions(status: 'confirmed' | 'pending_review'): Transaction
     status,
     source: status === 'pending_review' ? 'email' : 'manual',
     excludeFromStats: false,
+    transferLinkId: null,
     balanceAfter: null,
     accountExcludedFromStats: false,
     usdRate: null,
