@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { SelectField } from '@/components/select-field';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
 import { formatDateWith, formatMoney, todayInput } from '@/lib/format';
@@ -23,6 +24,9 @@ const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string }[] = [
   { value: 'dd.mm.yyyy', label: '02.12.2026' },
   { value: 'dd mm yyyy', label: '02 12 2026' },
 ];
+
+/** Largos de descripción que se ofrecen, en caracteres. Automático (null) queda como primera opción. */
+const DESCRIPTION_MAX_CHARS_OPTIONS = [20, 30, 40, 60, 80, 100, 150] as const;
 
 /** Opciones de preferencias: el menú de la izquierda. Para agregar una, sumá una entrada acá. */
 const SECTIONS = [
@@ -235,8 +239,13 @@ function DescriptionPreference() {
     'Preferencia guardada',
   );
   const full = !!settings?.fullDescriptions;
-  const sample =
+  const maxChars = settings?.descriptionMaxChars ?? null;
+  const sampleText =
     'Transf recibida cvu mismo titular De juan ignacio urani cuevas / mercado pago /20431417651';
+  const sample =
+    !full && maxChars && sampleText.length > maxChars
+      ? `${sampleText.slice(0, maxChars).trimEnd()}…`
+      : sampleText;
 
   return (
     <div className="grid gap-8">
@@ -261,6 +270,25 @@ function DescriptionPreference() {
           disabled={!settings || save.isPending}
           onCheckedChange={(checked) => save.mutate({ fullDescriptions: checked })}
         />
+      </div>
+
+      <div className="grid gap-3">
+        <SelectField
+          label="Largo máximo en caracteres"
+          value={maxChars === null ? null : String(maxChars)}
+          emptyLabel="Automático (una línea según el ancho)"
+          disabled={!settings || save.isPending || full}
+          onChange={(v) => save.mutate({ descriptionMaxChars: v === null ? null : Number(v) })}
+          options={DESCRIPTION_MAX_CHARS_OPTIONS.map((n) => ({
+            value: String(n),
+            label: `${n} caracteres`,
+          }))}
+        />
+        <p className="text-sm text-muted-foreground">
+          {full
+            ? 'No aplica mientras esté prendida la descripción completa.'
+            : 'El texto se corta con “…” a esa cantidad de caracteres. El completo se ve al pasar el mouse.'}
+        </p>
       </div>
 
       <section className="grid gap-3 border-t pt-6">

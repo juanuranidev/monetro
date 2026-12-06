@@ -58,6 +58,7 @@ export class UsersApi {
         showUsdEquivalent: users.showUsdEquivalent,
         dateFormat: users.dateFormat,
         fullDescriptions: users.fullDescriptions,
+        descriptionMaxChars: users.descriptionMaxChars,
       })
       .from(users)
       .where(eq(users.id, id));

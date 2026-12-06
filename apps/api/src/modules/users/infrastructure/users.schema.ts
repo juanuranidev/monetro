@@ -5,7 +5,16 @@ import {
   type TutorialKey,
 } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
   'users',
@@ -20,6 +29,8 @@ export const users = pgTable(
     showUsdEquivalent: boolean().notNull().default(false),
     dateFormat: text({ enum: DATE_FORMATS }).notNull().default('dd mmm yyyy'),
     fullDescriptions: boolean().notNull().default(false),
+    // null: automático (una línea según el ancho de la pantalla).
+    descriptionMaxChars: integer(),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),
     // Tutoriales de pantalla ya vistos o salteados.

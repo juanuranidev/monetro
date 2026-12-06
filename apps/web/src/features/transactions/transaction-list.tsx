@@ -161,6 +161,7 @@ export function TransactionList({
   const usdEquivalent = settings?.showUsdEquivalent && dollar?.sell ? dollar.sell : null;
   // Descripción completa (varias líneas) o recortada en una.
   const fullDescriptions = !!settings?.fullDescriptions;
+  const descriptionMaxChars = fullDescriptions ? null : (settings?.descriptionMaxChars ?? null);
 
   return (
     <>
@@ -263,7 +264,9 @@ export function TransactionList({
                 />
                 <div className="grid min-w-0 flex-1 gap-0.5">
                   <span className="flex items-center gap-2">
-                    <TruncatedText className="font-medium">{t.description}</TruncatedText>
+                    <TruncatedText className="font-medium" maxChars={descriptionMaxChars}>
+                      {t.description}
+                    </TruncatedText>
                     {pending && (
                       <Badge variant="outline" className="border-warning/50 text-warning">
                         Pendiente
@@ -367,7 +370,9 @@ export function TransactionList({
                         {fullDescriptions ? (
                           <span className="font-medium break-words">{t.description}</span>
                         ) : (
-                          <TruncatedText className="font-medium">{t.description}</TruncatedText>
+                          <TruncatedText className="font-medium" maxChars={descriptionMaxChars}>
+                            {t.description}
+                          </TruncatedText>
                         )}
                         {pending && (
                           <Badge variant="outline" className="border-warning/50 text-warning">

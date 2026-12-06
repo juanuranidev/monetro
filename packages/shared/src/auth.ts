@@ -77,6 +77,11 @@ export const userSettingsSchema = z.object({
   dateFormat: z.enum(DATE_FORMATS),
   /** Muestra la descripción completa en la lista (varias líneas) en vez de recortarla en una. */
   fullDescriptions: z.boolean(),
+  /**
+   * Largo máximo de la descripción en la lista, en caracteres (se corta con "…"; el texto completo
+   * queda en el tooltip). Null: automático, una línea según el ancho. No aplica si `fullDescriptions`.
+   */
+  descriptionMaxChars: z.number().int().min(10).max(500).nullable(),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 

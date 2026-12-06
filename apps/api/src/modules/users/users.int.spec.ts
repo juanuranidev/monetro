@@ -73,6 +73,7 @@ describe('tutoriales por usuario', () => {
       showUsdEquivalent: false,
       dateFormat: 'dd mmm yyyy',
       fullDescriptions: false,
+      descriptionMaxChars: null,
     });
 
     await http()
@@ -84,6 +85,7 @@ describe('tutoriales por usuario', () => {
         showUsdEquivalent: true,
         dateFormat: 'dd mmm yyyy',
         fullDescriptions: false,
+        descriptionMaxChars: null,
       });
 
     await http()
@@ -95,6 +97,7 @@ describe('tutoriales por usuario', () => {
         showUsdEquivalent: true,
         dateFormat: 'dd mmm yyyy',
         fullDescriptions: false,
+        descriptionMaxChars: null,
       });
   });
 
@@ -112,11 +115,40 @@ describe('tutoriales por usuario', () => {
         showUsdEquivalent: true,
         dateFormat: 'dd/mm/yyyy',
         fullDescriptions: false,
+        descriptionMaxChars: null,
       });
     await http()
       .patch('/api/users/me/settings')
       .set(auth)
       .send({ dateFormat: 'mm/dd/yyyy', fullDescriptions: false })
+      .expect(400);
+  });
+
+  it('guarda el largo de descripción elegido y acepta null para automático', async () => {
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ descriptionMaxChars: 40 })
+      .expect(200);
+    await http()
+      .get('/api/users/me/settings')
+      .set(auth)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.descriptionMaxChars).toBe(40);
+      });
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ descriptionMaxChars: null })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.descriptionMaxChars).toBeNull();
+      });
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ descriptionMaxChars: 3 })
       .expect(400);
   });
 
