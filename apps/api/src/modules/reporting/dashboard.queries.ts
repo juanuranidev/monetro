@@ -186,7 +186,7 @@ export async function yearlyData(
   const firstYear = (
     await db.execute<{ y: number }>(sql`select least(
         coalesce(min(extract(year from (t.occurred_at at time zone ${TZ})))::int, ${cy}), ${cy})::int as y
-      from transactions t where t.user_id = ${userId} and t.deleted_at is null`)
+      from transactions t where t.user_id = ${userId} and t.deleted_at is null and exists (select 1 from accounts a where a.id = t.account_id and a.deleted_at is null)`)
   ).rows[0]!.y;
   const base = { currency, converted: rate !== null, year, firstYear, categoryId: chosen };
   if (shown === 0) return { ...base, months: [] };

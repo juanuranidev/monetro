@@ -99,10 +99,15 @@ export class FixedDepositsApi {
     userId: string,
     asOfs: string[],
   ): Promise<{ asOf: string; accountId: string; currency: Currency; value: string }[]> {
-    const rows = await this.db
-      .select()
-      .from(fixedDeposits)
-      .where(and(eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt)));
+    const [allRows, ctx] = await Promise.all([
+      this.db
+        .select()
+        .from(fixedDeposits)
+        .where(and(eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt))),
+      this.context(userId),
+    ]);
+    // Los plazos de una cuenta borrada no suman al capital.
+    const rows = allRows.filter((row) => ctx.accounts.has(row.accountId));
     return asOfs.flatMap((asOf) =>
       rows
         .filter((row) => row.startDate <= asOf && !(row.settledAt && row.settledAt <= asOf))
