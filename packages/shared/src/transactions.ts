@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { type Currency, currencySchema } from './catalogs.js';
 import { cbuSchema } from './accounts.js';
-import { positiveAmountSchema } from './money.js';
+import { commaToPoint, positiveAmountSchema } from './money.js';
 import { type TransactionType, transactionTypeSchema } from './transaction-type.js';
 import type { RuleAction, RuleCondition } from './rules.js';
 
@@ -72,7 +72,12 @@ export const adjustBalanceSchema = z.object({
   bankBalance: z
     .string()
     .trim()
-    .regex(/^-?\d{1,16}(\.\d{1,4})?$/, 'Ingresá un saldo válido, con hasta 4 decimales'),
+    .transform(commaToPoint)
+    .pipe(
+      z
+        .string()
+        .regex(/^-?\d{1,16}(\.\d{1,4})?$/, 'Ingresá un saldo válido, con hasta 4 decimales'),
+    ),
   currency: currencySchema,
 });
 export type AdjustBalanceInput = z.input<typeof adjustBalanceSchema>;

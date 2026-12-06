@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { commaToPoint } from './money.js';
 
 /** Access Token de producción de una app de Mercado Pago propia (cuenta de Argentina). */
 export const connectMercadoPagoSchema = z.object({
@@ -10,7 +11,12 @@ export const connectMercadoPagoSchema = z.object({
   currentBalance: z
     .string()
     .trim()
-    .regex(/^-?\d{1,16}(\.\d{1,4})?$/, 'Ingresá un saldo válido, con hasta 4 decimales'),
+    .transform(commaToPoint)
+    .pipe(
+      z
+        .string()
+        .regex(/^-?\d{1,16}(\.\d{1,4})?$/, 'Ingresá un saldo válido, con hasta 4 decimales'),
+    ),
 });
 export type ConnectMercadoPagoInput = z.input<typeof connectMercadoPagoSchema>;
 
