@@ -64,6 +64,9 @@ const toDto = (tx: Transaction): TransactionDto => {
 };
 
 /** Dólar con el que se pasan los movimientos a USD: oficial, venta. */
+/** Descripción de un movimiento que es transferencia (Santander y Mercado Pago). */
+const TRANSFER_DESCRIPTION = /transferencia|envio de dinero/i;
+
 const USD_CASA = 'oficial';
 
 /** Fecha del movimiento en Buenos Aires, AAAA-MM-DD. */
@@ -508,6 +511,30 @@ export class TransactionsApi {
     for (const leg of await this.repo.findByTransferLink(userId, linkId)) {
       leg.unlinkTransfer();
       await this.repo.update(leg);
+    }
+  }
+
+  /**
+   * Después de importar: cada movimiento con descripción de transferencia busca otro de igual monto y
+   * moneda, en otra cuenta propia y el mismo día (en Argentina). Solo vincula si hay exactamente uno.
+   */
+  async autoLinkTransfers(userId: string, ids: string[]) {
+    for (const id of ids) {
+      const tx = await this.repo.find(userId, id);
+      if (!tx) continue;
+      const s = tx.snapshot;
+      if (s.transferLinkId || s.creditCardId || !TRANSFER_DESCRIPTION.test(s.description)) continue;
+      const day = todayInBuenosAires(s.occurredAt);
+      const candidates = await this.repo.findLinkCandidates(userId, {
+        accountId: s.accountId,
+        type: s.type,
+        amount: s.money.toString(),
+        currency: s.money.currency,
+        from: new Date(`${day}T00:00:00-03:00`),
+        to: new Date(`${day}T23:59:59.999-03:00`),
+      });
+      if (candidates.length !== 1) continue;
+      await this.linkTransfer(userId, id, candidates[0].snapshot.id);
     }
   }
 

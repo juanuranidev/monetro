@@ -334,6 +334,11 @@ export class MercadoPagoService implements OnApplicationBootstrap {
         .update(mercadopagoPayments)
         .set({ status: 'imported', detail: null, transactionId: tx.id })
         .where(eq(mercadopagoPayments.id, claimed.id));
+      // Si ya hay una única pata en otra cuenta propia (mismo día y monto), se vinculan. Un error acá no
+      // marca el pago como fallido: el movimiento ya está creado.
+      await this.transactions
+        .autoLinkTransfers(conn.userId, [tx.id])
+        .catch((e) => this.logger.warn(`Vínculo automático: ${(e as Error).message}`));
     } catch (e) {
       await this.db
         .update(mercadopagoPayments)

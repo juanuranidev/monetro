@@ -182,6 +182,7 @@ export class AccountImportApi {
         }
       }
 
+      const movementIds: string[] = [];
       for (const m of plan.movements) {
         const tx = await this.transactions.createFromImport(
           userId,
@@ -199,7 +200,10 @@ export class AccountImportApi {
           'statement',
         );
         created.transactions.push(tx.id);
+        movementIds.push(tx.id);
       }
+      // Transferencias con su otra pata en otra cuenta propia del mismo día (solo si hay una).
+      await this.transactions.autoLinkTransfers(userId, movementIds);
 
       return {
         accountId,

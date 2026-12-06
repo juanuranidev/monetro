@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AppliedRule, ListTransactionsQuery } from '@monetro/shared';
+import type { AppliedRule, Currency, ListTransactionsQuery } from '@monetro/shared';
 import {
   and,
   desc,
@@ -11,6 +11,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   sql,
 } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../../database/database.module.js';
@@ -227,6 +228,41 @@ export class TransactionsRepository {
         and(
           eq(transactions.userId, userId),
           eq(transactions.transferLinkId, linkId),
+          isNull(transactions.deletedAt),
+        ),
+      );
+    return rows.map(toEntity);
+  }
+
+  /**
+   * Movimientos sin vínculo de otra cuenta que podrían ser la otra pata: mismo tipo opuesto, monto,
+   * moneda y rango de fechas (el día), sin tarjeta.
+   */
+  async findLinkCandidates(
+    userId: string,
+    tx: {
+      accountId: string;
+      type: 'income' | 'expense';
+      amount: string;
+      currency: Currency;
+      from: Date;
+      to: Date;
+    },
+  ) {
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          ne(transactions.accountId, tx.accountId),
+          eq(transactions.type, tx.type === 'income' ? 'expense' : 'income'),
+          eq(transactions.amount, tx.amount),
+          eq(transactions.currency, tx.currency),
+          gte(transactions.occurredAt, tx.from),
+          lte(transactions.occurredAt, tx.to),
+          isNull(transactions.creditCardId),
+          isNull(transactions.transferLinkId),
           isNull(transactions.deletedAt),
         ),
       );
