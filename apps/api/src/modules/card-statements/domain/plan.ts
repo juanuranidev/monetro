@@ -1,10 +1,12 @@
 import { Decimal } from 'decimal.js';
-import type {
-  Currency,
-  StatementCurrent,
-  StatementLine,
-  StatementOperation,
-  TransactionType,
+import {
+  type Currency,
+  type ImportRange,
+  inRange,
+  type StatementCurrent,
+  type StatementLine,
+  type StatementOperation,
+  type TransactionType,
 } from '@monetro/shared';
 import { baseDescription } from './statement-reader.js';
 
@@ -21,12 +23,7 @@ export interface ExistingCardTx {
 }
 
 const norm = (s: string) =>
-  baseDescription(s)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+  baseDescription(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const toCurrent = (t: ExistingCardTx): StatementCurrent => ({
   description: t.description,
@@ -57,9 +54,12 @@ export function planStatement(
   lines: StatementLine[],
   existing: ExistingCardTx[],
   closingDate: string,
+  range: ImportRange = { from: null, to: null },
 ): StatementOperation[] {
   const firstDay = lines.map((l) => l.occurredAt).sort()[0];
   if (!firstDay) return [];
+  // Solo los consumos del período elegido se agregan o se corrigen. El período del resumen (arriba) no cambia.
+  const scoped = lines.filter((l) => inRange(l.occurredAt, range));
   // Un consumo pudo quedar con fecha corrida unos días antes del primer consumo del resumen:
   // se busca desde ahí para emparejarlo, pero solo se marca como faltante lo del período.
   const matchFrom = shiftDays(firstDay, -MATCH_MARGIN_DAYS);
@@ -76,9 +76,11 @@ export function planStatement(
   ];
   const matched = new Map<number, ExistingCardTx>();
   for (const pass of passes) {
-    lines.forEach((l, i) => {
+    scoped.forEach((l, i) => {
       if (usedLine.has(i)) return;
-      const t = pool.find((x) => !usedTx.has(x.id) && x.type === l.type && x.currency === l.currency && pass(l, x));
+      const t = pool.find(
+        (x) => !usedTx.has(x.id) && x.type === l.type && x.currency === l.currency && pass(l, x),
+      );
       if (!t) return;
       usedLine.add(i);
       usedTx.add(t.id);
@@ -86,10 +88,17 @@ export function planStatement(
     });
   }
 
-  lines.forEach((l, i) => {
+  scoped.forEach((l, i) => {
     const t = matched.get(i);
     if (!t) {
-      ops.push({ kind: 'add', line: l, transactionId: null, current: null, changes: [], alreadyPending: false });
+      ops.push({
+        kind: 'add',
+        line: l,
+        transactionId: null,
+        current: null,
+        changes: [],
+        alreadyPending: false,
+      });
       return;
     }
     const changes: string[] = [];
@@ -108,7 +117,8 @@ export function planStatement(
   });
 
   for (const t of pool) {
-    if (usedTx.has(t.id) || t.day < firstDay) continue;
+    // Un faltante se marca solo si cae dentro del período elegido.
+    if (usedTx.has(t.id) || t.day < firstDay || !inRange(t.day, range)) continue;
     ops.push({
       kind: 'missing',
       line: null,

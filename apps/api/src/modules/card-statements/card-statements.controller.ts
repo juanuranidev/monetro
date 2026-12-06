@@ -37,8 +37,12 @@ export class CardStatementsController {
   @Post('preview')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES } }))
-  preview(@UserId() userId: string, @UploadedFile() file: Express.Multer.File | undefined) {
-    return this.statements.preview(userId, requireFile(file));
+  preview(
+    @UserId() userId: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() body: { range?: unknown },
+  ) {
+    return this.statements.preview(userId, requireFile(file), body?.range);
   }
 
   @Post('apply')
@@ -47,7 +51,7 @@ export class CardStatementsController {
   apply(
     @UserId() userId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
-    @Body() body: { removeIds?: unknown; createPayments?: unknown },
+    @Body() body: { removeIds?: unknown; createPayments?: unknown; range?: unknown },
   ) {
     const createPayments = parsePaymentKeys(body?.createPayments);
     return this.statements.apply(
@@ -55,6 +59,7 @@ export class CardStatementsController {
       requireFile(file),
       parseRemoveIds(body?.removeIds),
       createPayments,
+      body?.range,
     );
   }
 }

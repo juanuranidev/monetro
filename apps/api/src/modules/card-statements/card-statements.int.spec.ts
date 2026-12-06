@@ -31,12 +31,19 @@ describe('carga de resúmenes de tarjeta', () => {
       request(app.getHttpServer()).post(url).set(headers).send(body),
     patch: (url: string, body: object) =>
       request(app.getHttpServer()).patch(url).set(headers).send(body),
-    upload: (url: string, file: Buffer, name = 'resumen.xlsx', fields: Record<string, string> = {}) => {
+    upload: (
+      url: string,
+      file: Buffer,
+      name = 'resumen.xlsx',
+      fields: Record<string, string> = {},
+    ) => {
       let req = request(app.getHttpServer()).post(url).set(headers).attach('file', file, {
         filename: name,
         contentType: XLSX,
       });
-      for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+      // Sin período explícito, las pruebas usan "todo lo que haya" (la v1 por defecto es el mes actual).
+      const withRange = { range: '{"mode":"all"}', ...fields };
+      for (const [k, v] of Object.entries(withRange)) req = req.field(k, v);
       return req;
     },
   });
@@ -54,7 +61,11 @@ describe('carga de resúmenes de tarjeta', () => {
   it('compara, corrige, agrega, marca el faltante y crea el pago una sola vez', async () => {
     const a = api(auth);
     const account = (
-      await a.post('/api/accounts', { name: 'Santander', currency: 'ARS', initialBalance: '200000' })
+      await a.post('/api/accounts', {
+        name: 'Santander',
+        currency: 'ARS',
+        initialBalance: '200000',
+      })
     ).body;
     const card = (
       await a.post('/api/credit-cards', {
@@ -78,13 +89,25 @@ describe('carga de resúmenes de tarjeta', () => {
       });
     // Ya cargados desde un aviso: uno igual, uno con otro monto, uno que el resumen no trae.
     const tiendauno = (
-      await tx({ amount: '45000', description: 'Merpago*tiendauno', occurredAt: '2026-10-16T12:00:00-03:00' })
+      await tx({
+        amount: '45000',
+        description: 'Merpago*tiendauno',
+        occurredAt: '2026-10-16T12:00:00-03:00',
+      })
     ).body;
     const market = (
-      await tx({ amount: '12000', description: 'Pedidosya*market', occurredAt: '2026-10-18T12:00:00-03:00' })
+      await tx({
+        amount: '12000',
+        description: 'Pedidosya*market',
+        occurredAt: '2026-10-18T12:00:00-03:00',
+      })
     ).body;
     const fantasma = (
-      await tx({ amount: '999', description: 'Comercio que no está', occurredAt: '2026-11-01T12:00:00-03:00' })
+      await tx({
+        amount: '999',
+        description: 'Comercio que no está',
+        occurredAt: '2026-11-01T12:00:00-03:00',
+      })
     ).body;
     await tx({ amount: '4200', description: 'Uber trip', occurredAt: '2026-11-02T12:00:00-03:00' });
     // Fuera del período del resumen: no se toca.
@@ -97,7 +120,8 @@ describe('carga de resúmenes de tarjeta', () => {
       statement: { closingDate: '2026-11-15', dueDate: '2026-11-25', cardTotalPesos: '83680.17' },
       payments: [{ amount: '150000.00', exists: false }],
     });
-    const count = (kind: string) => preview.operations.filter((o: { kind: string }) => o.kind === kind).length;
+    const count = (kind: string) =>
+      preview.operations.filter((o: { kind: string }) => o.kind === kind).length;
     expect(count('add')).toBe(8);
     expect(count('update')).toBe(2);
     expect(count('keep')).toBe(1);
@@ -110,7 +134,9 @@ describe('carga de resúmenes de tarjeta', () => {
       preview.payments.filter((p: { exists: boolean }) => !p.exists).map(paymentKey),
     );
     const first = (
-      await a.upload('/api/card-statements/apply', RESUMEN, 'resumen.xlsx', { createPayments }).expect(200)
+      await a
+        .upload('/api/card-statements/apply', RESUMEN, 'resumen.xlsx', { createPayments })
+        .expect(200)
     ).body;
     expect(first).toMatchObject({
       added: 8,
@@ -131,7 +157,9 @@ describe('carga de resúmenes de tarjeta', () => {
     });
     expect(Number(byId(market.id).amount)).toBe(12345.67);
     expect(byId(fantasma.id).status).toBe('pending_review');
-    const pago = list.find((t: { description: string }) => t.description.startsWith('Pago de tarjeta'));
+    const pago = list.find((t: { description: string }) =>
+      t.description.startsWith('Pago de tarjeta'),
+    );
     expect(Number(pago.amount)).toBe(150000);
     expect(pago.creditCardId).toBeNull();
     // El pago baja el saldo de la cuenta: 200.000 - 150.000.
@@ -142,7 +170,13 @@ describe('carga de resúmenes de tarjeta', () => {
 
     // Aplicar otra vez no duplica nada.
     const again = (await a.upload('/api/card-statements/apply', RESUMEN).expect(200)).body;
-    expect(again).toMatchObject({ added: 0, updated: 0, markedPending: 0, deleted: 0, payments: 0 });
+    expect(again).toMatchObject({
+      added: 0,
+      updated: 0,
+      markedPending: 0,
+      deleted: 0,
+      payments: 0,
+    });
 
     // Lo pendiente se puede borrar a pedido del usuario.
     const deleted = (
@@ -151,9 +185,30 @@ describe('carga de resúmenes de tarjeta', () => {
       })
     ).body;
     expect(deleted.deleted).toBe(1);
-    expect((await a.get(`/api/transactions?accountId=${account.id}&limit=100`)).body.items.some(
-      (t: { id: string }) => t.id === fantasma.id,
-    )).toBe(false);
+    expect(
+      (await a.get(`/api/transactions?accountId=${account.id}&limit=100`)).body.items.some(
+        (t: { id: string }) => t.id === fantasma.id,
+      ),
+    ).toBe(false);
+  });
+
+  it('un período que no cruza el resumen no aplica nada y avisa', async () => {
+    const a = api(auth);
+    const preview = (
+      await a
+        .upload('/api/card-statements/preview', RESUMEN, 'resumen.xlsx', {
+          range: '{"mode":"month","month":"2000-01"}',
+        })
+        .expect(200)
+    ).body;
+    expect(preview.canApply).toBe(false);
+    expect(preview.warnings.join(' ')).toMatch(/período elegido/);
+    expect(preview.range).toEqual({ from: '2000-01-01', to: '2000-01-31' });
+    await a
+      .upload('/api/card-statements/apply', RESUMEN, 'resumen.xlsx', {
+        range: '{"mode":"month","month":"2000-01"}',
+      })
+      .expect(400);
   });
 
   it('no aplica un resumen de otra marca y no acepta PDF', async () => {
@@ -167,7 +222,9 @@ describe('carga de resúmenes de tarjeta', () => {
     expect(apply.body.error.code).toBe('VALIDATION_ERROR');
     await a.patch(`/api/credit-cards/${card.id}`, { brand: 'visa' }).expect(200);
 
-    const pdf = await a.upload('/api/card-statements/preview', Buffer.from('%PDF-1.4'), 'resumen.pdf').expect(400);
+    const pdf = await a
+      .upload('/api/card-statements/preview', Buffer.from('%PDF-1.4'), 'resumen.pdf')
+      .expect(400);
     expect(pdf.body.error.message).toContain('Excel');
   });
 

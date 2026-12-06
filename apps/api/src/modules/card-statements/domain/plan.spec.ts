@@ -64,7 +64,11 @@ describe('planStatement', () => {
   });
 
   it('marca como faltante lo que está en el período y el resumen no trae, sin tocarlo', () => {
-    const ops = planStatement([line({})], [tx({}), tx({ id: 'fantasma', description: 'Otro', day: '2026-11-01' })], CLOSING);
+    const ops = planStatement(
+      [line({})],
+      [tx({}), tx({ id: 'fantasma', description: 'Otro', day: '2026-11-01' })],
+      CLOSING,
+    );
     expect(ops.filter((o) => o.kind === 'missing')).toEqual([
       {
         kind: 'missing',
@@ -80,7 +84,10 @@ describe('planStatement', () => {
   it('no mira movimientos anteriores al primer consumo ni posteriores al cierre', () => {
     const ops = planStatement(
       [line({ occurredAt: '2026-10-16' })],
-      [tx({ id: 'viejo', day: '2026-09-01', description: 'Viejo' }), tx({ id: 'nuevo', day: '2026-11-20', description: 'Nuevo' })],
+      [
+        tx({ id: 'viejo', day: '2026-09-01', description: 'Viejo' }),
+        tx({ id: 'nuevo', day: '2026-11-20', description: 'Nuevo' }),
+      ],
       CLOSING,
     );
     expect(ops.map((o) => o.kind)).toEqual(['add']);

@@ -1,12 +1,13 @@
 import type { Currency, StatementOperation, StatementPreview } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ImportRangeField } from '@/components/import-range-field';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney } from '@/lib/format';
+import { currentMonth, formatDate, formatMoney } from '@/lib/format';
 import { accountsQuery, cardsQuery, useApiMutation } from '@/lib/queries';
 
 const REFRESH = [['transactions'], ['balances'], ['dashboard'], ['credit-cards'], ['accounts']];
@@ -44,6 +45,8 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
   const body = (withRemove: boolean) => {
     const form = new FormData();
     form.append('file', file!);
+    // v1: solo el mes actual. Otros períodos se habilitan cuando se agreguen al componente.
+    form.append('range', JSON.stringify({ mode: 'month', month: currentMonth() }));
     if (withRemove) {
       form.append('removeIds', JSON.stringify(removeIds));
       form.append('createPayments', JSON.stringify(createKeys));
@@ -116,6 +119,13 @@ export function CardStatementImport({ cardId, onDone }: { cardId: string; onDone
               value={formatMoney(preview.statement.totalPayable, 'ARS')}
             />
           </div>
+
+          <ImportRangeField range={preview.range} />
+          {preview.outOfRange > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {preview.outOfRange} consumos o pagos quedan fuera del período y no se importan.
+            </p>
+          )}
 
           {preview.warnings.length > 0 && (
             <div className="grid gap-1 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
