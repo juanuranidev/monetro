@@ -1,4 +1,4 @@
-import { TUTORIAL_KEYS, type TutorialKey } from '@monetro/shared';
+import type { TutorialKey } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Lightbulb, X } from '@/components/icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ const EDGE = 12;
 /**
  * Tutorial de una pantalla: un globo anclado sobre el elemento que explica, sin bloquear
  * la pantalla. Se abre solo la primera vez que el usuario entra a la pantalla.
- * Cerrarlo (X, Escape) marca esa pantalla como vista; "Saltar tutorial" marca todas.
+ * Cerrarlo (X, Escape) o saltarlo ("Saltar tutorial") marca solo esa pantalla como vista.
  */
 export function PageTutorial({ tutorial }: { tutorial: TutorialKey }) {
   const { data } = useQuery(tutorialsQuery);
@@ -57,7 +57,7 @@ export function PageTutorial({ tutorial }: { tutorial: TutorialKey }) {
       step={step}
       onStep={setStep}
       onClose={() => finish([tutorial])}
-      onSkipAll={() => finish([...TUTORIAL_KEYS])}
+      onSkip={() => finish([tutorial])}
     />
   );
 }
@@ -73,14 +73,14 @@ function TutorialCallout({
   step,
   onStep,
   onClose,
-  onSkipAll,
+  onSkip,
 }: {
   screen: string;
   steps: TutorialStep[];
   step: number;
   onStep: (n: number) => void;
   onClose: () => void;
-  onSkipAll: () => void;
+  onSkip: () => void;
 }) {
   const card = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; arrow?: number; below?: boolean }>();
@@ -203,7 +203,7 @@ function TutorialCallout({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button variant="ghost" size="sm" onClick={onSkipAll}>
+          <Button variant="ghost" size="sm" onClick={onSkip}>
             Saltar tutorial
           </Button>
           <div className="flex gap-2">
