@@ -64,6 +64,12 @@ export const DEFAULT_CATEGORIES = [
   { name: 'Regalos', emoji: '🎁' },
   { name: 'Sueldo', emoji: '💼' },
   { name: 'Otros ingresos', emoji: '💰' },
+  { name: 'Tarjeta', emoji: '💳' },
+  { name: 'Alquiler', emoji: '🏠' },
+  { name: 'Luz', emoji: '💡' },
+  { name: 'Agua', emoji: '🚰' },
+  { name: 'Gas', emoji: '🔥' },
+  { name: 'Internet', emoji: '🌐' },
 ] as const;
 
 /** Un emoji (puede tener modificadores, por eso el margen de largo). */
