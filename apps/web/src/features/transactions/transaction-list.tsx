@@ -1,6 +1,6 @@
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Coins, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
+import { ArrowRight, Coins, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -28,6 +28,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { LinkTransferDialog } from './link-transfer-dialog';
 import { api } from '@/lib/api';
 import { formatDate, formatDateInList, formatMoney, toDateInput, todayInput } from '@/lib/format';
 import {
@@ -253,6 +254,7 @@ export function TransactionList({
                         Pendiente
                       </Badge>
                     )}
+                    {t.transferLinkId && <TransferChip />}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {category ? (
@@ -281,6 +283,7 @@ export function TransactionList({
                   day={day}
                   onDetails={() => setDetailId(t.id)}
                   onEdit={() => openDialog({ kind: 'transaction', transaction: t })}
+                  accountName={(id) => accounts.find((a) => a.id === id)?.name ?? ''}
                 />
               </li>
             );
@@ -368,6 +371,7 @@ export function TransactionList({
                             No cuenta en estadísticas
                           </Badge>
                         )}
+                        {t.transferLinkId && <TransferChip />}
                       </span>
                     </TableCell>
                     <TableCell
@@ -411,6 +415,7 @@ export function TransactionList({
                         day={day}
                         onDetails={() => setDetailId(t.id)}
                         onEdit={() => openDialog({ kind: 'transaction', transaction: t })}
+                        accountName={(id) => accounts.find((a) => a.id === id)?.name ?? ''}
                       />
                     </TableCell>
                   </TableRow>
@@ -441,6 +446,18 @@ export function TransactionList({
  * Los que van a tarjeta o están pendientes también quedan fuera de los totales, pero eso es
  * otra regla (se paga con el resumen o se confirma) y no se marca acá.
  */
+function TransferChip() {
+  return (
+    <Badge
+      variant="outline"
+      className="border-foreground/20 text-foreground"
+      title="Transferencia entre cuentas propias: las dos patas están vinculadas y fuera de estadísticas"
+    >
+      Transferencia entre cuentas
+    </Badge>
+  );
+}
+
 function countsOutOfStats(t: Row) {
   return t.excludeFromStats || t.accountExcludedFromStats;
 }
@@ -524,13 +541,21 @@ function RowMenu({
   day,
   onDetails,
   onEdit,
+  accountName,
 }: {
   transaction: Row;
   day: string;
   onDetails: () => void;
   onEdit: () => void;
+  accountName: (id: string) => string;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const unlink = useApiMutation(
+    () => api(`/transactions/${t.id}/transfer-link`, { method: 'DELETE' }),
+    [['transactions'], ['balances'], ['dashboard']],
+    'Vínculo quitado',
+  );
   const queryClient = useQueryClient();
   const remove = useApiMutation(
     () => api(`/transactions/${t.id}`, { method: 'DELETE' }),
@@ -573,12 +598,27 @@ function RowMenu({
               <Coins /> Cargar dólar del día
             </DropdownMenuItem>
           )}
+          {t.transferLinkId ? (
+            <DropdownMenuItem disabled={unlink.isPending} onSelect={() => unlink.mutate(undefined)}>
+              Quitar vínculo de transferencia
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => setLinking(true)}>
+              <ArrowRight /> Relacionar con transferencia
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
             <Trash2 /> Eliminar
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <LinkTransferDialog
+        open={linking}
+        onOpenChange={setLinking}
+        transaction={t}
+        accountName={accountName}
+      />
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}

@@ -1,0 +1,216 @@
+import type { TransactionListItem } from '@monetro/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ArrowRight } from '@/components/icons';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { api } from '@/lib/api';
+import { formatDate, formatMoney } from '@/lib/format';
+import { accountsQuery, transactionsQuery, useApiMutation } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+
+/** Días a cada lado de la fecha del movimiento donde se buscan candidatos. */
+const WINDOW_DAYS = 3;
+const DAY_MS = 86_400_000;
+
+/** Un lado del flujo: la cuenta con su movimiento (o el lugar vacío para elegirlo). */
+function Leg({
+  account,
+  tx,
+  empty,
+}: {
+  account: string;
+  tx: TransactionListItem | null;
+  empty: string;
+}) {
+  return (
+    <div className="grid min-w-0 gap-1 rounded-lg border border-border/70 p-3">
+      <span className="text-xs text-muted-foreground">{account || '—'}</span>
+      {tx ? (
+        <>
+          <span className="truncate font-medium">{tx.description}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatDate(tx.occurredAt)} · {tx.type === 'income' ? '+' : '−'}
+            {formatMoney(tx.amount, tx.currency)}
+          </span>
+        </>
+      ) : (
+        <span className="text-sm text-muted-foreground">{empty}</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Relaciona este movimiento con otro de otra cuenta propia como transferencia: los dos quedan fuera de
+ * estadísticas y comparten el vínculo. Paso 1: elegir la cuenta. Paso 2: elegir el movimiento.
+ */
+export function LinkTransferDialog({
+  open,
+  onOpenChange,
+  transaction: t,
+  accountName,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  transaction: TransactionListItem;
+  accountName: (id: string) => string;
+}) {
+  const accounts = useQuery(accountsQuery);
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<TransactionListItem | null>(null);
+
+  const otherAccounts = (accounts.data ?? []).filter(
+    (a) => a.id !== t.accountId && a.currency === t.currency,
+  );
+  const at = new Date(t.occurredAt).getTime();
+  const candidates = useQuery({
+    ...transactionsQuery({
+      accountId: accountId ?? undefined,
+      type: t.type === 'expense' ? 'income' : 'expense',
+      card: 'none',
+      from: new Date(at - WINDOW_DAYS * DAY_MS).toISOString(),
+      to: new Date(at + WINDOW_DAYS * DAY_MS).toISOString(),
+      limit: 100,
+    }),
+    enabled: !!accountId,
+  });
+  const rows = (candidates.data?.items ?? []).filter(
+    (c) => c.id !== t.id && c.transferLinkId === null,
+  );
+
+  const link = useApiMutation(
+    () =>
+      api(`/transactions/${t.id}/transfer-link`, { method: 'POST', body: { otherId: picked?.id } }),
+    [['transactions'], ['balances'], ['dashboard']],
+    'Transferencia vinculada',
+  );
+
+  const close = () => {
+    setAccountId(null);
+    setPicked(null);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close();
+        else onOpenChange(true);
+      }}
+    >
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Relacionar con transferencia</DialogTitle>
+          <DialogDescription>
+            Elegí la otra cuenta propia y el movimiento que es la otra pata. Los dos quedan fuera de
+            estadísticas.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr] md:items-center">
+          <Leg account={accountName(t.accountId)} tx={t} empty="" />
+          <ArrowRight className="mx-auto rotate-90 text-muted-foreground md:rotate-0" />
+          <Leg
+            account={accountId ? accountName(accountId) : ''}
+            tx={picked}
+            empty={accountId ? 'Elegí un movimiento' : 'Elegí una cuenta'}
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">Cuenta</span>
+          {otherAccounts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No hay otra cuenta en {t.currency} para relacionar.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {otherAccounts.map((a) => (
+                <Button
+                  key={a.id}
+                  size="sm"
+                  variant={a.id === accountId ? 'default' : 'outline'}
+                  onClick={() => {
+                    setAccountId(a.id);
+                    setPicked(null);
+                  }}
+                >
+                  {a.name}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {accountId && (
+          <div className="grid max-h-64 gap-1.5 overflow-y-auto">
+            <span className="text-sm font-medium">Movimiento</span>
+            {candidates.isPending ? (
+              <p className="text-sm text-muted-foreground">Buscando…</p>
+            ) : rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No hay movimientos sin vincular a {WINDOW_DAYS} días de esta fecha.
+              </p>
+            ) : (
+              rows.map((c) => {
+                const sameAmount = c.amount === t.amount;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setPicked(c)}
+                    className={cn(
+                      'flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm',
+                      picked?.id === c.id ? 'border-primary bg-primary/5' : 'border-border/70',
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{c.description}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatDate(c.occurredAt)}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2 tabular-nums">
+                      {sameAmount && (
+                        <Badge variant="outline" className="text-primary">
+                          Mismo monto
+                        </Badge>
+                      )}
+                      {c.type === 'income' ? '+' : '−'}
+                      {formatMoney(c.amount, c.currency)}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={close}>
+            Cancelar
+          </Button>
+          <Button
+            disabled={!picked || link.isPending}
+            onClick={async () => {
+              await link.mutateAsync(undefined);
+              close();
+            }}
+          >
+            Vincular
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
