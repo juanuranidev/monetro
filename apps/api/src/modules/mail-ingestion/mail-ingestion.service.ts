@@ -107,10 +107,11 @@ export class MailIngestionService implements OnApplicationBootstrap {
   /** Prueba la conexión antes de guardar: así el usuario se entera ya si la contraseña está mal. */
   async connect(userId: string, input: ConnectMailboxInput) {
     const { email, appPassword, defaultAccountId } = connectMailboxSchema.parse(input);
-    await this.accounts.getPostableAccount(userId, {
-      accountId: defaultAccountId,
-      creditCardId: null,
-    });
+    if (defaultAccountId)
+      await this.accounts.getPostableAccount(userId, {
+        accountId: defaultAccountId,
+        creditCardId: null,
+      });
     const error = await verifyLogin(email, appPassword);
     if (error) {
       throw new DomainError(
@@ -132,7 +133,7 @@ export class MailIngestionService implements OnApplicationBootstrap {
         userId,
         email,
         passwordSealed: encrypt(appPassword),
-        defaultAccountId,
+        defaultAccountId: defaultAccountId ?? null,
       })
       .returning();
     await this.requestSync(userId, row!.id);
@@ -494,7 +495,9 @@ export class MailIngestionService implements OnApplicationBootstrap {
         });
         return record('imported', null, tx.id);
       }
-      // Débito: va a la cuenta de la casilla, donde se realizó.
+      // Débito: va a la cuenta de la casilla. Sin cuenta, queda pendiente hasta que el usuario la asigne.
+      if (!mailbox.defaultAccountId)
+        return record('pending_assignment', 'Falta asignar la cuenta', null, movement);
       const tx = await this.createMovement(mailbox.userId, movement, {
         accountId: mailbox.defaultAccountId,
         creditCardId: null,

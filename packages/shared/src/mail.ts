@@ -8,20 +8,21 @@ export const connectMailboxSchema = z.object({
     .string()
     .transform((s) => s.replace(/\s+/g, ''))
     .pipe(z.string().regex(/^[a-z]{16}$/i, 'La contraseña de aplicación tiene 16 letras')),
-  defaultAccountId: z.uuid('Elegí una cuenta'),
+  /** Opcional: sin cuenta, los avisos sin tarjeta quedan pendientes de asignar en el historial. */
+  defaultAccountId: z.uuid('Elegí una cuenta').nullish(),
 });
 export type ConnectMailboxInput = z.input<typeof connectMailboxSchema>;
 
 export const updateMailboxSchema = z
-  .object({ defaultAccountId: z.uuid('Elegí una cuenta'), enabled: z.boolean() })
+  .object({ defaultAccountId: z.uuid('Elegí una cuenta').nullable(), enabled: z.boolean() })
   .partial();
 export type UpdateMailboxInput = z.input<typeof updateMailboxSchema>;
 
 export interface Mailbox {
   id: string;
   email: string;
-  /** Cuenta donde van los movimientos que no traen una tarjeta reconocible. */
-  defaultAccountId: string;
+  /** Cuenta donde van los débitos. Null: esos avisos quedan pendientes de asignar. */
+  defaultAccountId: string | null;
   enabled: boolean;
   lastSyncAt: string | null;
   lastError: string | null;

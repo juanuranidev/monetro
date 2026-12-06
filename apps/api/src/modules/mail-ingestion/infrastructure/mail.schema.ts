@@ -20,8 +20,8 @@ export const mailboxes = pgTable(
     email: text().notNull(),
     /** Contraseña de aplicación cifrada con AES-256-GCM (ver common/crypto). */
     passwordSealed: text().notNull(),
-    // Sin FK: la tabla accounts es del módulo accounts.
-    defaultAccountId: uuid().notNull(),
+    /** Cuenta para los débitos. Null: esos avisos quedan pendientes de asignar. Sin FK (módulo accounts). */
+    defaultAccountId: uuid(),
     enabled: boolean().notNull().default(true),
     lastSyncAt: timestamp({ withTimezone: true }),
     lastError: text(),

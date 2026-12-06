@@ -1,15 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { connectMailboxSchema } from '@monetro/shared';
-import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from '@/components/icons';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
-import { SelectField } from '@/components/select-field';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { accountsQuery, useApiMutation } from '@/lib/queries';
+import { useApiMutation } from '@/lib/queries';
 
 type Values = z.input<typeof connectMailboxSchema>;
 type Output = z.output<typeof connectMailboxSchema>;
@@ -32,10 +30,8 @@ const STEPS = [
 ];
 
 export function ConnectMailboxForm({ onDone }: { onDone: () => void }) {
-  const { data: accounts = [] } = useQuery(accountsQuery);
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(connectMailboxSchema),
-    defaultValues: { defaultAccountId: accounts[0]?.id },
   });
   const connect = useApiMutation(
     (body: Output) => api('/mail/mailboxes', { method: 'POST', body }),
@@ -77,23 +73,10 @@ export function ConnectMailboxForm({ onDone }: { onDone: () => void }) {
         error={errors.appPassword?.message}
         {...form.register('appPassword')}
       />
-      <Controller
-        control={form.control}
-        name="defaultAccountId"
-        render={({ field }) => (
-          <SelectField
-            label="Cuenta para los avisos sin tarjeta"
-            value={field.value}
-            onChange={field.onChange}
-            placeholder="Elegí una cuenta"
-            options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))}
-            error={errors.defaultAccountId?.message}
-          />
-        )}
-      />
       <p className="text-xs text-muted-foreground">
         Monetro guarda la contraseña cifrada y solo lee los avisos de tu banco. Podés revocarla
-        cuando quieras desde la misma página de Google.
+        cuando quieras desde la misma página de Google. Los avisos sin tarjeta quedan en el
+        historial de mails para asignarles una cuenta.
       </p>
       <FormError error={connect.error} />
       <FormActions pending={connect.isPending} submitLabel="Conectar" />

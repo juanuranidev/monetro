@@ -1,0 +1,1 @@
+ALTER TABLE "mailboxes" ALTER COLUMN "default_account_id" DROP NOT NULL;
