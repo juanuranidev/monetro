@@ -20,6 +20,7 @@ import { UserId } from '../../common/user-id.decorator.js';
 import { TransactionsApi } from './transactions.api.js';
 
 const idSchema = z.uuid();
+const linkTransferSchema = z.object({ otherId: z.uuid() });
 
 @Controller('transactions')
 export class TransactionsController {
@@ -93,6 +94,21 @@ export class TransactionsController {
     @Body({ schema: updateTransactionSchema }) body: UpdateTransactionInput,
   ) {
     return this.transactions.update(userId, id, body);
+  }
+
+  @Post(':id/transfer-link')
+  linkTransfer(
+    @UserId() userId: string,
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: linkTransferSchema }) body: { otherId: string },
+  ) {
+    return this.transactions.linkTransfer(userId, id, body.otherId);
+  }
+
+  @Delete(':id/transfer-link')
+  @HttpCode(204)
+  unlinkTransfer(@UserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+    return this.transactions.unlinkTransfer(userId, id);
   }
 
   @Delete(':id')

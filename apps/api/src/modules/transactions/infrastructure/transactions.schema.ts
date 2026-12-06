@@ -33,6 +33,8 @@ export const transactions = pgTable(
     status: text({ enum: TRANSACTION_STATUSES }).notNull(),
     source: text({ enum: TRANSACTION_SOURCES }).notNull(),
     excludeFromStats: boolean().notNull().default(false),
+    /** Une las dos patas de una transferencia entre cuentas propias (ambas comparten el id). */
+    transferLinkId: uuid(),
     /** Reglas que se aplicaron al movimiento (al crearlo, importarlo o aplicar una regla). */
     appliedRules: jsonb().$type<AppliedRule[]>().notNull().default([]),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

@@ -218,6 +218,21 @@ export class TransactionsRepository {
     return row && toEntity(row);
   }
 
+  /** Las patas de un vínculo de transferencia del usuario (normalmente dos). */
+  async findByTransferLink(userId: string, linkId: string) {
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.transferLinkId, linkId),
+          isNull(transactions.deletedAt),
+        ),
+      );
+    return rows.map(toEntity);
+  }
+
   async insert(tx: Transaction) {
     await this.db.insert(transactions).values(toRow(tx));
   }

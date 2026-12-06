@@ -24,6 +24,7 @@ export interface TransactionProps {
   source: TransactionSource;
   excludeFromStats: boolean;
   appliedRules: AppliedRule[];
+  transferLinkId: string | null;
 }
 
 export type TransactionChanges = Partial<{
@@ -43,7 +44,7 @@ export class Transaction {
   static create(
     input: Omit<
       TransactionProps,
-      'id' | 'money' | 'accountId' | 'creditCardId' | 'appliedRules'
+      'id' | 'money' | 'accountId' | 'creditCardId' | 'appliedRules' | 'transferLinkId'
     > & {
       amount: string;
       currency: Currency;
@@ -55,6 +56,7 @@ export class Transaction {
     const tx = new Transaction({
       ...rest,
       appliedRules,
+      transferLinkId: null,
       id: uuidv7(),
       money: Money.of(amount, currency),
       accountId: account.accountId,
@@ -79,6 +81,16 @@ export class Transaction {
       creditCardId: account.creditCardId,
     };
     this.assertCurrency(account.currency);
+  }
+
+  /** Une esta pata con la otra de una transferencia entre cuentas propias: no cuentan en estadísticas. */
+  linkTransfer(linkId: string) {
+    if (this.props.transferLinkId) throw new DomainError('VALIDATION_ERROR', 'Ya está vinculado');
+    this.props = { ...this.props, transferLinkId: linkId, excludeFromStats: true };
+  }
+
+  unlinkTransfer() {
+    this.props = { ...this.props, transferLinkId: null };
   }
 
   get snapshot(): Readonly<TransactionProps> {

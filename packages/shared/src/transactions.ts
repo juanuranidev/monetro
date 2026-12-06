@@ -116,6 +116,8 @@ export interface Transaction {
   status: TransactionStatus;
   source: TransactionSource;
   excludeFromStats: boolean;
+  /** Id compartido por las dos patas de una transferencia entre cuentas propias. */
+  transferLinkId: string | null;
 }
 
 export interface TransactionTotals {

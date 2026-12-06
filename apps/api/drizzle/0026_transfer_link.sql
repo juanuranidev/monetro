@@ -1,0 +1,1 @@
+ALTER TABLE "transactions" ADD COLUMN "transfer_link_id" uuid;

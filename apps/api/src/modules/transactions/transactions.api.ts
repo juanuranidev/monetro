@@ -24,6 +24,7 @@ import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi, type PostableAccount } from '../accounts/index.js';
 import { CategoriesApi } from '../categories/index.js';
 import { RulesApi } from '../rules/index.js';
+import { v7 as uuidv7 } from 'uuid';
 import { Transaction } from './domain/transaction.js';
 import { TransactionsRepository } from './infrastructure/transactions.repository.js';
 
@@ -461,6 +462,53 @@ export class TransactionsApi {
     if (!cbu || from.creditCardId) return null;
     const to = await this.accounts.findAccountByCbu(userId, cbu);
     return to && to.accountId !== from.accountId && to.currency === from.currency ? to : null;
+  }
+
+  /**
+   * Vincula dos movimientos como una transferencia entre cuentas propias: salida y entrada, mismo monto
+   * y moneda, cuentas distintas y sin tarjeta. Los dos quedan fuera de estadísticas.
+   */
+  async linkTransfer(userId: string, id: string, otherId: string) {
+    if (id === otherId) throw new DomainError('VALIDATION_ERROR', 'Elegí otro movimiento');
+    const [a, b] = await Promise.all([
+      this.repo.find(userId, id),
+      this.repo.find(userId, otherId),
+    ]);
+    if (!a || !b) throw notFound();
+    const sa = a.snapshot;
+    const sb = b.snapshot;
+    if (sa.creditCardId || sb.creditCardId)
+      throw new DomainError('VALIDATION_ERROR', 'Los movimientos de tarjeta no se vinculan');
+    if (sa.accountId === sb.accountId)
+      throw new DomainError('VALIDATION_ERROR', 'Los dos movimientos están en la misma cuenta');
+    if (sa.type === sb.type)
+      throw new DomainError('VALIDATION_ERROR', 'Una transferencia es una salida y una entrada');
+    if (
+      sa.money.currency !== sb.money.currency ||
+      !new Decimal(sa.money.toString()).eq(sb.money.toString())
+    )
+      throw new DomainError('VALIDATION_ERROR', 'Los montos o las monedas no coinciden');
+    if (sa.transferLinkId || sb.transferLinkId)
+      throw new DomainError('VALIDATION_ERROR', 'Ya está vinculado');
+
+    const linkId = uuidv7();
+    a.linkTransfer(linkId);
+    b.linkTransfer(linkId);
+    await this.repo.update(a);
+    await this.repo.update(b);
+    return [toDto(a), toDto(b)];
+  }
+
+  /** Quita el vínculo de las dos patas. Siguen fuera de estadísticas: eso se cambia a mano. */
+  async unlinkTransfer(userId: string, id: string) {
+    const tx = await this.repo.find(userId, id);
+    if (!tx) throw notFound();
+    const linkId = tx.snapshot.transferLinkId;
+    if (!linkId) return;
+    for (const leg of await this.repo.findByTransferLink(userId, linkId)) {
+      leg.unlinkTransfer();
+      await this.repo.update(leg);
+    }
   }
 
   /** Guarda el movimiento y, si es transferencia, su otra pata en la cuenta destino. */
