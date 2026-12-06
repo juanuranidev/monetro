@@ -16,7 +16,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Upload } from '@/components/icons';
+import { Check, Upload } from '@/components/icons';
 import { api } from '@/lib/api';
 import { formatDateWith, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
@@ -207,20 +207,43 @@ export function AccountImportDialog({
 
         {!preview ? (
           <div className="grid gap-5">
-            <SelectField
-              label="Banco"
-              value={bank?.id ?? null}
-              onChange={(v) => setBankId(v ?? '')}
-              options={importable.map((b) => ({ value: b.id, label: b.name }))}
-              placeholder="Elegí un banco"
-            />
-            {bank && (
-              <div className="flex items-center gap-2 text-sm">
-                <BankLogo slug={bank.slug} name={bank.name} />
-                <span className="font-medium">Plantillas disponibles</span>
-                <span className="text-muted-foreground">· Más bancos llegan pronto</span>
+            <div className="grid gap-2">
+              <p className="text-sm font-medium">Banco</p>
+              <div role="group" aria-label="Banco" className="grid gap-2 sm:grid-cols-2">
+                {banks.map((b) => {
+                  const ok = importable.some((i) => i.id === b.id);
+                  const active = bank?.id === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={!ok}
+                      aria-pressed={active}
+                      onClick={() => setBankId(b.id)}
+                      className={cn(
+                        'flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors',
+                        active ? 'border-primary bg-primary/10' : 'border-border hover:bg-raised',
+                        !ok && 'cursor-not-allowed opacity-60 hover:bg-transparent',
+                      )}
+                    >
+                      <BankLogo slug={b.slug} name={b.name} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{b.name}</span>
+                        <span
+                          className={cn(
+                            'block text-xs',
+                            ok ? 'text-primary' : 'text-muted-foreground',
+                          )}
+                        >
+                          {ok ? 'Importa resumen y movimientos' : 'Sin plantilla de importación'}
+                        </span>
+                      </span>
+                      {active && <Check className="size-4 shrink-0 text-primary" />}
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <FileDrop
