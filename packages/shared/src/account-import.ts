@@ -19,8 +19,10 @@ export interface AccountImportMovement {
   duplicate: boolean;
   /** Es el movimiento de un plazo fijo que ya se crea desde la tabla de plazos: no se crea dos veces. */
   coveredByFixedDeposit: boolean;
-  /** Si se puede elegir importarlo. Los cubiertos por un plazo fijo no. */
+  /** Si se puede elegir importarlo. Los cubiertos por un plazo fijo no, ni los fuera del período. */
   selectable: boolean;
+  /** Cae fuera del período elegido: no se importa y no se puede elegir. */
+  outOfRange: boolean;
   /** Si se importa al confirmar. */
   selected: boolean;
 }
@@ -33,6 +35,8 @@ export interface AccountImportFixedDeposit {
   /** Número de plazo fijo que trae el resumen. */
   number: string;
   duplicate: boolean;
+  /** Empieza fuera del período elegido: no se crea. */
+  outOfRange: boolean;
 }
 
 export interface AccountImportCardConsumption {
@@ -80,6 +84,8 @@ export interface AccountImportPreview {
     /** Saldo que va a dar Monetro con los movimientos seleccionados (null si la cuenta ya existe). */
     finalBalance: string | null;
   };
+  /** Período elegido para importar (AAAA-MM-DD, inclusivo). Null en un límite: sin límite de ese lado. */
+  range: { from: string | null; to: string | null };
   movements: AccountImportMovement[];
   fixedDeposits: AccountImportFixedDeposit[];
   cards: AccountImportCard[];
@@ -88,6 +94,8 @@ export interface AccountImportPreview {
     movementsSkipped: number;
     fixedDepositsToCreate: number;
     fixedDepositsSkipped: number;
+    /** Movimientos, plazos y consumos que quedan fuera del período elegido. */
+    outOfRange: number;
   };
 }
 

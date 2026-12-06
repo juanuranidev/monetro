@@ -6,7 +6,7 @@ import { AccountImportApi } from './account-import.api.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-type ImportBody = { status?: unknown; targetAccountId?: unknown; selected?: unknown };
+type ImportBody = { status?: unknown; targetAccountId?: unknown; selected?: unknown; range?: unknown };
 
 type Files = { statement?: Express.Multer.File[]; movements?: Express.Multer.File[] };
 

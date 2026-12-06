@@ -11,11 +11,13 @@ import {
   type AccountImportPreview,
   type AccountImportResult,
   type AccountImportStatus,
+  inRange,
   LABELS,
   todayInBuenosAires,
 } from '@monetro/shared';
 import { z } from 'zod';
 import { DomainError } from '../../common/domain-error.js';
+import { parseImportRange } from '../../common/import-range.js';
 import { AccountsApi } from '../accounts/index.js';
 import { BanksApi } from '../banks/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
@@ -45,6 +47,8 @@ export interface ImportOptions {
   targetAccountId?: unknown;
   /** Índices de los movimientos a importar. Sin valor: los que no son duplicados. */
   selected?: unknown;
+  /** Período a importar (ver `common/import-range.ts`). Sin valor: el mes actual. */
+  range?: unknown;
 }
 
 async function readPdfText(file: Buffer): Promise<string> {
@@ -234,6 +238,8 @@ export class AccountImportApi {
     movementsFile: Buffer | undefined,
     options: ImportOptions,
   ): Promise<Plan> {
+    // Primero el período: si es inválido o está vacío, no se lee ni se crea nada.
+    const range = parseImportRange(options.range);
     const pdfText = await readPdfText(statementFile);
     const statement = readSantanderStatement(pdfText);
     const statementCards = readSantanderCards(pdfText);
@@ -312,21 +318,26 @@ export class AccountImportApi {
           new Decimal(e.principal).eq(fd.principal) &&
           new Decimal(e.tna).eq(fd.tna),
       ),
+      outOfRange: !inRange(fd.startDate, range),
     }));
 
     // Tarjetas: por últimos 4. Si ya existe no se toca (sus consumos entran con el resumen de la tarjeta).
     const cardRows: AccountImportCard[] = [];
     const newCards: StatementCard[] = [];
+    let outOfRangeConsumptions = 0;
     for (const card of statementCards) {
       const existing = await this.accounts.findCardByLastFour(userId, card.lastFour);
-      if (!existing) newCards.push(card);
+      const scoped = card.consumptions.filter((c) => inRange(c.date, range));
+      if (!existing) outOfRangeConsumptions += card.consumptions.length - scoped.length;
+      const kept = { ...card, consumptions: scoped };
+      if (!existing) newCards.push(kept);
       cardRows.push({
         lastFour: card.lastFour,
         brand: card.brand,
         level: card.level,
         limit: card.limit,
         existingId: existing?.id ?? null,
-        consumptions: existing ? [] : card.consumptions,
+        consumptions: existing ? [] : scoped,
       });
     }
 
@@ -342,7 +353,8 @@ export class AccountImportApi {
         statement.fixedDeposits.some(
           (fd) => fd.startDate === m.date && new Decimal(fd.principal).eq(m.amount),
         );
-      const selectable = !coveredByFixedDeposit;
+      const outOfRange = !inRange(m.date, range);
+      const selectable = !coveredByFixedDeposit && !outOfRange;
       const selected = selectable && (picked ? picked.includes(index) : !duplicate);
       return {
         index,
@@ -353,12 +365,15 @@ export class AccountImportApi {
         duplicate,
         coveredByFixedDeposit,
         selectable,
+        outOfRange,
         selected,
       };
     });
 
     const toCreateMovements = movementRows.filter((m) => m.selected);
-    const toCreateFd = statement.fixedDeposits.filter((_, i) => !fdRows[i]!.duplicate);
+    const toCreateFd = statement.fixedDeposits.filter(
+      (_, i) => !fdRows[i]!.duplicate && !fdRows[i]!.outOfRange,
+    );
 
     // Saldo al corte del resumen + movimientos posteriores del Excel (ver domain/import-balances.ts).
     const fdTotal = toCreateFd.reduce((acc, f) => acc.plus(f.principal), new Decimal(0));
@@ -396,6 +411,7 @@ export class AccountImportApi {
       initialBalance,
       preview: {
         bank: { id: bank.id, name: bank.name },
+        range,
         account: {
           name: target?.name ?? 'Santander',
           cbu: statement.cbu,
@@ -415,6 +431,10 @@ export class AccountImportApi {
           movementsSkipped: movementRows.length - toCreateMovements.length,
           fixedDepositsToCreate: toCreateFd.length,
           fixedDepositsSkipped: fdRows.length - toCreateFd.length,
+          outOfRange:
+            movementRows.filter((m) => m.outOfRange).length +
+            fdRows.filter((f) => f.outOfRange).length +
+            outOfRangeConsumptions,
         },
       },
     };

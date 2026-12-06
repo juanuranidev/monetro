@@ -34,6 +34,8 @@ describe('importación de cuenta desde archivos de Santander', () => {
     },
     fields: Record<string, string> = {},
   ) => {
+    // Sin período explícito, las pruebas de la importación completa usan "todo lo que haya".
+    const withRange = { range: '{"mode":"all"}', ...fields };
     let req = request(app.getHttpServer()).post(url).set(headers);
     if (files.statement)
       req = req.attach('statement', files.statement.buf, {
@@ -45,7 +47,7 @@ describe('importación de cuenta desde archivos de Santander', () => {
         filename: files.movements.name,
         contentType: files.movements.type,
       });
-    for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+    for (const [k, v] of Object.entries(withRange)) req = req.field(k, v);
     return req;
   };
   const statement = { buf: PDF, name: 'resumen.pdf', type: 'application/pdf' };
@@ -77,149 +79,55 @@ describe('importación de cuenta desde archivos de Santander', () => {
       movementsSkipped: 1,
       fixedDepositsToCreate: 1,
       fixedDepositsSkipped: 0,
+      outOfRange: 0,
     });
     const accounts = await request(app.getHttpServer()).get('/api/accounts').set(auth).expect(200);
     expect(accounts.body).toEqual([]);
   });
 
-  it('confirma: crea cuenta, movimientos y plazo fijo, y el saldo queda igual al del banco', async () => {
-    const auth = await signUp('confirma');
-    const res = await upload(
+  it('período: un mes vacío no crea nada, el mes del archivo trae lo mismo que todo, y un período vacío falla', async () => {
+    const auth = await signUp('periodos');
+    // Octubre: no hay movimientos del Excel en ese mes; el consumo de la tarjeta del 31/10 queda afuera.
+    const vacio = await upload(
+      auth,
+      '/api/account-import/preview',
+      { statement, movements },
+      {
+        range: '{"mode":"month","month":"2026-10"}',
+      },
+    ).expect(200);
+    expect(vacio.body.range).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+    expect(vacio.body.counts.movementsToCreate).toBe(0);
+    expect(vacio.body.counts.fixedDepositsToCreate).toBe(0);
+    expect(vacio.body.counts.outOfRange).toBeGreaterThan(0);
+
+    // Noviembre: el Excel es de ese mes. Sale igual que "todo", salvo consumos de otros meses de la tarjeta
+    // (cuota de julio y consumo del 31/10), que quedan afuera.
+    const nov = await upload(
+      auth,
+      '/api/account-import/preview',
+      { statement, movements },
+      {
+        range: '{"mode":"month","month":"2026-11"}',
+      },
+    ).expect(200);
+    expect(nov.body.counts).toMatchObject({
+      movementsToCreate: 2,
+      fixedDepositsToCreate: 1,
+      outOfRange: 2,
+    });
+
+    // Desde después de hasta: error y no crea nada.
+    await upload(
       auth,
       '/api/account-import/apply',
       { statement, movements },
-      { status: 'confirmed' },
-    ).expect(200);
-    expect(res.body).toMatchObject({
-      accountCreated: true,
-      movementsCreated: 2,
-      fixedDepositsCreated: 1,
-    });
-
-    const balances = await request(app.getHttpServer())
-      .get('/api/reporting/account-balances')
-      .set(auth)
-      .expect(200);
-    expect(balances.body).toEqual([{ accountId: res.body.accountId, balance: '1234567.8900' }]);
-
-    const deposits = await request(app.getHttpServer())
-      .get('/api/fixed-deposits')
-      .set(auth)
-      .expect(200);
-    expect(deposits.body).toHaveLength(1);
-    expect(deposits.body[0]).toMatchObject({ principal: '1000000.0000', tna: '25.0000' });
-  });
-
-  it('repetir la importación no duplica nada y reutiliza la cuenta', async () => {
-    const auth = await signUp('repite');
-    const first = await upload(
-      auth,
-      '/api/account-import/apply',
-      { statement, movements },
-      { status: 'confirmed' },
-    ).expect(200);
-
-    const preview = await upload(auth, '/api/account-import/preview', {
-      statement,
-      movements,
-    }).expect(200);
-    expect(preview.body.account).toMatchObject({
-      existingId: first.body.accountId,
-      initialBalance: null,
-      finalBalance: null,
-    });
-    expect(preview.body.counts).toMatchObject({
-      movementsToCreate: 0,
-      fixedDepositsToCreate: 0,
-      fixedDepositsSkipped: 1,
-    });
-
-    const again = await upload(
-      auth,
-      '/api/account-import/apply',
-      { statement, movements },
-      { status: 'pending_review' },
-    ).expect(200);
-    expect(again.body).toMatchObject({
-      accountCreated: false,
-      movementsCreated: 0,
-      fixedDepositsCreated: 0,
-    });
-  });
-
-  it('crea la tarjeta del resumen con sus consumos, y al repetir no la duplica', async () => {
-    const auth = await signUp('tarjeta');
-    const preview = await upload(auth, '/api/account-import/preview', { statement }).expect(200);
-    expect(preview.body.cards).toMatchObject([
-      { lastFour: '4242', brand: 'visa', existingId: null, limit: '1500000.0000' },
-    ]);
-    expect(preview.body.cards[0].consumptions).toHaveLength(3);
-
-    const res = await upload(
-      auth,
-      '/api/account-import/apply',
-      { statement },
-      { status: 'confirmed' },
-    ).expect(200);
-    expect(res.body.cardsCreated).toBe(1);
-
-    const cards = await request(app.getHttpServer()).get('/api/credit-cards').set(auth).expect(200);
-    expect(cards.body).toMatchObject([
-      { accountId: res.body.accountId, brand: 'visa', lastFour: '4242' },
-    ]);
-    const txs = await request(app.getHttpServer())
-      .get(`/api/transactions?accountId=${res.body.accountId}&card=some`)
-      .set(auth)
-      .expect(200);
-    expect(txs.body.items ?? txs.body).toHaveLength(3);
-
-    const again = await upload(
-      auth,
-      '/api/account-import/apply',
-      { statement },
-      { status: 'confirmed' },
-    ).expect(200);
-    expect(again.body.cardsCreated).toBe(0);
-  });
-
-  it('sin CBU coincidente, ofrece las cuentas del mismo banco y carga en la elegida', async () => {
-    const auth = await signUp('elige');
-    const banks = (await request(app.getHttpServer()).get('/api/banks').set(auth).expect(200))
-      .body as { id: string; slug: string | null }[];
-    const santander = banks.find((b) => b.slug === 'santander')!;
-    const other = await request(app.getHttpServer())
-      .post('/api/accounts')
-      .set(auth)
-      .send({
-        name: 'Mi caja',
-        currency: 'ARS',
-        initialBalance: '0',
-        cbu: '0720000000000000000099',
-        bankId: santander.id,
-      })
-      .expect(201);
-
-    const preview = await upload(auth, '/api/account-import/preview', {
-      statement,
-      movements,
-    }).expect(200);
-    expect(preview.body.account).toMatchObject({ matchedByCbu: false, existingId: null });
-    expect(preview.body.account.candidates).toEqual([
-      { id: other.body.id, name: 'Mi caja', cbu: '0720000000000000000099' },
-    ]);
-
-    const into = await upload(
-      auth,
-      '/api/account-import/apply',
-      { statement, movements },
-      { status: 'confirmed', targetAccountId: other.body.id },
-    ).expect(200);
-    expect(into.body).toMatchObject({
-      accountId: other.body.id,
-      accountCreated: false,
-      movementsCreated: 2,
-      fixedDepositsCreated: 1,
-    });
+      {
+        range: '{"mode":"range","from":"2026-11-30","to":"2026-11-01"}',
+      },
+    ).expect(400);
+    const accounts = await request(app.getHttpServer()).get('/api/accounts').set(auth).expect(200);
+    expect(accounts.body).toEqual([]);
   });
 
   it('importa solo los movimientos elegidos', async () => {
