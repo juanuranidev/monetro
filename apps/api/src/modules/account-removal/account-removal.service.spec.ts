@@ -18,21 +18,24 @@ function setup({ exists = true, mpConnected = false } = {}) {
     mailboxesForAccount: vi.fn(async () => [{ email: 'casilla@ejemplo.com' }]),
   };
   const transactions = { removeOfAccount: vi.fn(async () => undefined) };
+  const fixedDeposits = { removeOfAccount: vi.fn(async () => undefined) };
   const service = new AccountRemovalService(
     accounts as never,
     mercadopago as never,
     mail as never,
     transactions as never,
+    fixedDeposits as never,
   );
-  return { service, accounts, mercadopago, mail, transactions };
+  return { service, accounts, mercadopago, mail, transactions, fixedDeposits };
 }
 
 describe('AccountRemovalService', () => {
   it('una cuenta común: desconecta las casillas, borra sus movimientos y después la cuenta', async () => {
-    const { service, accounts, mail, mercadopago, transactions } = setup();
+    const { service, accounts, mail, mercadopago, transactions, fixedDeposits } = setup();
     await service.remove('user', ACCOUNT);
     expect(mail.removeMailboxesForAccount).toHaveBeenCalledWith('user', ACCOUNT);
     expect(mercadopago.removeIfConnectedTo).toHaveBeenCalledWith('user', ACCOUNT);
+    expect(fixedDeposits.removeOfAccount).toHaveBeenCalledWith('user', ACCOUNT);
     expect(transactions.removeOfAccount).toHaveBeenCalledWith('user', ACCOUNT);
     expect(accounts.deleteAccount).toHaveBeenCalledWith('user', ACCOUNT);
   });

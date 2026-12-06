@@ -3,6 +3,7 @@ import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi } from '../accounts/index.js';
 import { MailIngestionApi } from '../mail-ingestion/index.js';
 import { MercadoPagoApi } from '../mercadopago/index.js';
+import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { TransactionsApi } from '../transactions/index.js';
 
 /**
@@ -17,6 +18,7 @@ export class AccountRemovalService {
     private readonly mercadopago: MercadoPagoApi,
     private readonly mail: MailIngestionApi,
     private readonly transactions: TransactionsApi,
+    private readonly fixedDeposits: FixedDepositsApi,
   ) {}
 
   /** Qué se va a desconectar al borrar la cuenta. Sin cambios: se usa para el diálogo de confirmación. */
@@ -40,6 +42,7 @@ export class AccountRemovalService {
     await this.mail.removeMailboxesForAccount(userId, accountId);
     const removedWithMercadoPago = await this.mercadopago.removeIfConnectedTo(userId, accountId);
     if (!removedWithMercadoPago) {
+      await this.fixedDeposits.removeOfAccount(userId, accountId);
       await this.transactions.removeOfAccount(userId, accountId);
       await this.accounts.deleteAccount(userId, accountId);
     }

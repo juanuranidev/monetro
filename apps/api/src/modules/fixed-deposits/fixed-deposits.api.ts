@@ -70,7 +70,25 @@ export class FixedDepositsApi {
       this.context(userId),
     ]);
     const today = todayInBuenosAires();
-    return rows.map((row) => this.toDto(row, ctx, today));
+    // Un plazo de una cuenta borrada no se muestra (ni en el simulador ni en la lista).
+    return rows
+      .filter((row) => ctx.accounts.has(row.accountId))
+      .map((row) => this.toDto(row, ctx, today));
+  }
+
+  /** Borra los plazos de una cuenta (con sus movimientos). Lo llama el borrado de la cuenta. */
+  async removeOfAccount(userId: string, accountId: string) {
+    const rows = await this.db
+      .select({ id: fixedDeposits.id })
+      .from(fixedDeposits)
+      .where(
+        and(
+          eq(fixedDeposits.userId, userId),
+          eq(fixedDeposits.accountId, accountId),
+          isNull(fixedDeposits.deletedAt),
+        ),
+      );
+    for (const row of rows) await this.remove(userId, row.id);
   }
 
   /**
@@ -189,7 +207,10 @@ export class FixedDepositsApi {
     const today = todayInBuenosAires();
     const settledAt = data.date ?? today;
     if (settledAt < row.startDate || settledAt > today) {
-      throw new DomainError('VALIDATION_ERROR', 'La fecha de cobro tiene que estar entre el inicio y hoy');
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        'La fecha de cobro tiene que estar entre el inicio y hoy',
+      );
     }
     const earnings = new Decimal(data.earnings);
 
@@ -243,7 +264,11 @@ export class FixedDepositsApi {
 
       const [saved] = await this.db
         .update(fixedDeposits)
-        .set({ inflowTransactionId: capital.id, earningsTransactionId: earningsId, updatedAt: new Date() })
+        .set({
+          inflowTransactionId: capital.id,
+          earningsTransactionId: earningsId,
+          updatedAt: new Date(),
+        })
         .where(eq(fixedDeposits.id, id))
         .returning();
       return this.toDto(saved!, await this.context(userId));
@@ -263,7 +288,8 @@ export class FixedDepositsApi {
     const row = await this.findRow(userId, id);
     await this.transactions.remove(userId, row.outflowTransactionId);
     if (row.inflowTransactionId) await this.transactions.remove(userId, row.inflowTransactionId);
-    if (row.earningsTransactionId) await this.transactions.remove(userId, row.earningsTransactionId);
+    if (row.earningsTransactionId)
+      await this.transactions.remove(userId, row.earningsTransactionId);
     await this.db
       .update(fixedDeposits)
       .set({ deletedAt: new Date() })
@@ -271,7 +297,11 @@ export class FixedDepositsApi {
   }
 
   /** Vista previa de un archivo de Santander: no crea nada. */
-  async previewImport(userId: string, file: Buffer, fields: unknown): Promise<FixedDepositImportPreview> {
+  async previewImport(
+    userId: string,
+    file: Buffer,
+    fields: unknown,
+  ): Promise<FixedDepositImportPreview> {
     const { accountId } = fixedDepositImportFieldsSchema.parse(fields);
     // El banco es el de la cuenta de origen: si no tiene banco o no tiene plantilla, no se importa.
     const listed = (await this.accounts.listAccounts(userId)).find((a) => a.id === accountId);
@@ -282,9 +312,15 @@ export class FixedDepositsApi {
     const bank = await this.banks.assertFixedDepositImport(userId, listed.bankId);
     const parse = FIXED_DEPOSIT_PARSERS[bank.slug ?? ''];
     if (!parse) {
-      throw new DomainError('VALIDATION_ERROR', 'Este banco todavía no tiene plantilla de plazos fijos, cargalo a mano.');
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        'Este banco todavía no tiene plantilla de plazos fijos, cargalo a mano.',
+      );
     }
-    const account = await this.accounts.getPostableAccount(userId, { accountId, creditCardId: null });
+    const account = await this.accounts.getPostableAccount(userId, {
+      accountId,
+      creditCardId: null,
+    });
     const rows = await readRows(file);
     const parsed = parse(rows);
 
@@ -331,8 +367,17 @@ export class FixedDepositsApi {
   private toDto(row: Row, ctx: Context, today = todayInBuenosAires()): FixedDeposit {
     const account = ctx.accounts.get(row.accountId);
     const bank = account?.bankId ? ctx.banks.get(account.bankId) : undefined;
-    const term = { principal: row.principal, tna: row.tna, startDate: row.startDate, maturityDate: row.maturityDate };
-    const status = statusAt({ maturityDate: row.maturityDate, settledAt: row.settledAt, asOf: today });
+    const term = {
+      principal: row.principal,
+      tna: row.tna,
+      startDate: row.startDate,
+      maturityDate: row.maturityDate,
+    };
+    const status = statusAt({
+      maturityDate: row.maturityDate,
+      settledAt: row.settledAt,
+      asOf: today,
+    });
     const accrued = interestAt({ ...term, asOf: today });
     const fullInterest = interestAt({ ...term, asOf: row.maturityDate });
     const principal = new Decimal(row.principal);
@@ -390,7 +435,11 @@ export class FixedDepositsApi {
       .select()
       .from(fixedDeposits)
       .where(
-        and(eq(fixedDeposits.id, id), eq(fixedDeposits.userId, userId), isNull(fixedDeposits.deletedAt)),
+        and(
+          eq(fixedDeposits.id, id),
+          eq(fixedDeposits.userId, userId),
+          isNull(fixedDeposits.deletedAt),
+        ),
       );
     if (!row) throw notFound();
     return row;
@@ -419,6 +468,9 @@ async function readRows(file: Buffer): Promise<unknown[][]> {
     if (!first) throw new Error('sin hojas');
     return first.data;
   } catch {
-    throw new DomainError('VALIDATION_ERROR', 'No pude abrir el archivo. Subí un .xlsx de Santander.');
+    throw new DomainError(
+      'VALIDATION_ERROR',
+      'No pude abrir el archivo. Subí un .xlsx de Santander.',
+    );
   }
 }

@@ -14,6 +14,7 @@ import { type Db, InjectDb } from '../../database/database.module.js';
 import { InjectJobs, type Jobs } from '../../jobs/jobs.module.js';
 import { AccountsApi } from '../accounts/index.js';
 import { BanksApi } from '../banks/index.js';
+import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { TransactionsApi } from '../transactions/index.js';
 import { UsersApi } from '../users/index.js';
 import {
@@ -70,6 +71,7 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     private readonly accounts: AccountsApi,
     private readonly banks: BanksApi,
     private readonly transactions: TransactionsApi,
+    private readonly fixedDeposits: FixedDepositsApi,
     private readonly users: UsersApi,
   ) {}
 
@@ -187,6 +189,7 @@ export class MercadoPagoService implements OnApplicationBootstrap {
       .where(eq(mercadopagoConnections.id, row.id));
     await this.db.delete(mercadopagoPayments).where(eq(mercadopagoPayments.userId, userId));
     if (deleteAccount) {
+      await this.fixedDeposits.removeOfAccount(userId, row.accountId);
       await this.transactions.removeOfAccount(userId, row.accountId);
       await this.accounts.deleteAccount(userId, row.accountId);
     }
