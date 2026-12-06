@@ -68,7 +68,7 @@ export function parseSettlementCsv(csv: string): SettlementRow[] {
 
 const TYPE_LABEL: Record<string, string> = {
   SETTLEMENT: 'Movimiento',
-  PAYOUTS: 'Retiro',
+  PAYOUTS: 'Pago o transferencia',
 };
 const METHOD_LABEL: Record<string, string> = {
   bank_transfer: 'transferencia bancaria',
