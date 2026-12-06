@@ -38,10 +38,7 @@ export function parseStatementMoney(v: Cell): { value: Decimal; currency: Curren
   const s = text(v);
   if (!s) return null;
   const negative = /^-|-\s*\$|-\s*U\$S/.test(s);
-  const normal = s
-    .replace(/[^0-9,.]/g, '')
-    .replace(/\./g, '')
-    .replace(',', '.');
+  const normal = s.replace(/[^0-9,.]/g, '').replace(/\./g, '').replace(',', '.');
   if (!/^\d+(\.\d+)?$/.test(normal)) return null;
   const value = new Decimal(normal);
   return { value: negative ? value.neg() : value, currency: s.includes('U$S') ? 'USD' : 'ARS' };
@@ -67,19 +64,13 @@ export function readStatement(rows: Row[]): ReadStatement {
   const closingDate = parseStatementDate(findLabelValue(rows, 'Fecha de cierre'));
   const dueDate = parseStatementDate(findLabelValue(rows, 'Fecha de vencimiento'));
   if (!closingDate || !dueDate) {
-    throw new DomainError(
-      'VALIDATION_ERROR',
-      'No encontré las fechas de cierre y vencimiento del resumen',
-    );
+    throw new DomainError('VALIDATION_ERROR', 'No encontré las fechas de cierre y vencimiento del resumen');
   }
   const all = rows.flatMap((r) => (r ?? []).map(text));
   const card = all.map((t) => /terminada en (\d{4})/i.exec(t)).find(Boolean);
   const brand = all.map((t) => /\b(visa|mastercard|amex|cabal|naranja)\b/i.exec(t)).find(Boolean);
   if (!card || !brand) {
-    throw new DomainError(
-      'VALIDATION_ERROR',
-      'No encontré la marca y los últimos 4 de la tarjeta en el resumen',
-    );
+    throw new DomainError('VALIDATION_ERROR', 'No encontré la marca y los últimos 4 de la tarjeta en el resumen');
   }
   const totalPayable = parseStatementMoney(findLabelValue(rows, 'Total a pagar'));
 

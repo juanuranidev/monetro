@@ -60,10 +60,6 @@ export interface StatementPreview {
   canApply: boolean;
   payments: StatementPayment[];
   operations: StatementOperation[];
-  /** Período elegido para importar (AAAA-MM-DD, inclusivo). Null en un límite: sin límite de ese lado. */
-  range: { from: string | null; to: string | null };
-  /** Consumos y pagos del resumen que quedan fuera del período: no se agregan ni se marcan. */
-  outOfRange: number;
 }
 
 export interface ApplyStatementResult {

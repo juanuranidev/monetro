@@ -2,15 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Decimal } from 'decimal.js';
 import readXlsxFile from 'read-excel-file/node';
 import { z } from 'zod';
-import {
-  type ApplyStatementResult,
-  type ImportRange,
-  inRange,
-  type StatementOperation,
-  type StatementPreview,
-} from '@monetro/shared';
+import type { ApplyStatementResult, StatementOperation, StatementPreview } from '@monetro/shared';
 import { DomainError } from '../../common/domain-error.js';
-import { parseImportRange } from '../../common/import-range.js';
 import { AccountsApi } from '../accounts/index.js';
 import { TransactionsApi } from '../transactions/index.js';
 import { planStatement } from './domain/plan.js';
@@ -61,16 +54,9 @@ export class CardStatementsApi {
   ) {}
 
   /** Lee el resumen y dice qué agregaría, corregiría o marcaría. No escribe nada. */
-  async preview(userId: string, file: Buffer, rawRange?: unknown): Promise<StatementPreview> {
-    const range = parseImportRange(rawRange);
-    const { read, card, ops, payments, warnings, canApply, outOfRange } = await this.build(
-      userId,
-      file,
-      range,
-    );
+  async preview(userId: string, file: Buffer): Promise<StatementPreview> {
+    const { read, card, ops, payments, warnings, canApply } = await this.build(userId, file);
     return {
-      range,
-      outOfRange,
       card: { id: card.id, name: card.name, lastFour: read.lastFour, brand: card.brand },
       statement: {
         closingDate: read.closingDate,
@@ -96,10 +82,8 @@ export class CardStatementsApi {
     file: Buffer,
     removeIds: string[],
     createPayments: string[] = [],
-    rawRange?: unknown,
   ): Promise<ApplyStatementResult> {
-    const range = parseImportRange(rawRange);
-    const built = await this.build(userId, file, range);
+    const built = await this.build(userId, file);
     if (!built.canApply) {
       throw new DomainError('VALIDATION_ERROR', built.warnings.join('. '));
     }
@@ -186,24 +170,15 @@ export class CardStatementsApi {
   }
 
   /** Todo lo que necesitan la vista previa y la aplicación. Acá no se escribe nada. */
-  private async build(userId: string, file: Buffer, range: ImportRange) {
+  private async build(userId: string, file: Buffer) {
     const read: ReadStatement = readStatement(await readRows(file));
     const card = (await this.accounts.listCards(userId)).find((c) => c.lastFour === read.lastFour);
     if (!card) {
       throw new DomainError('NOT_FOUND', `No tenés una tarjeta terminada en ${read.lastFour}`);
     }
     const warnings: string[] = [];
-    // Período del resumen: desde su primer consumo hasta el cierre. Si no se cruza con el período elegido, no hay nada que importar.
-    const firstLine = read.lines.map((l) => l.occurredAt).sort()[0];
-    const overlaps =
-      !firstLine ||
-      ((range.to === null || firstLine <= range.to) &&
-        (range.from === null || read.closingDate >= range.from));
-    if (!overlaps) {
-      warnings.push('El resumen no tiene consumos en el período elegido. No se creó nada.');
-    }
     // Si la marca no coincide, la tarjeta guardada no es la del resumen: no se aplica nada.
-    const canApply = card.brand === read.brand && overlaps;
+    const canApply = card.brand === read.brand;
     if (!canApply) {
       warnings.push(
         `La marca no coincide: el resumen es ${read.brand} y la tarjeta guardada es ${card.brand}`,
@@ -218,12 +193,8 @@ export class CardStatementsApi {
     const payable = account?.currency === 'ARS';
 
     const ctx = await this.transactions.listForStatement(userId, card.id, card.accountId);
-    const ops = planStatement(read.lines, ctx.card, read.closingDate, range);
-    const inScopePayments = read.payments.filter((p) => inRange(p.occurredAt, range));
-    const outOfRange =
-      read.lines.filter((l) => !inRange(l.occurredAt, range)).length +
-      (read.payments.length - inScopePayments.length);
-    const payments = inScopePayments.map((p) => ({
+    const ops = planStatement(read.lines, ctx.card, read.closingDate);
+    const payments = read.payments.map((p) => ({
       amount: p.amount,
       occurredAt: p.occurredAt,
       exists: ctx.account.some(
@@ -239,6 +210,6 @@ export class CardStatementsApi {
         'La cuenta de la tarjeta no es en pesos: el pago del resumen no se puede crear',
       );
     }
-    return { read, card, ops, payments, warnings, canApply, payable, outOfRange };
+    return { read, card, ops, payments, warnings, canApply, payable };
   }
 }
