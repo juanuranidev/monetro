@@ -273,7 +273,7 @@ export function TransactionList({
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {category ? (
-                      category.name
+                      <CategoryName category={category} />
                     ) : (
                       <CategoryPicker transaction={t} categories={categories} />
                     )}
@@ -364,14 +364,11 @@ export function TransactionList({
                       <span
                         className={cn('flex items-center gap-2', fullDescriptions && 'flex-wrap')}
                       >
-                        <span
-                          className={cn(
-                            'font-medium',
-                            fullDescriptions ? 'break-words' : 'truncate',
-                          )}
-                        >
-                          {t.description}
-                        </span>
+                        {fullDescriptions ? (
+                          <span className="font-medium break-words">{t.description}</span>
+                        ) : (
+                          <TruncatedText className="font-medium">{t.description}</TruncatedText>
+                        )}
                         {pending && (
                           <Badge variant="outline" className="border-warning/50 text-warning">
                             Pendiente
@@ -397,7 +394,7 @@ export function TransactionList({
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {category ? (
-                        category.name
+                        <CategoryName category={category} />
                       ) : (
                         <CategoryPicker transaction={t} categories={categories} />
                       )}
@@ -445,6 +442,16 @@ export function TransactionList({
         onConfirm={() => confirmAll.mutateAsync(undefined)}
       />
     </>
+  );
+}
+
+/** Nombre de una categoría con su ícono delante. */
+function CategoryName({ category }: { category: { icon: CategoryIconKey | null; emoji: string; name: string } }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <CategoryIcon category={category} className="size-3.5" />
+      <span className="truncate">{category.name}</span>
+    </span>
   );
 }
 
