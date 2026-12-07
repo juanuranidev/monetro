@@ -73,6 +73,7 @@ export const DEFAULT_CATEGORIES = [
   { name: 'Expensas', emoji: '🏢', icon: 'home' },
   { name: 'Cine', emoji: '🎬', icon: 'movie' },
   { name: 'Gimnasio', emoji: '🏋️', icon: 'barbell' },
+  { name: 'Kiosco', emoji: '🏪', icon: 'store' },
 ] as const;
 
 /** Un emoji (puede tener modificadores, por eso el margen de largo). */

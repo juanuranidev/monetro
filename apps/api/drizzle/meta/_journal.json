@@ -232,6 +232,13 @@
       "when": 1796620170456,
       "tag": "0032_categoria_gimnasio",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796620314196,
+      "tag": "0033_categoria_kiosco",
+      "breakpoints": true
     }
   ]
 }
