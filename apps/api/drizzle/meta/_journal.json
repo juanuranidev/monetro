@@ -218,6 +218,13 @@
       "when": 1796618473946,
       "tag": "0030_thankful_red_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796619832335,
+      "tag": "0031_categorias_por_defecto_expensas_cine",
+      "breakpoints": true
     }
   ]
 }
