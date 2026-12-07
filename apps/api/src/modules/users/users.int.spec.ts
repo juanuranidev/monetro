@@ -74,6 +74,7 @@ describe('tutoriales por usuario', () => {
       dateFormat: 'dd mmm yyyy',
       fullDescriptions: false,
       descriptionMaxChars: null,
+      propagateTransferCategory: true,
     });
 
     await http()
@@ -86,6 +87,7 @@ describe('tutoriales por usuario', () => {
         dateFormat: 'dd mmm yyyy',
         fullDescriptions: false,
         descriptionMaxChars: null,
+        propagateTransferCategory: true,
       });
 
     await http()
@@ -98,6 +100,7 @@ describe('tutoriales por usuario', () => {
         dateFormat: 'dd mmm yyyy',
         fullDescriptions: false,
         descriptionMaxChars: null,
+        propagateTransferCategory: true,
       });
   });
 
@@ -107,16 +110,14 @@ describe('tutoriales por usuario', () => {
       .set(auth)
       .send({ dateFormat: 'dd/mm/yyyy', fullDescriptions: false })
       .expect(200);
-    await http()
-      .get('/api/users/me/settings')
-      .set(auth)
-      .expect(200, {
-        importMode: 'confirmed',
-        showUsdEquivalent: true,
-        dateFormat: 'dd/mm/yyyy',
-        fullDescriptions: false,
-        descriptionMaxChars: null,
-      });
+    await http().get('/api/users/me/settings').set(auth).expect(200, {
+      importMode: 'confirmed',
+      showUsdEquivalent: true,
+      dateFormat: 'dd/mm/yyyy',
+      fullDescriptions: false,
+      descriptionMaxChars: null,
+      propagateTransferCategory: true,
+    });
     await http()
       .patch('/api/users/me/settings')
       .set(auth)

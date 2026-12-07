@@ -23,6 +23,7 @@ import { ExchangeRatesApi } from '../currencies/index.js';
 import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi, type PostableAccount } from '../accounts/index.js';
 import { CategoriesApi } from '../categories/index.js';
+import { UsersApi } from '../users/index.js';
 import { RulesApi } from '../rules/index.js';
 import { v7 as uuidv7 } from 'uuid';
 import { Transaction } from './domain/transaction.js';
@@ -103,6 +104,7 @@ export class TransactionsApi {
     private readonly categories: CategoriesApi,
     private readonly rules: RulesApi,
     private readonly exchangeRates: ExchangeRatesApi,
+    private readonly users: UsersApi,
   ) {}
 
   /** Movimientos vigentes entre `ids` (los borrados no aparecen). Para saber si un pago sigue en pie. */
@@ -326,7 +328,20 @@ export class TransactionsApi {
       account,
     );
     await this.repo.update(tx);
+    if (input.categoryId !== undefined) await this.propagateCategory(userId, tx, input.categoryId);
     return toDto(tx);
+  }
+
+  /**
+   * Si el movimiento es pata de una transferencia y la preferencia está activa, la otra pata recibe la
+   * misma categoría (también si ya tenía otra). Va en la misma petición; no toca exclusiones ni saldos.
+   */
+  private async propagateCategory(userId: string, leg: Transaction, categoryId: string | null) {
+    const { transferLinkId, id } = leg.snapshot;
+    if (!transferLinkId) return;
+    const { propagateTransferCategory } = await this.users.getSettings(userId);
+    if (!propagateTransferCategory) return;
+    await this.repo.setCategoryOfLink(userId, transferLinkId, id, categoryId);
   }
 
   /** Confirma los pendientes de `ids`. Los que no son del usuario o ya están confirmados se saltean. */

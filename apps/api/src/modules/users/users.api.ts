@@ -59,6 +59,7 @@ export class UsersApi {
         dateFormat: users.dateFormat,
         fullDescriptions: users.fullDescriptions,
         descriptionMaxChars: users.descriptionMaxChars,
+        propagateTransferCategory: users.propagateTransferCategory,
       })
       .from(users)
       .where(eq(users.id, id));

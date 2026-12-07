@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "propagate_transfer_category" boolean DEFAULT true NOT NULL;

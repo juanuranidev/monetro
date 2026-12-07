@@ -297,6 +297,26 @@ export class TransactionsRepository {
       .where(this.owned(userId, id));
   }
 
+  /** Asigna la categoría a las demás patas de un vínculo, en una sola sentencia (salvo `exceptId`). */
+  async setCategoryOfLink(
+    userId: string,
+    linkId: string,
+    exceptId: string,
+    categoryId: string | null,
+  ) {
+    await this.db
+      .update(transactions)
+      .set({ categoryId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.transferLinkId, linkId),
+          ne(transactions.id, exceptId),
+          isNull(transactions.deletedAt),
+        ),
+      );
+  }
+
   /** Movimientos vigentes de una cuenta, con o sin tarjeta. */
   async listOfAccount(userId: string, accountId: string) {
     const rows = await this.db

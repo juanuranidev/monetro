@@ -31,6 +31,8 @@ export const users = pgTable(
     fullDescriptions: boolean().notNull().default(false),
     // null: automático (una línea según el ancho de la pantalla).
     descriptionMaxChars: integer(),
+    // Al categorizar una pata de transferencia, la otra pata recibe la misma categoría.
+    propagateTransferCategory: boolean().notNull().default(true),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),
     // Tutoriales de pantalla ya vistos o salteados.

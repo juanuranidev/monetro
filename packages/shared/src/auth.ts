@@ -82,6 +82,11 @@ export const userSettingsSchema = z.object({
    * queda en el tooltip). Null: automático, una línea según el ancho. No aplica si `fullDescriptions`.
    */
   descriptionMaxChars: z.number().int().min(10).max(500).nullable(),
+  /**
+   * Al asignar categoría a una pata de una transferencia entre cuentas propias, la misma categoría
+   * se aplica también a la otra pata (aunque ya tuviera otra).
+   */
+  propagateTransferCategory: z.boolean(),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 
