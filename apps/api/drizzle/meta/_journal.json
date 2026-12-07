@@ -225,6 +225,13 @@
       "when": 1796619832335,
       "tag": "0031_categorias_por_defecto_expensas_cine",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796620170456,
+      "tag": "0032_categoria_gimnasio",
+      "breakpoints": true
     }
   ]
 }
