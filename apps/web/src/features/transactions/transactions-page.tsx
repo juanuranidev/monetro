@@ -15,6 +15,16 @@ import { accountsQuery, transactionsQuery } from '@/lib/queries';
 import { MovementsPanel } from './movements-panel';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
+const TYPE_OPTIONS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'expense', label: 'Gastos' },
+  { value: 'income', label: 'Ingresos' },
+] as const;
+
+/** Segmento elegido bien marcado: relleno y borde propios sobre el riel (el `raised` solo no se ve). */
+const SEGMENT =
+  'px-3 text-muted-foreground data-[state=on]:text-foreground [&>span]:bg-popover [&>span]:ring-1 [&>span]:ring-foreground/15';
+
 /** Todos los movimientos sin tarjeta: los consumos con tarjeta viven en la pestaña de cada tarjeta. */
 export function TransactionsPage() {
   const openDialog = useOpenDialog();
@@ -23,7 +33,7 @@ export function TransactionsPage() {
   const [type, setType] = useState<TransactionType | 'all'>('all');
   const [search, setSearch] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
-  const [stats, setStats] = useState<'all' | 'counted' | 'excluded'>('all');
+  const [stats, setStats] = useState<'counted' | 'excluded' | null>(null);
 
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: pending } = useQuery(
@@ -38,10 +48,10 @@ export function TransactionsPage() {
     accountId: accountId ?? undefined,
     type: type === 'all' ? undefined : type,
     status: onlyPending ? ('pending_review' as const) : undefined,
-    stats: stats === 'all' ? undefined : stats,
+    stats: stats ?? undefined,
     q: term || undefined,
   };
-  const filtering = type !== 'all' || !!term || !!accountId || onlyPending || stats !== 'all';
+  const filtering = type !== 'all' || !!term || !!accountId || onlyPending || !!stats;
 
   return (
     <>
@@ -70,14 +80,14 @@ export function TransactionsPage() {
               data-tutorial="tx-filters"
               className="flex flex-wrap items-center gap-2 border-b px-4 py-3"
             >
-              <div className="relative">
+              <div className="relative w-full sm:w-44">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   aria-label="Buscar por descripción"
                   placeholder="Buscar"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-44 pl-8"
+                  className="w-full pl-8"
                 />
               </div>
               {pendingCount > 0 && (
@@ -93,38 +103,41 @@ export function TransactionsPage() {
               )}
               <ToggleGroup
                 type="single"
-                variant="outline"
-                size="lg"
-                className="rounded-full"
+                size="default"
+                spacing={0.5}
+                className="border bg-background p-0.5"
                 value={type}
                 onValueChange={(v) => v && setType(v as TransactionType | 'all')}
                 aria-label="Tipo"
               >
-                <ToggleGroupItem value="all">Todos</ToggleGroupItem>
-                <ToggleGroupItem value="expense">Gastos</ToggleGroupItem>
-                <ToggleGroupItem value="income">Ingresos</ToggleGroupItem>
+                {TYPE_OPTIONS.map((o) => (
+                  <ToggleGroupItem key={o.value} value={o.value} className={SEGMENT}>
+                    {o.label}
+                  </ToggleGroupItem>
+                ))}
               </ToggleGroup>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="lg"
-                className="rounded-full"
-                value={stats}
-                onValueChange={(v) => v && setStats(v as 'all' | 'counted' | 'excluded')}
-                aria-label="Estadísticas"
-              >
-                <ToggleGroupItem value="all">Todos</ToggleGroupItem>
-                <ToggleGroupItem value="counted">En estadísticas</ToggleGroupItem>
-                <ToggleGroupItem value="excluded">Excluidos</ToggleGroupItem>
-              </ToggleGroup>
-              <div className="ml-auto w-48 [&_label]:sr-only">
-                <SelectField
-                  label="Cuenta"
-                  value={accountId}
-                  onChange={setAccountId}
-                  emptyLabel="Todas las cuentas"
-                  options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))}
-                />
+              <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto [&_label]:sr-only">
+                <div className="w-full sm:w-56">
+                  <SelectField
+                    label="Estadísticas"
+                    value={stats}
+                    onChange={(v) => setStats(v as 'counted' | 'excluded' | null)}
+                    emptyLabel="Incluidos y excluidos"
+                    options={[
+                      { value: 'counted', label: 'Solo en estadísticas' },
+                      { value: 'excluded', label: 'Solo excluidos' },
+                    ]}
+                  />
+                </div>
+                <div className="w-full sm:w-48">
+                  <SelectField
+                    label="Cuenta"
+                    value={accountId}
+                    onChange={setAccountId}
+                    emptyLabel="Todas las cuentas"
+                    options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))}
+                  />
+                </div>
               </div>
             </div>
           }
@@ -145,7 +158,7 @@ export function TransactionsPage() {
                 title={filtering ? 'Nada coincide con el filtro' : 'Sin movimientos este mes'}
                 description={
                   filtering
-                    ? 'Probá con otro texto, tipo, cuenta o estadísticas.'
+                    ? 'Probá con otro texto, tipo, cuenta o filtro de estadísticas.'
                     : 'Cargá un gasto o un ingreso. Cuando conectes tu mail, los avisos del banco aparecen acá solos.'
                 }
                 action={
