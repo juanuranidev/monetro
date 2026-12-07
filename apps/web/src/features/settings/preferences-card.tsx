@@ -324,7 +324,7 @@ function DescriptionPreference() {
   );
 }
 
-/** Opción "Transferencias": si la categoría de una pata se aplica también a la otra pata. */
+/** Opción "Transferencias": si la categoría de un movimiento se aplica también al otro movimiento de la transferencia. */
 function TransferPreference() {
   const { data: settings } = useQuery(settingsQuery);
   const save = useApiMutation(
@@ -345,7 +345,9 @@ function TransferPreference() {
       <div className="flex items-start justify-between gap-6">
         <div className="grid gap-1.5">
           <div className="flex items-center gap-1.5">
-            <Label htmlFor="propagate-transfer-category">Aplicar la categoría a la otra pata</Label>
+            <Label htmlFor="propagate-transfer-category">
+              Aplicar la categoría al otro movimiento
+            </Label>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -357,15 +359,15 @@ function TransferPreference() {
                 </button>
               </TooltipTrigger>
               <TooltipContent className="max-w-64">
-                Si una transferencia entre tus cuentas ya está vinculada, al categorizar una de sus
-                dos patas la otra recibe la misma categoría, aunque tuviera otra. Con la opción
-                apagada, cada pata se categoriza por separado.
+                Si una transferencia entre tus cuentas ya está vinculada, al categorizar uno de sus
+                dos movimientos, el otro recibe la misma categoría, aunque tuviera otra. Con la
+                opción apagada, cada movimiento se categoriza por separado.
               </TooltipContent>
             </Tooltip>
           </div>
           <p className="text-sm text-muted-foreground">
-            Al asignarle una categoría a una pata de una transferencia entre tus cuentas, la misma
-            categoría queda también en la otra. Si la otra tenía una distinta, se reemplaza.
+            Al asignarle una categoría a un movimiento de una transferencia entre tus cuentas, la
+            misma categoría queda también en el otro. Si el otro tenía una distinta, se reemplaza.
           </p>
         </div>
         <Switch
