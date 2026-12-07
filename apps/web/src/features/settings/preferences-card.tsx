@@ -1,12 +1,20 @@
 import type { DateFormat, UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { AlignLeft, CalendarClock, Coins, GraduationCap } from '@/components/icons';
+import {
+  AlignLeft,
+  ArrowsLeftRight,
+  CalendarClock,
+  Coins,
+  GraduationCap,
+  Info,
+} from '@/components/icons';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { SelectField } from '@/components/select-field';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { api } from '@/lib/api';
 import { formatDateWith, formatMoney, todayInput } from '@/lib/format';
 import { dollarRateQuery, settingsQuery, useApiMutation } from '@/lib/queries';
@@ -33,6 +41,7 @@ const SECTIONS = [
   { key: 'montos', label: 'Montos', icon: Coins },
   { key: 'fechas', label: 'Fechas', icon: CalendarClock },
   { key: 'descripciones', label: 'Descripciones', icon: AlignLeft },
+  { key: 'transferencias', label: 'Transferencias', icon: ArrowsLeftRight },
   { key: 'tutoriales', label: 'Tutoriales', icon: GraduationCap },
 ] as const;
 
@@ -68,6 +77,7 @@ export function PreferencesTab() {
           {selected === 'montos' && <MontosPreference />}
           {selected === 'fechas' && <DatePreference />}
           {selected === 'descripciones' && <DescriptionPreference />}
+          {selected === 'transferencias' && <TransferPreference />}
           {selected === 'tutoriales' && <TutorialsPreference />}
         </div>
       </CardContent>
@@ -310,6 +320,61 @@ function DescriptionPreference() {
           </span>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Opción "Transferencias": si la categoría de una pata se aplica también a la otra pata. */
+function TransferPreference() {
+  const { data: settings } = useQuery(settingsQuery);
+  const save = useApiMutation(
+    (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
+    [['settings']],
+    'Preferencia guardada',
+  );
+
+  return (
+    <div className="grid gap-8">
+      <div className="grid gap-1.5">
+        <h3 className="text-base font-semibold">Transferencias</h3>
+        <p className="text-sm text-muted-foreground">
+          Cómo se categorizan las transferencias entre tus cuentas.
+        </p>
+      </div>
+
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor="propagate-transfer-category">Aplicar la categoría a la otra pata</Label>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Qué hace esta opción"
+                  className="cursor-help text-muted-foreground/70"
+                >
+                  <Info className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                Si una transferencia entre tus cuentas ya está vinculada, al categorizar una de sus
+                dos patas la otra recibe la misma categoría, aunque tuviera otra. Con la opción
+                apagada, cada pata se categoriza por separado.
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Al asignarle una categoría a una pata de una transferencia entre tus cuentas, la misma
+            categoría queda también en la otra. Si la otra tenía una distinta, se reemplaza.
+          </p>
+        </div>
+        <Switch
+          id="propagate-transfer-category"
+          checked={!!settings?.propagateTransferCategory}
+          disabled={!settings || save.isPending}
+          onCheckedChange={(checked) => save.mutate({ propagateTransferCategory: checked })}
+        />
+      </div>
     </div>
   );
 }
