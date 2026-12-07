@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { sql } from 'drizzle-orm';
+import { type Db, DB } from '../../database/database.module.js';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../app.setup.js';
 
@@ -144,5 +146,36 @@ describe('categoría de una transferencia entre cuentas propias', () => {
     await t.setPreference(true);
     await t.categorize(t.salidaId, t.categoria2);
     expect((await t.details(t.entradaId)).transaction.categoryId).toBe(t.categoria2);
+  });
+  it('si falla la otra pata, no queda guardada ninguna: todo o nada', async () => {
+    const t = await setup('catrollback');
+    const db = app.get<Db>(DB);
+    // Falla solo al tocar la entrada: la salida se guarda primero y la propagación se cae.
+    await db.execute(
+      sql.raw(`CREATE OR REPLACE FUNCTION falla_entrada_prueba() RETURNS trigger AS $$
+        BEGIN
+          IF OLD.id = '${t.entradaId}' AND NEW.category_id IS DISTINCT FROM OLD.category_id THEN
+            RAISE EXCEPTION 'fallo de prueba';
+          END IF;
+          RETURN NEW;
+        END $$ LANGUAGE plpgsql`),
+    );
+    await db.execute(
+      sql.raw(
+        'CREATE TRIGGER falla_entrada_prueba BEFORE UPDATE ON transactions FOR EACH ROW EXECUTE FUNCTION falla_entrada_prueba()',
+      ),
+    );
+    try {
+      await request(app.getHttpServer())
+        .patch(`/api/transactions/${t.salidaId}`)
+        .set(t.headers)
+        .send({ categoryId: t.categoria1 })
+        .expect(500);
+      expect((await t.details(t.salidaId)).transaction.categoryId).toBeNull();
+      expect((await t.details(t.entradaId)).transaction.categoryId).toBeNull();
+    } finally {
+      await db.execute(sql.raw('DROP TRIGGER IF EXISTS falla_entrada_prueba ON transactions'));
+      await db.execute(sql.raw('DROP FUNCTION IF EXISTS falla_entrada_prueba()'));
+    }
   });
 });

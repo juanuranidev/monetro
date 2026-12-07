@@ -289,32 +289,30 @@ export class TransactionsRepository {
     await this.db.insert(transactions).values(list.map(toRow));
   }
 
-  async update(tx: Transaction) {
+  /**
+   * Guarda un movimiento. Si `propagate` viene, las demás patas de su vínculo reciben la misma categoría
+   * en la misma transacción de base: o se guarda todo, o no se guarda nada.
+   */
+  async update(tx: Transaction, propagate?: { linkId: string; categoryId: string | null }) {
     const { id, userId, ...row } = toRow(tx);
-    await this.db
-      .update(transactions)
-      .set({ ...row, updatedAt: new Date() })
-      .where(this.owned(userId, id));
-  }
-
-  /** Asigna la categoría a las demás patas de un vínculo, en una sola sentencia (salvo `exceptId`). */
-  async setCategoryOfLink(
-    userId: string,
-    linkId: string,
-    exceptId: string,
-    categoryId: string | null,
-  ) {
-    await this.db
-      .update(transactions)
-      .set({ categoryId, updatedAt: new Date() })
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          eq(transactions.transferLinkId, linkId),
-          ne(transactions.id, exceptId),
-          isNull(transactions.deletedAt),
-        ),
-      );
+    await this.db.transaction(async (trx) => {
+      await trx
+        .update(transactions)
+        .set({ ...row, updatedAt: new Date() })
+        .where(this.owned(userId, id));
+      if (!propagate) return;
+      await trx
+        .update(transactions)
+        .set({ categoryId: propagate.categoryId, updatedAt: new Date() })
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            eq(transactions.transferLinkId, propagate.linkId),
+            ne(transactions.id, id),
+            isNull(transactions.deletedAt),
+          ),
+        );
+    });
   }
 
   /** Movimientos vigentes de una cuenta, con o sin tarjeta. */

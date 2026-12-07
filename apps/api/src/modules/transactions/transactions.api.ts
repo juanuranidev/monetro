@@ -327,21 +327,18 @@ export class TransactionsApi {
       },
       account,
     );
-    await this.repo.update(tx);
-    if (input.categoryId !== undefined) await this.propagateCategory(userId, tx, input.categoryId);
+    // Si el movimiento es pata de una transferencia y la preferencia está activa, la otra pata recibe la
+    // misma categoría (también si ya tenía otra), en la misma transacción de base. No toca exclusiones ni saldos.
+    const linkId = tx.snapshot.transferLinkId;
+    const propagate =
+      linkId && input.categoryId !== undefined
+        ? (await this.users.getSettings(userId)).propagateTransferCategory
+        : false;
+    await this.repo.update(
+      tx,
+      propagate && linkId ? { linkId, categoryId: input.categoryId ?? null } : undefined,
+    );
     return toDto(tx);
-  }
-
-  /**
-   * Si el movimiento es pata de una transferencia y la preferencia está activa, la otra pata recibe la
-   * misma categoría (también si ya tenía otra). Va en la misma petición; no toca exclusiones ni saldos.
-   */
-  private async propagateCategory(userId: string, leg: Transaction, categoryId: string | null) {
-    const { transferLinkId, id } = leg.snapshot;
-    if (!transferLinkId) return;
-    const { propagateTransferCategory } = await this.users.getSettings(userId);
-    if (!propagateTransferCategory) return;
-    await this.repo.setCategoryOfLink(userId, transferLinkId, id, categoryId);
   }
 
   /** Confirma los pendientes de `ids`. Los que no son del usuario o ya están confirmados se saltean. */
