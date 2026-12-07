@@ -28,7 +28,7 @@ import { accountsQuery, transactionsQuery, useApiMutation } from '@/lib/queries'
 import { cn } from '@/lib/utils';
 
 /** Días a cada lado de la fecha del movimiento donde se buscan candidatos. */
-const WINDOW_DAYS = 3;
+const WINDOW_DAYS = 10;
 const DAY_MS = 86_400_000;
 
 /** Un lado del flujo: la cuenta con su movimiento (o el lugar vacío para elegirlo). */
