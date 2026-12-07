@@ -23,6 +23,7 @@ export function TransactionsPage() {
   const [type, setType] = useState<TransactionType | 'all'>('all');
   const [search, setSearch] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
+  const [stats, setStats] = useState<'all' | 'counted' | 'excluded'>('all');
 
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: pending } = useQuery(
@@ -37,9 +38,10 @@ export function TransactionsPage() {
     accountId: accountId ?? undefined,
     type: type === 'all' ? undefined : type,
     status: onlyPending ? ('pending_review' as const) : undefined,
+    stats: stats === 'all' ? undefined : stats,
     q: term || undefined,
   };
-  const filtering = type !== 'all' || !!term || !!accountId || onlyPending;
+  const filtering = type !== 'all' || !!term || !!accountId || onlyPending || stats !== 'all';
 
   return (
     <>
@@ -102,6 +104,19 @@ export function TransactionsPage() {
                 <ToggleGroupItem value="expense">Gastos</ToggleGroupItem>
                 <ToggleGroupItem value="income">Ingresos</ToggleGroupItem>
               </ToggleGroup>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="lg"
+                className="rounded-full"
+                value={stats}
+                onValueChange={(v) => v && setStats(v as 'all' | 'counted' | 'excluded')}
+                aria-label="Estadísticas"
+              >
+                <ToggleGroupItem value="all">Todos</ToggleGroupItem>
+                <ToggleGroupItem value="counted">En estadísticas</ToggleGroupItem>
+                <ToggleGroupItem value="excluded">Excluidos</ToggleGroupItem>
+              </ToggleGroup>
               <div className="ml-auto w-48 [&_label]:sr-only">
                 <SelectField
                   label="Cuenta"
@@ -130,7 +145,7 @@ export function TransactionsPage() {
                 title={filtering ? 'Nada coincide con el filtro' : 'Sin movimientos este mes'}
                 description={
                   filtering
-                    ? 'Probá con otro texto, tipo o cuenta.'
+                    ? 'Probá con otro texto, tipo, cuenta o estadísticas.'
                     : 'Cargá un gasto o un ingreso. Cuando conectes tu mail, los avisos del banco aparecen acá solos.'
                 }
                 action={

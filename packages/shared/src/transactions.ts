@@ -103,6 +103,8 @@ export const listTransactionsQuerySchema = z.object({
   creditCardId: z.uuid().optional(),
   /** `none`: sin tarjeta (lo que mueve el saldo de la cuenta). `some`: con tarjeta. */
   card: z.enum(['none', 'some']).optional(),
+  /** `counted`: los que cuentan en estadísticas. `excluded`: los excluidos. Sin valor: todos. */
+  stats: z.enum(['counted', 'excluded']).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
 });

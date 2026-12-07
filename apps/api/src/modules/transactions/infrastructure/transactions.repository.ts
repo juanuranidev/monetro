@@ -55,6 +55,8 @@ export class TransactionsRepository {
       query.creditCardId ? eq(transactions.creditCardId, query.creditCardId) : undefined,
       query.card === 'none' ? isNull(transactions.creditCardId) : undefined,
       query.card === 'some' ? isNotNull(transactions.creditCardId) : undefined,
+      query.stats === 'counted' ? eq(transactions.excludeFromStats, false) : undefined,
+      query.stats === 'excluded' ? eq(transactions.excludeFromStats, true) : undefined,
     );
   }
 
