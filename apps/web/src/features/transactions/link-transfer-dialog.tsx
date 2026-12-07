@@ -1,4 +1,4 @@
-import type { TransactionListItem } from '@monetro/shared';
+import { todayInBuenosAires, type TransactionListItem } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -13,7 +13,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Switch } from '@/components/ui/switch';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { api } from '@/lib/api';
 import { formatDateInList, formatMoney } from '@/lib/format';
 import { accountsQuery, transactionsQuery, useApiMutation } from '@/lib/queries';
@@ -70,18 +78,29 @@ export function LinkTransferDialog({
   const accounts = useQuery(accountsQuery);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [picked, setPicked] = useState<TransactionListItem | null>(null);
+  // Por defecto solo el mismo día (en Argentina); el switch amplía a WINDOW_DAYS a cada lado.
+  const [otherDays, setOtherDays] = useState(false);
 
   const otherAccounts = (accounts.data ?? []).filter(
     (a) => a.id !== t.accountId && a.currency === t.currency,
   );
   const at = new Date(t.occurredAt).getTime();
+  const day = todayInBuenosAires(new Date(t.occurredAt));
+  const range = otherDays
+    ? {
+        from: new Date(at - WINDOW_DAYS * DAY_MS).toISOString(),
+        to: new Date(at + WINDOW_DAYS * DAY_MS).toISOString(),
+      }
+    : {
+        from: new Date(`${day}T00:00:00-03:00`).toISOString(),
+        to: new Date(`${day}T23:59:59.999-03:00`).toISOString(),
+      };
   const candidates = useQuery({
     ...transactionsQuery({
       accountId: accountId ?? undefined,
       type: t.type === 'expense' ? 'income' : 'expense',
       card: 'none',
-      from: new Date(at - WINDOW_DAYS * DAY_MS).toISOString(),
-      to: new Date(at + WINDOW_DAYS * DAY_MS).toISOString(),
+      ...range,
       limit: 100,
     }),
     enabled: !!accountId,
@@ -105,6 +124,7 @@ export function LinkTransferDialog({
   const close = () => {
     setAccountId(null);
     setPicked(null);
+    setOtherDays(false);
     onOpenChange(false);
   };
 
@@ -171,13 +191,30 @@ export function LinkTransferDialog({
 
         {accountId && (
           <div className="grid min-h-0 gap-2">
-            <span className="text-sm font-medium">Movimiento de {formatMoney(t.amount, t.currency)}</span>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-sm font-medium">
+                Movimiento de {formatMoney(t.amount, t.currency)}
+              </span>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Switch
+                  checked={otherDays}
+                  onCheckedChange={(checked) => {
+                    setOtherDays(checked);
+                    setPicked(null);
+                  }}
+                  aria-label="Mostrar movimientos de otros días"
+                />
+                Otros días (±{WINDOW_DAYS})
+              </label>
+            </div>
             <div className="min-h-0 overflow-y-auto rounded-lg border border-border/70">
               {candidates.isPending ? (
                 <p className="p-4 text-sm text-muted-foreground">Buscando…</p>
               ) : rows.length === 0 ? (
                 <p className="p-4 text-sm text-muted-foreground">
-                  No hay movimientos de igual monto sin vincular a {WINDOW_DAYS} días de esta fecha.
+                  {otherDays
+                    ? `No hay movimientos de igual monto sin vincular a ${WINDOW_DAYS} días de esta fecha.`
+                    : 'No hay movimientos de igual monto sin vincular en el mismo día. Activá “Otros días” para buscar más cerca o más lejos.'}
                 </p>
               ) : (
                 <Table>
@@ -218,7 +255,10 @@ export function LinkTransferDialog({
                             {selected ? (
                               <Check className="text-primary" />
                             ) : (
-                              <Badge variant="outline" className="hidden text-primary sm:inline-flex">
+                              <Badge
+                                variant="outline"
+                                className="hidden text-primary sm:inline-flex"
+                              >
                                 Mismo monto
                               </Badge>
                             )}
