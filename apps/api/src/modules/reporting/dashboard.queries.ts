@@ -1,4 +1,6 @@
 import type {
+  CardSpendingData,
+  CardSpendingQuery,
   DashboardData,
   DashboardDay,
   DashboardQuery,
@@ -225,6 +227,53 @@ export async function yearlyData(
   return {
     ...base,
     months: flows.rows.map((r) => ({ ...r, balance: balance.get(r.month) ?? '0.00' })),
+  };
+}
+
+/**
+ * Gastos con tarjeta de crédito entre dos meses ("AAAA-MM", inclusive), en `currency`. Cuenta lo mismo
+ * que las cards de tarjeta: confirmado, sin excluidos y sin cuentas ni tarjetas borradas; el consumo
+ * suma y la anulación resta. Se mide cuando se hace el consumo, no cuando se paga el resumen.
+ */
+export async function cardSpending(
+  db: Db,
+  userId: string,
+  { currency, from, to }: CardSpendingQuery,
+  rate: DollarRate | null,
+): Promise<CardSpendingData> {
+  const { convertible, conv } = money(currency, rate?.sell ?? null);
+  const start = `${from}-01`;
+  const end = `${to}-01`;
+  const stat = sql`stat as (
+    select t.category_id, to_char(${day}, 'YYYY-MM') as m,
+           (case when t.type = 'income' then -1 else 1 end) * ${conv(sql`t.amount`, sql`t.currency`)} as amt
+    from transactions t
+    join accounts a on a.id = t.account_id
+    join credit_cards c on c.id = t.credit_card_id
+    where t.user_id = ${userId} and t.deleted_at is null and t.status = 'confirmed'
+      and not t.exclude_from_stats and not a.exclude_from_stats and a.deleted_at is null
+      and c.deleted_at is null
+      and ${convertible(sql`t.currency`)}
+      and ${day} >= ${start}::date and ${day} < (${end}::date + interval '1 month')
+  )`;
+  const [months, categories] = await Promise.all([
+    db.execute<CardSpendingData['months'][number]>(sql`with ${stat}
+      select to_char(g.d, 'YYYY-MM') as month,
+             round(coalesce(sum(s.amt), 0), 2)::text as spent
+      from generate_series(${start}::date, ${end}::date, interval '1 month') g(d)
+      left join stat s on s.m = to_char(g.d, 'YYYY-MM')
+      group by g.d order by g.d`),
+    db.execute<CardSpendingData['categories'][number]>(sql`with ${stat}
+      select category_id as "categoryId", round(sum(amt), 2)::text as amount, count(*)::int as count
+      from stat group by category_id order by sum(amt) desc`),
+  ]);
+  return {
+    currency,
+    converted: rate !== null,
+    from,
+    to,
+    months: months.rows,
+    categories: categories.rows,
   };
 }
 

@@ -1,4 +1,5 @@
 import type {
+  CardSpendingData,
   Category,
   CreditCard,
   DashboardData,
@@ -7,8 +8,15 @@ import type {
   YearlyData,
 } from '@monetro/shared';
 import { QueryClient } from '@tanstack/react-query';
-import { cardsQuery, categoriesQuery, transactionsQuery, yearlyDataQuery } from '@/lib/queries';
+import {
+  cardSpendingQuery,
+  cardsQuery,
+  categoriesQuery,
+  transactionsQuery,
+  yearlyDataQuery,
+} from '@/lib/queries';
 import type { CardContext } from './cards';
+import { cardSpendingRange } from './range';
 
 /**
  * Datos de ejemplo para las vistas previas del diálogo "Agregar": las cards reales se dibujan con
@@ -244,5 +252,29 @@ export function samplePreviewClient(ctx: CardContext) {
       .queryKey,
     sampleYear(ctx.currency, year),
   );
+  const range = cardSpendingRange(ctx);
+  client.setQueryData(
+    cardSpendingQuery({ currency: ctx.currency, convert: 'false', ...range }).queryKey,
+    sampleCardSpending(ctx.currency, range),
+  );
   return client;
+}
+
+function sampleCardSpending(
+  currency: CardContext['currency'],
+  { from, to }: { from: string; to: string },
+): CardSpendingData {
+  const monthNumber = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+  const span = monthNumber(to) - monthNumber(from);
+  const end = new Date(`${to}-01T00:00:00Z`);
+  const months = Array.from({ length: span + 1 }, (_, i) => {
+    const month = monthsBack(end, span - i);
+    return { month, spent: money(900000 + wave(i, 9) * 700000) };
+  });
+  const categories = [0, 1, 2, 3].map((c) => ({
+    categoryId: `sample-cat-${c}`,
+    amount: money((1 + wave(c, 10)) * 400000),
+    count: 3 + c,
+  }));
+  return { currency, converted: false, from, to, months, categories };
 }

@@ -48,6 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { cardSpendingRange } from './range';
 import { Loading } from './loading';
 import {
   Table,
@@ -61,7 +62,13 @@ import {
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { formatMoney, formatShortDate, shiftMonth } from '@/lib/format';
 import { GrowBar, useChartEntrance } from '@/lib/chart-motion';
-import { cardsQuery, categoriesQuery, transactionsQuery, yearlyDataQuery } from '@/lib/queries';
+import {
+  cardSpendingQuery,
+  cardsQuery,
+  categoriesQuery,
+  transactionsQuery,
+  yearlyDataQuery,
+} from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 export interface CardContext {
@@ -401,7 +408,9 @@ function TypePro({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
               const cat = categories.find((x) => x.id === c.categoryId);
               return (
                 <span key={c.categoryId ?? 'none'} className="truncate">
-                  {cat && <CategoryIcon category={cat} className="mr-1 inline size-3.5 align-[-2px]" />}
+                  {cat && (
+                    <CategoryIcon category={cat} className="mr-1 inline size-3.5 align-[-2px]" />
+                  )}
                   {cat?.name ?? 'Sin categoría'}{' '}
                   <span className="tabular-nums">
                     {Math.round((100 * Number(c.amount)) / (total || 1))}%
@@ -1090,7 +1099,10 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
             {slices.map((s, i) => (
               <span key={i} className="truncate">
                 {s.category ? (
-                  <CategoryIcon category={s.category} className="mr-1 inline size-3.5 align-[-2px]" />
+                  <CategoryIcon
+                    category={s.category}
+                    className="mr-1 inline size-3.5 align-[-2px]"
+                  />
                 ) : null}
                 {s.name}{' '}
                 <span className="tabular-nums">{Math.round((100 * s.amount) / (total || 1))}%</span>
@@ -1646,6 +1658,140 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
 
 // --- Plazos fijos (no dependen del período: muestran lo que hay hoy)
 
+// --- Gastos con tarjeta por meses: el rango de meses se elige dentro de cada card
+
+/** Meses para elegir, del más nuevo al más viejo: hasta cinco años atrás, o lo que pida el rango. */
+function monthOptions(range: { from: string; to: string }) {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const last = range.to > thisMonth ? range.to : thisMonth;
+  const fiveYearsBack = shiftMonth(last, -59);
+  const first = range.from < fiveYearsBack ? range.from : fiveYearsBack;
+  const options: string[] = [];
+  for (let m = last; m >= first; m = shiftMonth(m, -1)) options.push(m);
+  return options;
+}
+
+const monthShort = (month: string) => `${monthLabel(month)} ${month.slice(2, 4)}`;
+
+function MonthRangePicker({
+  value,
+  onChange,
+}: {
+  value: { from: string; to: string };
+  onChange: (value: { from: string; to: string }) => void;
+}) {
+  const options = monthOptions(value);
+  const select = (label: string, month: string, pick: (m: string) => void) => (
+    <Select value={month} onValueChange={pick}>
+      <SelectTrigger size="sm" aria-label={label} className="w-28">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((m) => (
+          <SelectItem key={m} value={m}>
+            {monthShort(m)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  return (
+    <div className="flex items-center gap-1.5">
+      {select('Desde', value.from, (m) => onChange({ from: m, to: m > value.to ? m : value.to }))}
+      <span className="text-xs text-muted-foreground">a</span>
+      {select('Hasta', value.to, (m) => onChange({ from: m < value.from ? m : value.from, to: m }))}
+    </div>
+  );
+}
+
+function useCardSpending(ctx: CardContext) {
+  const [range, setRange] = useState(() => cardSpendingRange(ctx));
+  const query = useQuery(cardSpendingQuery({ currency: ctx.currency, convert: 'false', ...range }));
+  return { range, setRange, data: query.data };
+}
+
+const CARD_SPENDING_HINT =
+  'Consumos con tarjeta de crédito menos las anulaciones. Cuentan cuando se hacen, no cuando se paga el resumen.';
+
+/** Gastos con tarjeta de cada mes del rango elegido, en barras. */
+function CardSpendingByMonth({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const title = DASHBOARD_CARDS.card_spending_by_month.title;
+  const { range, setRange, data } = useCardSpending(ctx);
+  const picker = <MonthRangePicker value={range} onChange={setRange} />;
+  const chartMotion = useChartEntrance(!!data);
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        {picker}
+        <Loading variant="bars" />
+      </CardFrame>
+    );
+  if (data.categories.length === 0)
+    return (
+      <CardFrame title={title}>
+        {picker}
+        <Empty>Sin gastos con tarjeta</Empty>
+      </CardFrame>
+    );
+  const points = data.months.map((m) => ({ label: monthShort(m.month), spent: Number(m.spent) }));
+  const total = points.reduce((s, p) => s + p.spent, 0);
+  const config = {
+    spent: { label: 'Gastos con tarjeta', color: 'var(--negative)' },
+  } satisfies ChartConfig;
+  return (
+    <CardFrame title={title}>
+      {picker}
+      <span className="text-figure" title={CARD_SPENDING_HINT}>
+        <Money amount={total} currency={currency} />
+      </span>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <BarChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis {...monthAxis} />
+            <YAxis {...yAxisProps} />
+            <ChartTooltip cursor={false} content={monthTooltip(config, currency)} />
+            <Bar
+              {...chartMotion}
+              dataKey="spent"
+              fill="var(--color-spent)"
+              radius={[3, 3, 3, 3]}
+              maxBarSize={22}
+            />
+          </BarChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
+/** Gastos con tarjeta del rango elegido, por categoría: el mismo ranking que los gastos del período. */
+function CardSpendingByCategory({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const title = DASHBOARD_CARDS.card_spending_by_category.title;
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  const { range, setRange, data } = useCardSpending(ctx);
+  const picker = <MonthRangePicker value={range} onChange={setRange} />;
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        {picker}
+        <Loading variant="list" />
+      </CardFrame>
+    );
+  const rows = data.categories.map((c) => ({ ...c, type: 'expense' as const }));
+  return (
+    <CardFrame title={title}>
+      {picker}
+      <div data-autofit className="grid min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <CategoryRanking type="expense" rows={rows} categories={categories} currency={currency} />
+      </div>
+    </CardFrame>
+  );
+}
+
 function FixedDepositsNote({ excluded }: { excluded: number }) {
   if (!excluded) return null;
   return (
@@ -1816,6 +1962,10 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       return <CapitalMonthly {...ctx} />;
     case 'category_evolution':
       return <CategoryEvolution ctx={ctx} />;
+    case 'card_spending_by_month':
+      return <CardSpendingByMonth ctx={ctx} />;
+    case 'card_spending_by_category':
+      return <CardSpendingByCategory ctx={ctx} />;
     case 'fixed_deposits_total':
       return <FixedDepositsTotal {...ctx} />;
     case 'fixed_deposits_upcoming':

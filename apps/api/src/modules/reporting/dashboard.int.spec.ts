@@ -314,6 +314,115 @@ describe('dashboard', () => {
     await http().get('/api/reporting/yearly?currency=ARS&year=1800').set(auth).expect(400);
   });
 
+  it('gastos con tarjeta por mes y por categoría: consumos menos anulaciones, sin pagos ni fuera de rango', async () => {
+    const reg = await http()
+      .post('/api/auth/register')
+      .send({
+        name: 'Tarjetas',
+        email: `tarjetas-${Date.now()}@monetro.test`,
+        password: 'clave-segura-123',
+      })
+      .expect(201);
+    const me = { Authorization: `Bearer ${reg.body.accessToken}` };
+    const acc = (
+      await http()
+        .post('/api/accounts')
+        .set(me)
+        .send({ name: 'Cuenta', currency: 'ARS', initialBalance: '0' })
+        .expect(201)
+    ).body;
+    const card = (
+      await http()
+        .post('/api/credit-cards')
+        .set(me)
+        .send({ accountId: acc.id, name: 'Visa', brand: 'visa', level: 'gold', limit: '100000' })
+        .expect(201)
+    ).body;
+    const cats = (await http().get('/api/categories').set(me)).body as {
+      id: string;
+      name: string;
+    }[];
+    const super_ = cats.find((c) => c.name === 'Supermercado')!.id;
+
+    const tx = (o: object) =>
+      http()
+        .post('/api/transactions')
+        .set(me)
+        .send({ currency: 'ARS', description: 'x', accountId: acc.id, ...o })
+        .expect(201);
+    await tx({
+      type: 'expense',
+      amount: '1000',
+      categoryId: super_,
+      creditCardId: card.id,
+      occurredAt: '2026-03-05T12:00:00-03:00',
+    });
+    await tx({
+      type: 'expense',
+      amount: '500',
+      creditCardId: card.id,
+      occurredAt: '2026-03-20T12:00:00-03:00',
+    });
+    // Anulación: resta.
+    await tx({
+      type: 'income',
+      amount: '200',
+      categoryId: super_,
+      creditCardId: card.id,
+      occurredAt: '2026-03-21T12:00:00-03:00',
+    });
+    await tx({
+      type: 'expense',
+      amount: '700',
+      categoryId: super_,
+      creditCardId: card.id,
+      occurredAt: '2026-05-02T12:00:00-03:00',
+    });
+    // Fuera del rango, y un gasto sin tarjeta: no cuentan.
+    await tx({
+      type: 'expense',
+      amount: '999',
+      categoryId: super_,
+      creditCardId: card.id,
+      occurredAt: '2026-06-01T12:00:00-03:00',
+    });
+    await tx({ type: 'expense', amount: '50', occurredAt: '2026-03-10T12:00:00-03:00' });
+
+    // Otros tests cambian la cotización: la fijo acá para medir la conversión.
+    app.get(CurrenciesApi).setDollarRate({
+      buy: '900',
+      sell: '1000',
+      publishedAt: '2026-11-27T21:55:00.000Z',
+    });
+    const res = (
+      await http()
+        .get('/api/reporting/card-spending?currency=ARS&from=2026-03&to=2026-05')
+        .set(me)
+        .expect(200)
+    ).body;
+    // Abril sale en cero: un renglón por mes del rango.
+    expect(res.months).toEqual([
+      { month: '2026-03', spent: '1300.00' },
+      { month: '2026-04', spent: '0.00' },
+      { month: '2026-05', spent: '700.00' },
+    ]);
+    expect(res.categories).toEqual([
+      { categoryId: super_, amount: '1500.00', count: 3 },
+      { categoryId: null, amount: '500.00', count: 1 },
+    ]);
+    expect(res.converted).toBe(true);
+
+    // Rango al revés, o de más de 120 meses: 400.
+    await http()
+      .get('/api/reporting/card-spending?currency=ARS&from=2026-05&to=2026-03')
+      .set(me)
+      .expect(400);
+    await http()
+      .get('/api/reporting/card-spending?currency=ARS&from=2000-01&to=2026-03')
+      .set(me)
+      .expect(400);
+  });
+
   it('capital mes a mes: cuentas no excluidas más plazos fijos valuados a cada cierre', async () => {
     const tag = `cap-${Date.now()}`;
     const res = await http()

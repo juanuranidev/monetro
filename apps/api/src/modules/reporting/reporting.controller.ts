@@ -1,6 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import {
   type AccountBalance,
+  type CardSpendingQuery,
+  cardSpendingQuerySchema,
   type DashboardQuery,
   dashboardQuerySchema,
   type YearlyQuery,
@@ -15,7 +17,7 @@ import { CurrenciesApi } from '../currencies/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { categoriesUsage } from './categories-usage.js';
 import { capitalByMonth, fixedDepositsValueAt } from './dashboard.capital.js';
-import { dashboardData, yearlyData } from './dashboard.queries.js';
+import { cardSpending, dashboardData, yearlyData } from './dashboard.queries.js';
 import { fixedDepositsForDashboard } from './dashboard.fixed-deposits.js';
 
 /** Solo lectura: consulta las tablas de los demás módulos con SQL directo. */
@@ -96,6 +98,20 @@ export class ReportingController {
   @Get('categories')
   categories(@UserId() userId: string) {
     return categoriesUsage(this.db, userId);
+  }
+
+  /** Gastos con tarjeta entre dos meses: por mes y por categoría. */
+  @Get('card-spending')
+  cardSpending(
+    @UserId() userId: string,
+    @Query({ schema: cardSpendingQuerySchema }) query: CardSpendingQuery,
+  ) {
+    return cardSpending(
+      this.db,
+      userId,
+      query,
+      query.convert === 'true' ? this.currencies.dollarRate() : null,
+    );
   }
 
   /** Año calendario de una moneda: meses, saldo al cierre y la categoría pedida. */

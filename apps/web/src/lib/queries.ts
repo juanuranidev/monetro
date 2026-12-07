@@ -22,6 +22,8 @@ import type {
   Rule,
   TransactionPage,
   UserSettings,
+  CardSpendingData,
+  CardSpendingQuery,
   YearlyData,
   YearlyQuery,
 } from '@monetro/shared';
@@ -212,6 +214,13 @@ export const dashboardDataQuery = (query: DashboardQuery) =>
     queryKey: ['dashboard', query],
     queryFn: () => api<DashboardData>(`/reporting/dashboard?${new URLSearchParams(query)}`),
     // Muestra el período anterior mientras llega el nuevo, sin parpadear a esqueleto.
+    placeholderData: (previous) => previous,
+  });
+
+export const cardSpendingQuery = (query: CardSpendingQuery) =>
+  queryOptions({
+    queryKey: ['card-spending', query],
+    queryFn: () => api<CardSpendingData>(`/reporting/card-spending?${new URLSearchParams(query)}`),
     placeholderData: (previous) => previous,
   });
 

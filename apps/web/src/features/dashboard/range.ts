@@ -56,3 +56,14 @@ export function comparisonLabel({ from, to }: DateRange) {
   const [y, m] = shiftMonth(from.slice(0, 7), -1).split('-').map(Number) as [number, number];
   return `vs ${new Intl.DateTimeFormat('es-AR', { month: 'short' }).format(new Date(y, m - 1, 1)).replace('.', '')}`;
 }
+
+/**
+ * Rango de meses de las cards de gastos con tarjeta: el del filtro global, y si es más corto, los
+ * últimos seis meses hasta su fin, para que el gráfico no quede con una sola barra.
+ */
+export function cardSpendingRange({ from, to }: DateRange): { from: string; to: string } {
+  const end = to.slice(0, 7);
+  const sixBack = shiftMonth(end, -5);
+  const start = from.slice(0, 7);
+  return { from: start < sixBack ? start : sixBack, to: end };
+}

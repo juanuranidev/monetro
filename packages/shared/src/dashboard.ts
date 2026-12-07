@@ -258,6 +258,25 @@ export const DASHBOARD_CARDS = {
     minW: 6,
     minH: 5,
   },
+  card_spending_by_month: {
+    group: 'analysis',
+    title: 'Gastos con tarjeta por mes',
+    description: 'Lo gastado con tarjeta de crédito en cada mes que elijas, menos las anulaciones.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
+  card_spending_by_category: {
+    group: 'analysis',
+    title: 'Gastos con tarjeta por categoría',
+    description:
+      'En qué categorías se fue lo gastado con tarjeta en los meses que elijas, con su parte del total.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 5,
+  },
 } as const satisfies Record<
   string,
   {
@@ -355,6 +374,42 @@ export interface YearlyData {
   categoryId: string | null;
   /** Enero hasta el mes en curso (o diciembre si el año ya cerró). Vacío si el año es futuro. */
   months: YearlyMonth[];
+}
+
+// --- Gastos con tarjeta por meses (GET /reporting/card-spending)
+
+const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mes inválido, AAAA-MM');
+/** Tope del rango: diez años alcanzan para cualquier card y acota la consulta. */
+const MAX_CARD_SPENDING_MONTHS = 120;
+const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+export const cardSpendingQuerySchema = z
+  .object({
+    currency: currencySchema,
+    /** "AAAA-MM", inclusive. */
+    from: monthSchema,
+    to: monthSchema,
+    /** "false": solo cuenta lo que está en `currency`, sin convertir lo de la otra moneda. */
+    convert: z.enum(['true', 'false']).default('true'),
+  })
+  .refine((q) => monthIndex(q.from) <= monthIndex(q.to), {
+    message: 'El rango está al revés',
+    path: ['to'],
+  })
+  .refine((q) => monthIndex(q.to) - monthIndex(q.from) < MAX_CARD_SPENDING_MONTHS, {
+    message: 'El rango no puede pasar de 120 meses',
+    path: ['to'],
+  });
+export type CardSpendingQuery = z.infer<typeof cardSpendingQuerySchema>;
+
+export interface CardSpendingData {
+  currency: Currency;
+  converted: boolean;
+  from: string;
+  to: string;
+  /** Un renglón por mes del rango, aunque no tenga gastos ("0.00"). */
+  months: { month: string; spent: string }[];
+  /** Por categoría, de mayor a menor. */
+  categories: { categoryId: string | null; amount: string; count: number }[];
 }
 
 // --- Datos del dashboard (GET /reporting/dashboard)
