@@ -126,7 +126,8 @@ export function FixedDepositForm({
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Se descuenta el monto de la cuenta de origen como una salida que no cuenta en las estadísticas.
+        Se descuenta el monto de la cuenta de origen como una salida que no cuenta en las
+        estadísticas.
       </p>
       <FormError error={save.error} />
       <FormActions pending={save.isPending} submitLabel="Cargar plazo fijo" />

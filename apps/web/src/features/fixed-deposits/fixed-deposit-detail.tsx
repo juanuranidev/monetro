@@ -51,13 +51,17 @@ export function FixedDepositDetail({
         <Fact label="Interés" value={money(deposit.interest)} />
         <Fact
           label={deposit.status === 'cobrado' ? 'Cobrado' : 'Valor actual'}
-          value={money(deposit.status === 'cobrado' ? deposit.settledAmount ?? '0' : deposit.value)}
+          value={money(
+            deposit.status === 'cobrado' ? (deposit.settledAmount ?? '0') : deposit.value,
+          )}
         />
       </dl>
 
       <DialogFooter className="items-center sm:justify-between">
         {confirmingDelete ? (
-          <p className="text-sm text-muted-foreground">Se borran el plazo fijo y sus movimientos.</p>
+          <p className="text-sm text-muted-foreground">
+            Se borran el plazo fijo y sus movimientos.
+          </p>
         ) : (
           <span />
         )}

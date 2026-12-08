@@ -46,7 +46,8 @@ export function FixedDepositSettle({
       }}
     >
       <p className="text-sm text-muted-foreground">
-        {deposit.accountEmoji} {deposit.accountName} · {deposit.status === 'vencido'
+        {deposit.accountEmoji} {deposit.accountName} ·{' '}
+        {deposit.status === 'vencido'
           ? `venció el ${formatDate(deposit.maturityDate)}`
           : 'rescate anticipado'}
       </p>
@@ -58,7 +59,9 @@ export function FixedDepositSettle({
         </div>
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Ganancia (sí cuenta en estadísticas)</dt>
-          <dd className="font-medium tabular-nums">{formatMoney(String(gain), deposit.currency)}</dd>
+          <dd className="font-medium tabular-nums">
+            {formatMoney(String(gain), deposit.currency)}
+          </dd>
         </div>
         <div className="flex justify-between gap-3 border-t pt-2">
           <dt className="font-medium">Entra a la cuenta</dt>
@@ -77,9 +80,7 @@ export function FixedDepositSettle({
             value={earnings}
             onChange={(e) => setEarnings(e.target.value)}
           />
-          <p className="text-xs text-muted-foreground">
-            Calculada: {money(deposit.interest)}
-          </p>
+          <p className="text-xs text-muted-foreground">Calculada: {money(deposit.interest)}</p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="settle-date">Fecha de cobro</Label>

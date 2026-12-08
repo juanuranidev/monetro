@@ -24,9 +24,7 @@ export function AccountMenu({ account, afterDelete }: { account: Account; afterD
   const preview = useQuery({
     queryKey: ['account-removal', account.id],
     queryFn: () =>
-      api<{ mercadopago: boolean; mailboxes: string[] }>(
-        `/accounts/${account.id}/removal-preview`,
-      ),
+      api<{ mercadopago: boolean; mailboxes: string[] }>(`/accounts/${account.id}/removal-preview`),
     enabled: confirm,
   });
   const integrations = [
