@@ -13,15 +13,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { FileDrop } from '@/components/file-drop';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Upload } from '@/components/icons';
 import { type ImportGuideStep, IMPORT_GUIDES } from './account-import-guides';
 import { api } from '@/lib/api';
 import { formatDateWith, formatMoney } from '@/lib/format';
 import { banksQuery, useApiMutation } from '@/lib/queries';
-import { cn } from '@/lib/utils';
 
 const REFRESH = [
   ['accounts'],
@@ -34,71 +32,6 @@ const REFRESH = [
 
 /** Fecha de revisión en dd/mm/yyyy, sin importar el formato elegido en Configuración. */
 const shortDate = (iso: string) => formatDateWith(iso, 'dd/mm/yyyy');
-
-/** Zona para soltar un archivo o hacer clic y elegirlo. */
-function FileDrop({
-  id,
-  label,
-  hint,
-  accept,
-  file,
-  onFile,
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  accept: string;
-  file: File | null;
-  onFile: (file: File | null) => void;
-}) {
-  const [over, setOver] = useState(false);
-  return (
-    <div className="grid content-start gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <label
-        htmlFor={id}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          const dropped = e.dataTransfer.files[0];
-          if (dropped) onFile(dropped);
-        }}
-        className={cn(
-          'grid min-h-36 cursor-pointer place-items-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition-colors hover:bg-muted/40',
-          over && 'border-primary bg-primary/5',
-          file && 'border-solid',
-        )}
-      >
-        <span className="mx-auto grid size-10 place-items-center rounded-lg border bg-background">
-          <Upload className="size-5 text-muted-foreground" />
-        </span>
-        {file ? (
-          <span className="grid min-w-0 gap-0.5">
-            <span className="truncate text-sm font-medium">{file.name}</span>
-            <span className="text-xs text-muted-foreground">Hacé clic para cambiarlo</span>
-          </span>
-        ) : (
-          <span className="grid gap-0.5">
-            <span className="text-sm font-medium">Arrastrá el archivo acá</span>
-            <span className="text-xs text-muted-foreground">o hacé clic · {hint}</span>
-          </span>
-        )}
-        <input
-          id={id}
-          type="file"
-          accept={accept}
-          className="sr-only"
-          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-        />
-      </label>
-    </div>
-  );
-}
 
 /** Captura de dónde sacar un dato. Sin imagen, muestra un espacio reservado del mismo tamaño. */
 function GuideCard({ step }: { step: ImportGuideStep }) {
@@ -243,7 +176,9 @@ export function AccountImportDialog({
                     <TabsTrigger key={b.id} value={b.id} disabled={!ok} className="gap-2">
                       <BankLogo slug={b.slug} name={b.name} />
                       {b.name}
-                      {!ok && <span className="text-xs text-muted-foreground">(sin plantilla)</span>}
+                      {!ok && (
+                        <span className="text-xs text-muted-foreground">(sin plantilla)</span>
+                      )}
                     </TabsTrigger>
                   );
                 })}
