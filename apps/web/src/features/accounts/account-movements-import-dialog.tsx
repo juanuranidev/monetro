@@ -136,10 +136,14 @@ export function AccountMovementsImportDialog({
                       variant="outline"
                       value={mode}
                       onValueChange={(v) => v && setMode(v as 'keep' | 'replace')}
-                      className="w-full sm:w-auto"
+                      className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"
                     >
-                      <ToggleGroupItem value="keep">Dejarlos como están</ToggleGroupItem>
-                      <ToggleGroupItem value="replace">Reemplazar los modificados</ToggleGroupItem>
+                      <ToggleGroupItem value="keep" className="w-full sm:w-auto">
+                        Dejarlos como están
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="replace" className="w-full sm:w-auto">
+                        Reemplazar los modificados
+                      </ToggleGroupItem>
                     </ToggleGroup>
                   </div>
                 )
@@ -205,13 +209,15 @@ function Section({
   footer?: ReactNode;
 }) {
   return (
-    <section className="grid gap-2">
+    <section className="grid min-w-0 gap-2">
       <h3 className="text-sm font-medium">{title}</h3>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       {count === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="grid max-h-72 gap-px overflow-y-auto rounded-lg border">{children}</ul>
+        <ul className="grid max-h-72 min-w-0 gap-px overflow-y-auto rounded-lg border">
+          {children}
+        </ul>
       )}
       {footer}
     </section>
@@ -228,7 +234,7 @@ function MovementLine({
   children?: React.ReactNode;
 }) {
   return (
-    <li className="grid gap-1 bg-card px-3 py-2">
+    <li className="grid min-w-0 gap-1 bg-card px-3 py-2">
       <div className="flex items-baseline justify-between gap-3">
         <span className={muted ? 'truncate text-muted-foreground' : 'truncate'}>
           {row.description}
