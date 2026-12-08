@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Decimal } from 'decimal.js';
-import readXlsxFile from 'read-excel-file/node';
 import { extractText, getDocumentProxy } from 'unpdf';
 import {
   ACCOUNT_IMPORT_STATUSES,
@@ -21,6 +20,7 @@ import { BanksApi } from '../banks/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
 import { TransactionsApi } from '../transactions/index.js';
 import { type StatementCard, readSantanderCards } from './domain/santander-card.js';
+import { atNoon, readExcelRows } from './domain/read-excel.js';
 import { importBalances } from './domain/import-balances.js';
 import {
   type MovementRow,
@@ -31,9 +31,6 @@ import {
   type StatementFixedDeposit,
   readSantanderStatement,
 } from './domain/santander-statement.js';
-
-/** Mediodía en Buenos Aires: un movimiento cae en su día sin depender de la zona horaria. */
-const atNoon = (day: string) => `${day}T12:00:00-03:00`;
 
 const statusSchema = z.enum(ACCOUNT_IMPORT_STATUSES).default('pending_review');
 const selectedSchema = z.array(z.number().int().min(0));
@@ -57,16 +54,6 @@ async function readPdfText(file: Buffer): Promise<string> {
       'VALIDATION_ERROR',
       'No pude leer el PDF. Subí el resumen de cuenta de Santander.',
     );
-  }
-}
-
-async function readExcelRows(file: Buffer): Promise<unknown[][]> {
-  try {
-    const sheets = (await readXlsxFile(file)) as unknown as { data: unknown[][] }[];
-    if (!sheets[0]) throw new Error('sin hojas');
-    return sheets[0].data;
-  } catch {
-    throw new DomainError('VALIDATION_ERROR', 'No pude abrir el Excel de movimientos.');
   }
 }
 
