@@ -14,8 +14,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
 import { currentMonth, monthRange } from '@/lib/format';
-import { accountsQuery, balancesQuery, cardsQuery, fixedDepositsQuery } from '@/lib/queries';
+import {
+  accountsQuery,
+  balancesQuery,
+  banksQuery,
+  cardsQuery,
+  fixedDepositsQuery,
+} from '@/lib/queries';
 import { AccountMenu } from './account-menu';
+import { AccountMovementsImportDialog } from './account-movements-import-dialog';
 import { CardRow } from './card-row';
 import { PatrimonySparkline } from './patrimony-sparkline';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
@@ -28,8 +35,11 @@ export function AccountDetailPage() {
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
   const { data: deposits = [] } = useQuery(fixedDepositsQuery);
+  const { data: banks = [] } = useQuery(banksQuery);
+  const [importingMovements, setImportingMovements] = useState(false);
 
   const account = accounts?.find((a) => a.id === accountId);
+  const isSantander = banks.find((b) => b.id === account?.bankId)?.slug === 'santander';
   const balance = balances.find((b) => b.accountId === accountId)?.balance;
   const accountCards = cards.filter((c) => c.accountId === accountId);
   // Plazos vigentes o vencidos sin cobrar del banco de esta cuenta, en su moneda: su valor hoy (capital
@@ -221,7 +231,16 @@ export function AccountDetailPage() {
             currency={account.currency}
             withUsd={false}
             hideAccount
-            toolbar={<MonthPicker value={month} onChange={setMonth} />}
+            toolbar={
+              <div className="flex flex-wrap items-center gap-2">
+                <MonthPicker value={month} onChange={setMonth} />
+                {isSantander && (
+                  <Button variant="outline" onClick={() => setImportingMovements(true)}>
+                    Importar movimientos
+                  </Button>
+                )}
+              </div>
+            }
             filters={{ ...monthRange(month), accountId, card: 'none' }}
             empty={
               <EmptyState
@@ -260,6 +279,13 @@ export function AccountDetailPage() {
           )}
         </TabsContent>
       </Tabs>
+      {isSantander && (
+        <AccountMovementsImportDialog
+          open={importingMovements}
+          onOpenChange={setImportingMovements}
+          accountId={accountId}
+        />
+      )}
     </>
   );
 }
