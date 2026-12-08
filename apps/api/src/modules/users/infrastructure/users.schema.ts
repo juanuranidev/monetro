@@ -33,6 +33,8 @@ export const users = pgTable(
     descriptionMaxChars: integer(),
     // Al categorizar una pata de transferencia, la otra pata recibe la misma categoría.
     propagateTransferCategory: boolean().notNull().default(true),
+    // Los plazos fijos valen capital + interés devengado sin cobrar; apagada, solo el capital.
+    includeAccruedInterest: boolean().notNull().default(true),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),
     // Tutoriales de pantalla ya vistos o salteados.

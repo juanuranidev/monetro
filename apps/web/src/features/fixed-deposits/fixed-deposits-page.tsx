@@ -31,7 +31,7 @@ import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
 import { useLastCount } from '@/lib/last-count';
-import { dollarRateQuery, fixedDepositsQuery, useApiMutation } from '@/lib/queries';
+import { dollarRateQuery, fixedDepositsQuery, settingsQuery, useApiMutation } from '@/lib/queries';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Mismos colores que el detalle: vigente en esmeralda, vencido (pendiente de cobro) en ámbar. */
@@ -46,6 +46,7 @@ const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard
 export function FixedDepositsPage() {
   const openDialog = useOpenDialog();
   const { data: deposits = [], isPending } = useQuery(fixedDepositsQuery);
+  const { data: settings } = useQuery(settingsQuery);
   const skeletonRows = useLastCount('monetro.fixed-deposits.count', isPending, deposits.length, 3);
   const { data: dollar } = useQuery(dollarRateQuery);
   const rate = dollar?.sell ? Number(dollar.sell) : null;
@@ -87,6 +88,9 @@ export function FixedDepositsPage() {
   const counted = open.filter((d) => d.currency === 'ARS' || rate !== null);
   const valuePesos = counted.reduce((sum, d) => sum + inPesos(d, d.value), 0) / 100;
   const capitalPesos = counted.reduce((sum, d) => sum + inPesos(d, d.principal), 0) / 100;
+  // Lo ganado va aparte del valor: según la preferencia, puede no estar sumado en él.
+  const interestPesos = counted.reduce((sum, d) => sum + inPesos(d, d.interest), 0) / 100;
+  const includesInterest = settings?.includeAccruedInterest ?? true;
   const valueDollars = rate ? valuePesos / rate : null;
   const hasTotals = open.length > 0;
 
@@ -140,12 +144,14 @@ export function FixedDepositsPage() {
                   <Money amount={capitalPesos.toFixed(2)} currency="ARS" />
                 </span>
                 <span className="flex justify-between gap-6">
-                  <span>Ganancia acumulada</span>
-                  <Money amount={(valuePesos - capitalPesos).toFixed(2)} currency="ARS" signed />
+                  <span>Ganancia acumulada{includesInterest ? '' : ' (no suma)'}</span>
+                  <Money amount={interestPesos.toFixed(2)} currency="ARS" signed />
                 </span>
               </TooltipContent>
             </Tooltip>
-            <span className="text-xs text-muted-foreground">Capital más intereses devengados</span>
+            <span className="text-xs text-muted-foreground">
+              {includesInterest ? 'Capital más intereses devengados' : 'Solo capital colocado'}
+            </span>
           </section>
           <section aria-label="Equivalente en dólares" className="grid gap-1.5 px-5 py-4">
             <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">

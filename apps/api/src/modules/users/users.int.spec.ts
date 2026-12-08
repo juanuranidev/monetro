@@ -75,6 +75,7 @@ describe('tutoriales por usuario', () => {
       fullDescriptions: false,
       descriptionMaxChars: null,
       propagateTransferCategory: true,
+      includeAccruedInterest: true,
     });
 
     await http()
@@ -88,6 +89,7 @@ describe('tutoriales por usuario', () => {
         fullDescriptions: false,
         descriptionMaxChars: null,
         propagateTransferCategory: true,
+        includeAccruedInterest: true,
       });
 
     await http()
@@ -101,6 +103,7 @@ describe('tutoriales por usuario', () => {
         fullDescriptions: false,
         descriptionMaxChars: null,
         propagateTransferCategory: true,
+        includeAccruedInterest: true,
       });
   });
 
@@ -117,6 +120,7 @@ describe('tutoriales por usuario', () => {
       fullDescriptions: false,
       descriptionMaxChars: null,
       propagateTransferCategory: true,
+      includeAccruedInterest: true,
     });
     await http()
       .patch('/api/users/me/settings')

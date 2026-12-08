@@ -87,6 +87,11 @@ export const userSettingsSchema = z.object({
    * se aplica también a la otra pata (aunque ya tuviera otra).
    */
   propagateTransferCategory: z.boolean(),
+  /**
+   * El valor de los plazos fijos (y los totales de capital que los suman) incluye el interés ganado
+   * y todavía no cobrado. Apagada, cada plazo vale su capital colocado.
+   */
+  includeAccruedInterest: z.boolean(),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 

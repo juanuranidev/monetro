@@ -89,7 +89,10 @@ export interface FixedDeposit {
   status: FixedDepositStatus;
   /** Intereses devengados a hoy (o total, si ya venció o se cobró). */
   interest: string;
-  /** Valor actual: capital + intereses devengados. Cero cuando ya se cobró. */
+  /**
+   * Valor actual: capital + intereses devengados, o solo el capital si la persona apagó
+   * `includeAccruedInterest`. Cero cuando ya se cobró.
+   */
   value: string;
   settledAmount: string | null;
   settledAt: string | null;

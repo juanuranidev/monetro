@@ -22,7 +22,8 @@ import { type Db, InjectDb } from '../../database/database.module.js';
 import { AccountsApi } from '../accounts/index.js';
 import { BanksApi } from '../banks/index.js';
 import { TransactionsApi } from '../transactions/index.js';
-import { interestAt, statusAt } from './domain/valuation.js';
+import { UsersApi } from '../users/index.js';
+import { interestAt, statusAt, valueAt } from './domain/valuation.js';
 import { fixedDeposits } from './infrastructure/fixed-deposits.schema.js';
 import { FIXED_DEPOSIT_PARSERS } from './parsers/index.js';
 import { todayInBuenosAires } from '@monetro/shared';
@@ -49,6 +50,7 @@ const atBuenosAires = (date: string) => `${date}T00:00:00-03:00`;
 type Context = {
   accounts: Map<string, { name: string; emoji: string; bankId: string | null }>;
   banks: Map<string, { id: string; name: string; emoji: string }>;
+  includeAccruedInterest: boolean;
 };
 
 @Injectable()
@@ -58,6 +60,7 @@ export class FixedDepositsApi {
     private readonly accounts: AccountsApi,
     private readonly transactions: TransactionsApi,
     private readonly banks: BanksApi,
+    private readonly users: UsersApi,
   ) {}
 
   async list(userId: string): Promise<FixedDeposit[]> {
@@ -93,7 +96,7 @@ export class FixedDepositsApi {
 
   /**
    * Plazos fijos colocados a cada fecha de `asOfs` ("AAAA-MM-DD"): constituidos y sin cobrar a esa fecha,
-   * con su valor a esa fecha (capital + interés devengado hasta ahí, como `value` de `list`).
+   * con su valor a esa fecha (como `value` de `list`: según la preferencia, con o sin el interés devengado).
    */
   async heldValues(
     userId: string,
@@ -115,17 +118,7 @@ export class FixedDepositsApi {
           asOf,
           accountId: row.accountId,
           currency: row.currency,
-          value: new Decimal(row.principal)
-            .plus(
-              interestAt({
-                principal: row.principal,
-                tna: row.tna,
-                startDate: row.startDate,
-                maturityDate: row.maturityDate,
-                asOf,
-              }),
-            )
-            .toFixed(4),
+          value: valueAt({ ...row, asOf }, ctx.includeAccruedInterest).toFixed(4),
         })),
     );
   }
@@ -383,22 +376,15 @@ export class FixedDepositsApi {
       settledAt: row.settledAt,
       asOf: today,
     });
-    const accrued = interestAt({ ...term, asOf: today });
-    const fullInterest = interestAt({ ...term, asOf: row.maturityDate });
     const principal = new Decimal(row.principal);
-
-    let interest: Decimal;
-    let value: Decimal;
-    if (status === 'cobrado') {
-      interest = new Decimal(row.settledAmount ?? 0).minus(principal);
-      value = new Decimal(0);
-    } else if (status === 'vencido') {
-      interest = fullInterest;
-      value = principal.plus(fullInterest);
-    } else {
-      interest = accrued;
-      value = principal.plus(accrued);
-    }
+    // interestAt se planta en el vencimiento: sirve igual para vigentes y vencidos.
+    const settled = status === 'cobrado';
+    const interest = settled
+      ? new Decimal(row.settledAmount ?? 0).minus(principal)
+      : interestAt({ ...term, asOf: today });
+    const value = settled
+      ? new Decimal(0)
+      : valueAt({ ...term, asOf: today }, ctx.includeAccruedInterest);
 
     return {
       id: row.id,
@@ -423,13 +409,15 @@ export class FixedDepositsApi {
     };
   }
 
-  /** Cuentas y bancos del usuario, para armar el DTO sin una consulta por plazo fijo. */
+  /** Cuentas, bancos y preferencia del usuario, para armar el DTO sin una consulta por plazo fijo. */
   private async context(userId: string): Promise<Context> {
-    const [accounts, banks] = await Promise.all([
+    const [accounts, banks, settings] = await Promise.all([
       this.accounts.listAccounts(userId),
       this.banks.list(userId),
+      this.users.getSettings(userId),
     ]);
     return {
+      includeAccruedInterest: settings.includeAccruedInterest,
       accounts: new Map(accounts.map((a) => [a.id, a])),
       banks: new Map(banks.map((b) => [b.id, b])),
     };

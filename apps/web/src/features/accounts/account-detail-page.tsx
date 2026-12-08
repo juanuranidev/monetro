@@ -20,6 +20,7 @@ import {
   banksQuery,
   cardsQuery,
   fixedDepositsQuery,
+  settingsQuery,
 } from '@/lib/queries';
 import { AccountMenu } from './account-menu';
 import { AccountMovementsImportDialog } from './account-movements-import-dialog';
@@ -35,6 +36,7 @@ export function AccountDetailPage() {
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: balances = [] } = useQuery(balancesQuery);
   const { data: deposits = [] } = useQuery(fixedDepositsQuery);
+  const { data: settings } = useQuery(settingsQuery);
   const { data: banks = [] } = useQuery(banksQuery);
   const [importingMovements, setImportingMovements] = useState(false);
 
@@ -42,8 +44,8 @@ export function AccountDetailPage() {
   const isSantander = banks.find((b) => b.id === account?.bankId)?.slug === 'santander';
   const balance = balances.find((b) => b.accountId === accountId)?.balance;
   const accountCards = cards.filter((c) => c.accountId === accountId);
-  // Plazos vigentes o vencidos sin cobrar del banco de esta cuenta, en su moneda: su valor hoy (capital
-  // más interés devengado). Son referencia: cada plazo ya cuenta una vez en el total general.
+  // Plazos vigentes o vencidos sin cobrar del banco de esta cuenta, en su moneda: su valor hoy (con o
+  // sin el interés devengado, según la preferencia). Son referencia: cada plazo ya cuenta una vez en el total general.
   // Se suman en centavos para no arrastrar errores de punto flotante.
   const held = deposits.filter(
     (d) =>
@@ -92,11 +94,7 @@ export function AccountDetailPage() {
       <header className="mb-8 grid gap-6">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex min-w-0 items-center gap-4">
-            <AccountAvatar
-              account={account}
-              className="size-12 text-2xl"
-              logoClassName="size-8"
-            />
+            <AccountAvatar account={account} className="size-12 text-2xl" logoClassName="size-8" />
             <div className="grid min-w-0 gap-0.5">
               <h1 className="truncate text-title">{account.name}</h1>
               {account.alias && (
@@ -186,7 +184,10 @@ export function AccountDetailPage() {
                             />
                           </span>
                           <span className="flex justify-between gap-6">
-                            <span>Ganancia acumulada</span>
+                            <span>
+                              Ganancia acumulada
+                              {settings?.includeAccruedInterest === false && ' (no suma)'}
+                            </span>
                             <Money
                               amount={(interestCents / 100).toFixed(2)}
                               currency={account.currency}

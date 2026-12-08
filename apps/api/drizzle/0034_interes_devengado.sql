@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "include_accrued_interest" boolean DEFAULT true NOT NULL;

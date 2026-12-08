@@ -483,7 +483,7 @@ export interface CapitalMonth {
   month: string;
   /** Saldo de las cuentas (lo disponible), sin plazos fijos. Null si el mes todavía no empezó. */
   available: string | null;
-  /** Valor de los plazos fijos vigentes a esa fecha (capital + interés devengado). Null si el mes todavía no empezó. */
+  /** Valor de los plazos fijos vigentes a esa fecha (con o sin el interés devengado, según la preferencia). Null si el mes todavía no empezó. */
   fixedDeposits: string | null;
   total: string | null;
 }

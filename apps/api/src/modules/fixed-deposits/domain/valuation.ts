@@ -21,6 +21,16 @@ export const interestAt = (input: {
     .toDecimalPlaces(4);
 };
 
+/**
+ * Valor de un plazo sin cobrar a `asOf`: capital más el interés devengado hasta ahí, o solo el capital
+ * si la persona no quiere contar lo que todavía no cobró.
+ */
+export const valueAt = (
+  input: Parameters<typeof interestAt>[0],
+  includeAccruedInterest: boolean,
+): Decimal =>
+  includeAccruedInterest ? interestAt(input).plus(input.principal) : new Decimal(input.principal);
+
 export const statusAt = (input: {
   maturityDate: string;
   settledAt: string | null;

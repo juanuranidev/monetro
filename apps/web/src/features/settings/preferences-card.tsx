@@ -7,6 +7,7 @@ import {
   Coins,
   GraduationCap,
   Info,
+  PiggyBank,
 } from '@/components/icons';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -39,6 +40,7 @@ const DESCRIPTION_MAX_CHARS_OPTIONS = [20, 30, 40, 60, 80, 100, 150] as const;
 /** Opciones de preferencias: el menú de la izquierda. Para agregar una, sumá una entrada acá. */
 const SECTIONS = [
   { key: 'montos', label: 'Montos', icon: Coins },
+  { key: 'plazos', label: 'Plazos fijos', icon: PiggyBank },
   { key: 'fechas', label: 'Fechas', icon: CalendarClock },
   { key: 'descripciones', label: 'Descripciones', icon: AlignLeft },
   { key: 'transferencias', label: 'Transferencias', icon: ArrowsLeftRight },
@@ -75,6 +77,7 @@ export function PreferencesTab() {
         </nav>
         <div className="min-w-0">
           {selected === 'montos' && <MontosPreference />}
+          {selected === 'plazos' && <FixedDepositsPreference />}
           {selected === 'fechas' && <DatePreference />}
           {selected === 'descripciones' && <DescriptionPreference />}
           {selected === 'transferencias' && <TransferPreference />}
@@ -152,6 +155,42 @@ function MontosPreference() {
             : 'Con la opción apagada, los montos solo se muestran en pesos.'}
         </p>
       </section>
+    </div>
+  );
+}
+
+/** Opción "Plazos fijos": si el interés ganado y sin cobrar cuenta en el capital. */
+function FixedDepositsPreference() {
+  const { data: settings } = useQuery(settingsQuery);
+  const save = useApiMutation(
+    (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
+    // Cambia el valor de cada plazo: se vuelve a pedir todo lo que lo suma.
+    [['settings'], ['fixed-deposits'], ['dashboard'], ['yearly']],
+    'Preferencia guardada',
+  );
+
+  return (
+    <div className="grid gap-8">
+      <div className="grid gap-1.5">
+        <h3 className="text-base font-semibold">Plazos fijos</h3>
+        <p className="text-sm text-muted-foreground">Cuánto vale un plazo fijo sin cobrar.</p>
+      </div>
+
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1.5">
+          <Label htmlFor="include-accrued-interest">Sumar el interés ganado y no cobrado</Label>
+          <p className="text-sm text-muted-foreground">
+            Prendida, los gráficos y totales de capital suman cada plazo fijo con lo que ganó hasta
+            la fecha. Apagada, suman solo el capital colocado.
+          </p>
+        </div>
+        <Switch
+          id="include-accrued-interest"
+          checked={settings?.includeAccruedInterest ?? true}
+          disabled={!settings || save.isPending}
+          onCheckedChange={(checked) => save.mutate({ includeAccruedInterest: checked })}
+        />
+      </div>
     </div>
   );
 }

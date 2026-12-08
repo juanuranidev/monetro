@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daysBetweenDates as daysBetween } from '@monetro/shared';
-import { interestAt, statusAt } from './valuation.js';
+import { interestAt, statusAt, valueAt } from './valuation.js';
 
 const base = {
   principal: '1000000',
@@ -29,6 +29,12 @@ describe('valuación de plazos fijos', () => {
     expect(full.toFixed(4)).toBe('49315.0685');
   });
 
+  it('el valor suma el interés devengado sin cobrar solo si se pide', () => {
+    const at = { ...base, asOf: '2026-01-31' };
+    expect(valueAt(at, true).toFixed(4)).toBe('1024657.5342');
+    expect(valueAt(at, false).toFixed(4)).toBe('1000000.0000');
+  });
+
   it('el estado sale de la fecha de vencimiento y del cobro', () => {
     expect(statusAt({ maturityDate: '2026-03-02', settledAt: null, asOf: '2026-02-01' })).toBe(
       'vigente',
@@ -36,8 +42,8 @@ describe('valuación de plazos fijos', () => {
     expect(statusAt({ maturityDate: '2026-03-02', settledAt: null, asOf: '2026-03-02' })).toBe(
       'vencido',
     );
-    expect(statusAt({ maturityDate: '2026-03-02', settledAt: '2026-03-02', asOf: '2026-04-01' })).toBe(
-      'cobrado',
-    );
+    expect(
+      statusAt({ maturityDate: '2026-03-02', settledAt: '2026-03-02', asOf: '2026-04-01' }),
+    ).toBe('cobrado');
   });
 });

@@ -108,6 +108,7 @@ Desarrollo:
 - Cuenta: tiene moneda fija (no se edita) y saldo inicial. Su saldo lo calcula `reporting`: saldo inicial + ingresos − gastos confirmados **sin tarjeta**.
 - Tarjeta: pertenece a una cuenta. Sus consumos pueden ser en ARS o USD y no mueven el saldo de la cuenta hasta que se paga el resumen.
 - Movimiento sin tarjeta: tiene que estar en la moneda de la cuenta (`CURRENCY_MISMATCH`). Las altas manuales quedan `confirmed`/`manual`.
+- Plazos fijos: el interés devengado es simple, TNA × días corridos / 365, hasta el vencimiento. La preferencia `includeAccruedInterest` (prendida por defecto) decide si el `value` de cada plazo lo suma; se aplica solo en `FixedDepositsApi`, así que todos los totales y gráficos tienen que partir de `value` y no sumar `interest` aparte.
 - Schemas de edición: se arman con los campos sin `.default()`, porque `.partial()` de Zod 4 igual aplica los defaults y un PATCH pisaría valores.
 - Las migraciones corren dentro de un advisory lock de Postgres, así dos procesos no migran a la vez.
 

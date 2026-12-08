@@ -60,6 +60,7 @@ export class UsersApi {
         fullDescriptions: users.fullDescriptions,
         descriptionMaxChars: users.descriptionMaxChars,
         propagateTransferCategory: users.propagateTransferCategory,
+        includeAccruedInterest: users.includeAccruedInterest,
       })
       .from(users)
       .where(eq(users.id, id));

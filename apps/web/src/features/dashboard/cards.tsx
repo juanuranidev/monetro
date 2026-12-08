@@ -68,6 +68,7 @@ import {
   categoriesQuery,
   transactionsQuery,
   yearlyDataQuery,
+  settingsQuery,
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -1802,6 +1803,7 @@ function FixedDepositsNote({ excluded }: { excluded: number }) {
 }
 
 function FixedDepositsTotal({ data, currency }: CardContext) {
+  const { data: settings } = useQuery(settingsQuery);
   if (!data) return <Loading variant="list" />;
   const { items, excluded } = data.fixedDeposits;
   const total = items.reduce((s, i) => s + Number(i.value), 0);
@@ -1817,7 +1819,8 @@ function FixedDepositsTotal({ data, currency }: CardContext) {
             {formatMoney(String(total), currency)}
           </span>
           <p className="text-sm text-muted-foreground tabular-nums">
-            Interés devengado: {formatMoney(String(interest), currency)} · {items.length}{' '}
+            Interés devengado: {formatMoney(String(interest), currency)}
+            {settings?.includeAccruedInterest === false && ' (no suma)'} · {items.length}{' '}
             {items.length === 1 ? 'plazo' : 'plazos'}
             {overdue > 0 && ` · ${overdue} vencido${overdue === 1 ? '' : 's'} sin cobrar`}
           </p>

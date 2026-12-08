@@ -82,7 +82,47 @@ describe('plazos fijos', () => {
     const { body: page } = await as(auth)
       .get(`/api/transactions?accountId=${account.id}`)
       .expect(200);
-    expect(page.items[0]).toMatchObject({ type: 'expense', amount: '400000.0000', excludeFromStats: true });
+    expect(page.items[0]).toMatchObject({
+      type: 'expense',
+      amount: '400000.0000',
+      excludeFromStats: true,
+    });
+  });
+
+  it('con la preferencia apagada, el interés sin cobrar no suma al valor ni al capital', async () => {
+    const headers = await signUp('pf-sin-interes');
+    const { body: account } = await as(headers)
+      .post('/api/accounts', { name: 'Banco Ejemplo', currency: 'ARS', initialBalance: '1000000' })
+      .expect(201);
+    const today = todayInBuenosAires();
+    await as(headers)
+      .post('/api/fixed-deposits', {
+        accountId: account.id,
+        principal: '400000',
+        tna: '30',
+        startDate: addDays(today, -10),
+        maturityDate: addDays(today, 100),
+      })
+      .expect(201);
+    const capitalNow = async () => {
+      const month = today.slice(0, 7);
+      const { body } = await as(headers)
+        .get(`/api/reporting/yearly?year=${today.slice(0, 4)}&currency=ARS&convert=false`)
+        .expect(200);
+      return Number(body.months.find((m: { month: string }) => m.month === month).balance);
+    };
+    expect(await capitalNow()).toBeCloseTo(1003287.67, 2);
+
+    await request(app.getHttpServer())
+      .patch('/api/users/me/settings')
+      .set(headers)
+      .send({ includeAccruedInterest: false })
+      .expect(200);
+
+    const [fd] = (await as(headers).get('/api/fixed-deposits').expect(200)).body;
+    expect(fd.value).toBe('400000.0000');
+    expect(Number(fd.interest)).toBeCloseTo(3287.6712, 3);
+    expect(await capitalNow()).toBe(1000000);
   });
 
   it('no carga dos veces el mismo plazo fijo', async () => {
@@ -130,9 +170,15 @@ describe('plazos fijos', () => {
     });
     expect(await balanceOf(auth, account.id)).toBe(12.5);
 
-    const { body: page } = await as(auth).get(`/api/transactions?accountId=${account.id}`).expect(200);
-    const capital = page.items.find((t: { description: string }) => t.description === 'Cobro plazo fijo');
-    const gain = page.items.find((t: { description: string }) => t.description === 'Ganancia plazo fijo');
+    const { body: page } = await as(auth)
+      .get(`/api/transactions?accountId=${account.id}`)
+      .expect(200);
+    const capital = page.items.find(
+      (t: { description: string }) => t.description === 'Cobro plazo fijo',
+    );
+    const gain = page.items.find(
+      (t: { description: string }) => t.description === 'Ganancia plazo fijo',
+    );
     expect(Number(capital.amount)).toBe(1000);
     expect(capital).toMatchObject({ type: 'income', excludeFromStats: true });
     expect(Number(gain.amount)).toBe(12.5);
@@ -156,18 +202,29 @@ describe('plazos fijos', () => {
     expect(vencido.status).toBe('vencido');
 
     const fueraDeRango = await as(auth)
-      .post(`/api/fixed-deposits/${vencido.id}/settle`, { earnings: '16', date: addDays(today, -90) })
+      .post(`/api/fixed-deposits/${vencido.id}/settle`, {
+        earnings: '16',
+        date: addDays(today, -90),
+      })
       .expect(400);
     expect(fueraDeRango.body.error.code).toBe('VALIDATION_ERROR');
 
     const cobrado = (
       await as(auth).post(`/api/fixed-deposits/${vencido.id}/settle`, { earnings: '0' }).expect(201)
     ).body;
-    expect(cobrado).toMatchObject({ status: 'cobrado', settledAmount: '1000.0000', interest: '0.0000' });
-    const again = await as(auth).post(`/api/fixed-deposits/${vencido.id}/settle`, { earnings: '5' }).expect(400);
+    expect(cobrado).toMatchObject({
+      status: 'cobrado',
+      settledAmount: '1000.0000',
+      interest: '0.0000',
+    });
+    const again = await as(auth)
+      .post(`/api/fixed-deposits/${vencido.id}/settle`, { earnings: '5' })
+      .expect(400);
     expect(again.body.error.code).toBe('VALIDATION_ERROR');
 
-    const { body: page } = await as(auth).get(`/api/transactions?accountId=${account.id}`).expect(200);
+    const { body: page } = await as(auth)
+      .get(`/api/transactions?accountId=${account.id}`)
+      .expect(200);
     const incomes = page.items.filter((t: { type: string }) => t.type === 'income');
     expect(incomes).toHaveLength(1);
     expect(incomes[0]).toMatchObject({ description: 'Cobro plazo fijo', excludeFromStats: true });
@@ -206,7 +263,8 @@ describe('plazos fijos', () => {
 
   it('importa el archivo: vista previa sin crear nada, y confirmación que crea todo', async () => {
     const account = await newAccount('0', santanderId);
-    const list = async () => (await as(auth).get('/api/fixed-deposits').expect(200)).body as unknown[];
+    const list = async () =>
+      (await as(auth).get('/api/fixed-deposits').expect(200)).body as unknown[];
     const before = (await list()).length;
 
     const preview = await request(app.getHttpServer())
@@ -217,7 +275,12 @@ describe('plazos fijos', () => {
       .expect(201);
     expect(preview.body.errors).toEqual([]);
     expect(preview.body.rows).toHaveLength(2);
-    expect(preview.body.rows[0]).toMatchObject({ principal: '1000000.0000', tna: '30.0000', startDate: '2026-10-01', maturityDate: '2027-04-01' });
+    expect(preview.body.rows[0]).toMatchObject({
+      principal: '1000000.0000',
+      tna: '30.0000',
+      startDate: '2026-10-01',
+      maturityDate: '2027-04-01',
+    });
     expect((await list()).length).toBe(before);
 
     const imported = await request(app.getHttpServer())
@@ -241,7 +304,8 @@ describe('plazos fijos', () => {
 
   it('si el archivo tiene una fila que no se lee, no crea nada', async () => {
     const account = await newAccount('0', santanderId);
-    const list = async () => (await as(auth).get('/api/fixed-deposits').expect(200)).body as unknown[];
+    const list = async () =>
+      (await as(auth).get('/api/fixed-deposits').expect(200)).body as unknown[];
     const before = (await list()).length;
 
     const preview = await request(app.getHttpServer())
@@ -250,7 +314,9 @@ describe('plazos fijos', () => {
       .field('accountId', account.id)
       .attach('file', fixture('tenencia-con-error.xlsx'))
       .expect(201);
-    expect(preview.body.errors).toEqual([{ line: 5, message: 'No pude leer fecha de vencimiento' }]);
+    expect(preview.body.errors).toEqual([
+      { line: 5, message: 'No pude leer fecha de vencimiento' },
+    ]);
 
     const rejected = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import')
@@ -276,7 +342,9 @@ describe('plazos fijos', () => {
         })
         .expect(201)
     ).body;
-    await as(otherAuth).post(`/api/fixed-deposits/${fd.id}/settle`, { earnings: '101' }).expect(404);
+    await as(otherAuth)
+      .post(`/api/fixed-deposits/${fd.id}/settle`, { earnings: '101' })
+      .expect(404);
     await as(otherAuth).delete(`/api/fixed-deposits/${fd.id}`).expect(404);
   });
   it('crea la cuenta con alias y, opcional, su plazo fijo en un solo paso', async () => {
@@ -310,7 +378,9 @@ describe('plazos fijos', () => {
       .expect(201);
 
     const { body: deposits } = await as(cuenta).get('/api/fixed-deposits').expect(200);
-    expect(deposits.filter((d: { accountId: string }) => d.accountId === withDeposit.id)).toHaveLength(1);
+    expect(
+      deposits.filter((d: { accountId: string }) => d.accountId === withDeposit.id),
+    ).toHaveLength(1);
     expect(await balanceOf(cuenta, withDeposit.id)).toBe(500000);
   });
 
@@ -321,10 +391,17 @@ describe('plazos fijos', () => {
       .post('/api/fixed-deposits/with-account', {
         name: 'Cuenta que no debe existir',
         currency: 'ARS',
-        fixedDeposit: { principal: '1000', tna: '10', startDate: today, maturityDate: addDays(today, -1) },
+        fixedDeposit: {
+          principal: '1000',
+          tna: '10',
+          startDate: today,
+          maturityDate: addDays(today, -1),
+        },
       })
       .expect(400);
     const { body: accounts } = await as(cuenta).get('/api/accounts').expect(200);
-    expect(accounts.some((a: { name: string }) => a.name === 'Cuenta que no debe existir')).toBe(false);
+    expect(accounts.some((a: { name: string }) => a.name === 'Cuenta que no debe existir')).toBe(
+      false,
+    );
   });
 });
