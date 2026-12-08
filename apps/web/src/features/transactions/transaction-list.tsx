@@ -1,6 +1,5 @@
 import type { CategoryIconKey } from '@monetro/shared';
 import { CategoryIcon } from '@/components/category-icon';
-import { TruncatedText } from '@/components/truncated-text';
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -44,16 +43,16 @@ import {
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { LinkTransferDialog } from './link-transfer-dialog';
 import { api } from '@/lib/api';
-import { formatDate, formatDateInList, formatMoney, toDateInput, todayInput } from '@/lib/format';
+import { formatDate, formatDateInList, toDateInput, todayInput } from '@/lib/format';
 import {
   accountsQuery,
   cardsQuery,
   categoriesQuery,
-  dollarRateQuery,
   settingsQuery,
   useApiMutation,
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { MovementAmount, MovementDescription } from './movement-cells';
 import { TransactionDetailDialog } from './transaction-detail-dialog';
 
 type Row = TransactionListItem;
@@ -104,7 +103,6 @@ export function TransactionList({
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
   const { data: settings } = useQuery(settingsQuery);
-  const { data: dollar } = useQuery(dollarRateQuery);
   const openDialog = useOpenDialog();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
@@ -157,11 +155,8 @@ export function TransactionList({
     );
 
   const showBalance = transactions.some((t) => t.balanceAfter != null);
-  // Dólar del día (venta, igual que el dashboard). Solo para montos en pesos.
-  const usdEquivalent = settings?.showUsdEquivalent && dollar?.sell ? dollar.sell : null;
   // Descripción completa (varias líneas) o recortada en una.
   const fullDescriptions = !!settings?.fullDescriptions;
-  const descriptionMaxChars = fullDescriptions ? null : (settings?.descriptionMaxChars ?? null);
 
   return (
     <>
@@ -245,7 +240,7 @@ export function TransactionList({
               <li
                 key={t.id}
                 className={cn(
-                  'flex h-13 items-center gap-3 px-4',
+                  'flex min-h-13 items-center gap-3 px-4 py-2',
                   pending && 'bg-warning/[0.04]',
                   fresh.has(t.id) && 'animate-row-flash',
                 )}
@@ -263,10 +258,8 @@ export function TransactionList({
                   }
                 />
                 <div className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="flex items-center gap-2">
-                    <TruncatedText className="font-medium" maxChars={descriptionMaxChars}>
-                      {t.description}
-                    </TruncatedText>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <MovementDescription text={t.description} />
                     {pending && (
                       <Badge variant="outline" className="border-warning/50 text-warning">
                         Pendiente
@@ -285,12 +278,11 @@ export function TransactionList({
                 <div className="grid shrink-0 justify-items-end gap-0.5">
                   <span
                     className={cn(
-                      'font-semibold tabular-nums',
+                      'text-right font-semibold tabular-nums',
                       t.type === 'income' ? 'text-positive' : 'text-foreground',
                     )}
                   >
-                    {t.type === 'income' ? '+' : '−'}
-                    {formatMoney(t.amount, t.currency)}
+                    <MovementAmount type={t.type} amount={t.amount} currency={t.currency} />
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {formatDateInList(day)}
@@ -363,17 +355,15 @@ export function TransactionList({
                     <TableCell className="tabular-nums text-muted-foreground">
                       {formatDateInList(day)}
                     </TableCell>
-                    <TableCell className={fullDescriptions ? 'min-w-[240px]' : 'max-w-[300px]'}>
+                    <TableCell
+                      className={
+                        fullDescriptions ? 'min-w-[160px] whitespace-normal' : 'max-w-[300px]'
+                      }
+                    >
                       <span
                         className={cn('flex items-center gap-2', fullDescriptions && 'flex-wrap')}
                       >
-                        {fullDescriptions ? (
-                          <span className="font-medium break-words">{t.description}</span>
-                        ) : (
-                          <TruncatedText className="font-medium" maxChars={descriptionMaxChars}>
-                            {t.description}
-                          </TruncatedText>
-                        )}
+                        <MovementDescription text={t.description} />
                         {pending && (
                           <Badge variant="outline" className="border-warning/50 text-warning">
                             Pendiente
@@ -389,13 +379,7 @@ export function TransactionList({
                         t.type === 'income' ? 'text-positive' : 'text-foreground',
                       )}
                     >
-                      {t.type === 'income' ? '+' : '−'}
-                      {formatMoney(t.amount, t.currency)}
-                      {usdEquivalent && t.currency === 'ARS' && (
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          {formatMoney(String(Number(t.amount) / Number(usdEquivalent)), 'USD')}
-                        </span>
-                      )}
+                      <MovementAmount type={t.type} amount={t.amount} currency={t.currency} />
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {category ? (
