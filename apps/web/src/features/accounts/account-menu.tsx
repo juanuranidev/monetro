@@ -1,6 +1,6 @@
 import type { Account } from '@monetro/shared';
 import { useNavigate } from '@tanstack/react-router';
-import { CreditCard, MoreHorizontal, Pencil, Trash2 } from '@/components/icons';
+import { CreditCard, MoreHorizontal, Pencil, Scale, Trash2 } from '@/components/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -17,7 +17,15 @@ import { api } from '@/lib/api';
 import { useApiMutation } from '@/lib/queries';
 
 /** Acciones de una cuenta: editar, agregar tarjeta y borrar. */
-export function AccountMenu({ account, afterDelete }: { account: Account; afterDelete?: string }) {
+export function AccountMenu({
+  account,
+  afterDelete,
+  tutorialId,
+}: {
+  account: Account;
+  afterDelete?: string;
+  tutorialId?: string;
+}) {
   const openDialog = useOpenDialog();
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
@@ -43,11 +51,19 @@ export function AccountMenu({ account, afterDelete }: { account: Account; afterD
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={`Acciones de ${account.name}`}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Acciones de ${account.name}`}
+            data-tutorial={tutorialId}
+          >
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem onSelect={() => openDialog({ kind: 'level-account', account })}>
+            <Scale /> Nivelar con el banco
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => openDialog({ kind: 'account', account })}>
             <Pencil /> Editar cuenta
           </DropdownMenuItem>

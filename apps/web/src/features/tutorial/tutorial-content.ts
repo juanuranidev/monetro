@@ -124,8 +124,8 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       },
       {
         target: 'account-level',
-        title: 'Nivelar',
-        body: 'Si el saldo de Monetro no coincide con el del banco, Nivelar carga la diferencia. Suma al saldo, pero no cuenta en estadísticas.',
+        title: 'Opciones de la cuenta',
+        body: 'Acá están Nivelar, editar y borrar la cuenta. Si el saldo de Monetro no coincide con el del banco, Nivelar carga la diferencia: suma al saldo, pero no cuenta en estadísticas.',
         example: 'El banco muestra $412.300 y Monetro $410.000: se carga una diferencia de $2.300.',
       },
     ],

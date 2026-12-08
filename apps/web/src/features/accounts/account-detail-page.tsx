@@ -2,7 +2,7 @@ import { LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { AccountAvatar } from '@/components/account-avatar';
-import { ArrowLeft, CreditCard, Info, ListOrdered, Plus, Scale } from '@/components/icons';
+import { ArrowLeft, CreditCard, Info, ListOrdered, Plus, Upload } from '@/components/icons';
 import { useState } from 'react';
 import { Money } from '@/components/money';
 import { MonthPicker } from '@/components/month-picker';
@@ -108,20 +108,18 @@ export function AccountDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {isSantander && (
+              <Button variant="outline" onClick={() => setImportingMovements(true)}>
+                <Upload /> Importar
+              </Button>
+            )}
             <Button
               data-tutorial="account-new"
               onClick={() => openDialog({ kind: 'transaction', accountId })}
             >
               <Plus /> Movimiento
             </Button>
-            <Button
-              data-tutorial="account-level"
-              variant="outline"
-              onClick={() => openDialog({ kind: 'level-account', account })}
-            >
-              <Scale /> Nivelar
-            </Button>
-            <AccountMenu account={account} afterDelete="/accounts" />
+            <AccountMenu account={account} afterDelete="/accounts" tutorialId="account-level" />
           </div>
         </div>
         {/* Saldo como dato principal, desglose compacto y el capital de la cuenta mes a mes. Sin card: va directo sobre la página. */}
@@ -231,16 +229,7 @@ export function AccountDetailPage() {
             currency={account.currency}
             withUsd={false}
             hideAccount
-            toolbar={
-              <div className="flex flex-wrap items-center gap-2">
-                <MonthPicker value={month} onChange={setMonth} />
-                {isSantander && (
-                  <Button variant="outline" onClick={() => setImportingMovements(true)}>
-                    Importar movimientos
-                  </Button>
-                )}
-              </div>
-            }
+            toolbar={<MonthPicker value={month} onChange={setMonth} />}
             filters={{ ...monthRange(month), accountId, card: 'none' }}
             empty={
               <EmptyState
