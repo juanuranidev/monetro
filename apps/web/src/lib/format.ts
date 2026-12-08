@@ -188,3 +188,11 @@ export function formatAgo(iso: string) {
   if (minutes < 60 * 24) return rtf.format(-Math.round(minutes / 60), 'hour');
   return rtf.format(-Math.round(minutes / 1440), 'day');
 }
+
+/**
+ * "Valor a hoy" de Plazos fijos: capital más interés ganado, siempre. No sigue la preferencia
+ * `includeAccruedInterest` (esa decide el `value` que suman los totales de capital). Se suma en
+ * diezmilésimas para no arrastrar errores de punto flotante.
+ */
+export const todayValue = (d: { principal: string; interest: string }) =>
+  ((Math.round(Number(d.principal) * 1e4) + Math.round(Number(d.interest) * 1e4)) / 1e4).toFixed(4);

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney, todayValue } from '@/lib/format';
 import { useApiMutation } from '@/lib/queries';
 
 const STATUS: Record<FixedDepositStatus, { label: string; className: string }> = {
@@ -48,11 +48,11 @@ export function FixedDepositDetail({
         <Fact label="TNA" value={`${Number(deposit.tna)}%`} />
         <Fact label="Inicio" value={formatDate(deposit.startDate)} />
         <Fact label="Vencimiento" value={formatDate(deposit.maturityDate)} />
-        <Fact label="Interés" value={money(deposit.interest)} />
+        <Fact label="Interés ganado" value={money(deposit.interest)} />
         <Fact
           label={deposit.status === 'cobrado' ? 'Cobrado' : 'Valor actual'}
           value={money(
-            deposit.status === 'cobrado' ? (deposit.settledAmount ?? '0') : deposit.value,
+            deposit.status === 'cobrado' ? (deposit.settledAmount ?? '0') : todayValue(deposit),
           )}
         />
       </dl>

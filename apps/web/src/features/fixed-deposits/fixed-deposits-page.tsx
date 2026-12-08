@@ -26,12 +26,11 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { TableSkeleton } from '@/components/table-skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { api } from '@/lib/api';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney, todayValue } from '@/lib/format';
 import { useLastCount } from '@/lib/last-count';
-import { dollarRateQuery, fixedDepositsQuery, settingsQuery, useApiMutation } from '@/lib/queries';
+import { dollarRateQuery, fixedDepositsQuery, useApiMutation } from '@/lib/queries';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Mismos colores que el detalle: vigente en esmeralda, vencido (pendiente de cobro) en ámbar. */
@@ -46,7 +45,6 @@ const REFRESH = [['fixed-deposits'], ['balances'], ['transactions'], ['dashboard
 export function FixedDepositsPage() {
   const openDialog = useOpenDialog();
   const { data: deposits = [], isPending } = useQuery(fixedDepositsQuery);
-  const { data: settings } = useQuery(settingsQuery);
   const skeletonRows = useLastCount('monetro.fixed-deposits.count', isPending, deposits.length, 3);
   const { data: dollar } = useQuery(dollarRateQuery);
   const rate = dollar?.sell ? Number(dollar.sell) : null;
@@ -86,11 +84,9 @@ export function FixedDepositsPage() {
   const inPesos = (d: FixedDeposit, amount: string) =>
     Math.round(Number(amount) * 100 * (d.currency === 'USD' ? (rate ?? 0) : 1));
   const counted = open.filter((d) => d.currency === 'ARS' || rate !== null);
-  const valuePesos = counted.reduce((sum, d) => sum + inPesos(d, d.value), 0) / 100;
+  const valuePesos = counted.reduce((sum, d) => sum + inPesos(d, todayValue(d)), 0) / 100;
   const capitalPesos = counted.reduce((sum, d) => sum + inPesos(d, d.principal), 0) / 100;
-  // Lo ganado va aparte del valor: según la preferencia, puede no estar sumado en él.
   const interestPesos = counted.reduce((sum, d) => sum + inPesos(d, d.interest), 0) / 100;
-  const includesInterest = settings?.includeAccruedInterest ?? true;
   const valueDollars = rate ? valuePesos / rate : null;
   const hasTotals = open.length > 0;
 
@@ -132,26 +128,21 @@ export function FixedDepositsPage() {
                 ARS
               </span>
             </h2>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" className="w-fit cursor-help text-left">
-                  <Money amount={valuePesos} currency="ARS" className="text-3xl font-semibold" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="grid gap-1.5 tabular-nums">
-                <span className="flex justify-between gap-6">
-                  <span>Capital colocado</span>
+            <Money amount={valuePesos} currency="ARS" className="text-3xl font-semibold" />
+            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+              <div className="flex gap-1.5">
+                <dt>Capital colocado</dt>
+                <dd className="font-medium text-foreground">
                   <Money amount={capitalPesos.toFixed(2)} currency="ARS" />
-                </span>
-                <span className="flex justify-between gap-6">
-                  <span>Ganancia acumulada{includesInterest ? '' : ' (no suma)'}</span>
+                </dd>
+              </div>
+              <div className="flex gap-1.5">
+                <dt>Interés ganado</dt>
+                <dd className="font-medium text-positive">
                   <Money amount={interestPesos.toFixed(2)} currency="ARS" signed />
-                </span>
-              </TooltipContent>
-            </Tooltip>
-            <span className="text-xs text-muted-foreground">
-              {includesInterest ? 'Capital más intereses devengados' : 'Solo capital colocado'}
-            </span>
+                </dd>
+              </div>
+            </dl>
           </section>
           <section aria-label="Equivalente en dólares" className="grid gap-1.5 px-5 py-4">
             <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
@@ -186,6 +177,7 @@ export function FixedDepositsPage() {
               { label: 'Vence', width: 'w-20' },
               { label: 'TNA', width: 'w-10', right: true },
               { label: 'Capital', width: 'w-24', right: true },
+              { label: 'Interés ganado', width: 'w-20', right: true },
               { label: 'Valor a hoy', width: 'w-24', right: true },
               { label: 'Estado', width: 'w-16' },
               { label: '', width: '' },
@@ -236,7 +228,7 @@ export function FixedDepositsPage() {
           ) : (
             <Card data-tutorial="fixed-list" className="gap-0 py-0">
               <div className="overflow-x-auto">
-                <table className="w-full whitespace-nowrap text-sm sm:min-w-[860px]">
+                <table className="w-full whitespace-nowrap text-sm sm:min-w-[980px]">
                   <thead className="text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2 font-medium">Cuenta asignada</th>
@@ -244,6 +236,7 @@ export function FixedDepositsPage() {
                       <th className="px-4 py-2 font-medium">Vence</th>
                       <th className="px-4 py-2 text-right font-medium">TNA</th>
                       <th className="px-4 py-2 text-right font-medium">Capital</th>
+                      <th className="px-4 py-2 text-right font-medium">Interés ganado</th>
                       <th className="px-4 py-2 text-right font-medium">Valor a hoy</th>
                       <th className="px-4 py-2 font-medium">Estado</th>
                       <th className="w-12 px-2 py-2" aria-label="Acciones" />
@@ -273,11 +266,14 @@ export function FixedDepositsPage() {
                         <td className="px-4 py-3 text-right">
                           <Money amount={d.principal} currency={d.currency} />
                         </td>
+                        <td className="px-4 py-3 text-right text-positive">
+                          <Money amount={d.interest} currency={d.currency} signed />
+                        </td>
                         <td className="px-4 py-3 text-right">
                           {d.status === 'cobrado' ? (
                             <span className="text-muted-foreground">—</span>
                           ) : (
-                            <Money amount={d.value} currency={d.currency} />
+                            <Money amount={todayValue(d)} currency={d.currency} />
                           )}
                         </td>
                         <td className="px-4 py-3">

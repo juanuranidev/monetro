@@ -196,6 +196,9 @@ function FixedDepositsPreference() {
               {formatMoney('100000', 'ARS')} (solo lo que pusiste).
             </li>
           </ul>
+          <p className="text-sm text-muted-foreground">
+            La pantalla de Plazos fijos muestra siempre el interés, esté como esté.
+          </p>
         </div>
         <Switch
           id="include-accrued-interest"

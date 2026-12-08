@@ -159,7 +159,7 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       {
         target: 'fixed-totals',
         title: 'Valor a hoy',
-        body: 'Cuánto valen hoy tus plazos fijos vigentes y vencidos sin cobrar, por moneda. Debajo va el capital colocado.',
+        body: 'Cuánto valen hoy tus plazos fijos vigentes y vencidos sin cobrar, por moneda. Debajo van el capital colocado y el interés ganado.',
         example: '$1.000.000 colocados que hoy valen $1.082.000.',
       },
       {
@@ -352,5 +352,6 @@ export const TUTORIAL_INTROS: Record<TutorialKey, string> = {
     'Simulá cuánto crece un capital con interés compuesto. Cambiá los datos y el resultado se recalcula al momento.',
   configuracion:
     'Tu perfil, tus preferencias y tus integraciones bancarias. Cada cambio se guarda al confirmarlo.',
-  santander: 'Conectá tu casilla de Gmail para que Monetro cargue solos los avisos de Banco Santander.',
+  santander:
+    'Conectá tu casilla de Gmail para que Monetro cargue solos los avisos de Banco Santander.',
 };
