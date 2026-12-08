@@ -1,7 +1,10 @@
-import type { AccountMovementsImportPreview, AccountMovementsImportResult } from '@monetro/shared';
-import { type ReactNode, useState } from 'react';
+import type {
+  AccountMovementsImportPreview,
+  AccountMovementsImportResult,
+  AccountMovementsImportRow,
+} from '@monetro/shared';
+import { useState } from 'react';
 import { FileDrop } from '@/components/file-drop';
-import { Money } from '@/components/money';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,19 +14,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { MovementAmount, MovementDescription } from '@/features/transactions/movement-cells';
 import { api } from '@/lib/api';
-import { formatDateWith } from '@/lib/format';
+import { formatDateInList, formatMoney } from '@/lib/format';
 import { useApiMutation } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 
 const REFRESH = [['transactions'], ['accounts'], ['balances'], ['dashboard']];
 
-const shortDate = (iso: string) => formatDateWith(iso, 'dd/mm/yyyy');
-
 const CHANGE_LABEL = { description: 'descripción', amount: 'monto', type: 'tipo' } as const;
 
-type Preview = AccountMovementsImportPreview;
-type Row = Preview['rows'][number];
+const TABS = [
+  { status: 'create', label: 'Nuevos', empty: 'No hay movimientos nuevos' },
+  { status: 'modified', label: 'Modificados', empty: 'Ningún movimiento cambió' },
+  { status: 'identical', label: 'Ya están', empty: 'Ningún movimiento coincide' },
+] as const;
+
+const DEFAULT_OPTIONS = { createMissing: true, replaceModified: false, applyRules: true };
 
 /** Importa el Excel de movimientos a una cuenta de Santander: vista previa, luego confirmar. */
 export function AccountMovementsImportDialog({
@@ -36,141 +47,119 @@ export function AccountMovementsImportDialog({
   accountId: string;
 }) {
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [mode, setMode] = useState<'keep' | 'replace'>('keep');
+  const [preview, setPreview] = useState<AccountMovementsImportPreview | null>(null);
+  const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const base = `/account-import/accounts/${accountId}/movements`;
 
   const look = useApiMutation((movements: File) => {
     const form = new FormData();
     form.append('movements', movements);
-    return api<Preview>(`${base}/preview`, { method: 'POST', body: form });
+    return api<AccountMovementsImportPreview>(`${base}/preview`, { method: 'POST', body: form });
   }, []);
   const apply = useApiMutation(
     () => {
       const form = new FormData();
       form.append('movements', file!);
-      form.append('replaceModified', String(mode === 'replace'));
+      for (const [key, value] of Object.entries(options)) form.append(key, String(value));
       return api<AccountMovementsImportResult>(`${base}/apply`, { method: 'POST', body: form });
     },
     REFRESH,
     'Movimientos importados',
   );
 
-  const close = (next: boolean) => {
-    onOpenChange(next);
-    if (!next) {
-      setFile(null);
-      setPreview(null);
-      setMode('keep');
-    }
-  };
-
   const pick = (picked: File | null) => {
     setFile(picked);
     setPreview(null);
-    if (!picked) return;
-    look.mutate(picked, { onSuccess: setPreview });
+    look.reset();
+    if (picked) look.mutate(picked, { onSuccess: setPreview });
   };
 
-  const created = preview?.rows.filter((r) => r.status === 'create') ?? [];
-  const identical = preview?.rows.filter((r) => r.status === 'identical') ?? [];
-  const modified = preview?.rows.filter((r) => r.status === 'modified') ?? [];
-  const toImport = (preview?.counts.create ?? 0) + (mode === 'replace' ? modified.length : 0);
+  const close = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) {
+      pick(null);
+      setOptions(DEFAULT_OPTIONS);
+    }
+  };
+
+  const counts = preview?.counts ?? { create: 0, modified: 0, identical: 0 };
+  const toImport =
+    (options.createMissing ? counts.create : 0) + (options.replaceModified ? counts.modified : 0);
+  const option = (key: keyof typeof DEFAULT_OPTIONS, label: string, disabled: boolean) => (
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+      <Label htmlFor={`mi-${key}`} className={cn(disabled && 'text-muted-foreground')}>
+        {label}
+      </Label>
+      <Switch
+        id={`mi-${key}`}
+        checked={!disabled && options[key]}
+        disabled={disabled}
+        onCheckedChange={(on) => setOptions((o) => ({ ...o, [key]: on }))}
+      />
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-h-[90svh] overflow-x-hidden overflow-y-auto sm:max-w-2xl [&>*]:min-w-0">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="text-lg">Importar movimientos</DialogTitle>
-          <DialogDescription>
-            Subí el Excel de movimientos de Santander. Compara con esta cuenta y no crea nada hasta
-            que confirmes.
-          </DialogDescription>
+          <DialogDescription>No se crea ni cambia nada hasta que confirmes</DialogDescription>
         </DialogHeader>
 
-        <FileDrop
-          id="movements-import-file"
-          label="Excel de movimientos"
-          hint="Excel (.xlsx)"
-          accept=".xlsx"
-          file={file}
-          onFile={pick}
-        />
+        {!preview ? (
+          <>
+            <FileDrop
+              id="movements-import-file"
+              label="Excel de movimientos de Santander"
+              hint="Excel (.xlsx)"
+              accept=".xlsx"
+              file={file}
+              onFile={pick}
+            />
+            {look.isPending && <p className="text-sm text-muted-foreground">Leyendo el Excel…</p>}
+            {look.error && <p className="text-sm text-destructive">{look.error.message}</p>}
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="truncate text-muted-foreground">{file?.name}</span>
+              <Button variant="ghost" size="sm" onClick={() => pick(null)}>
+                Cambiar archivo
+              </Button>
+            </div>
 
-        {look.isPending && <p className="text-sm text-muted-foreground">Leyendo el Excel…</p>}
-
-        {preview && (
-          <div className="grid gap-5">
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {preview.counts.create} para crear · {preview.counts.identical} ya están ·{' '}
-              {preview.counts.modified} modificados
-            </p>
-
-            <Section
-              title={`Se van a crear (${created.length})`}
-              empty="No hay movimientos nuevos."
-              count={created.length}
+            <Tabs
+              defaultValue={TABS.find((t) => counts[t.status] > 0)?.status ?? 'create'}
+              className="gap-3"
             >
-              {created.map((row, i) => (
-                <MovementLine key={i} row={row}>
-                  {row.ambiguous && (
-                    <p className="text-xs text-warning">
-                      Hay más de un movimiento parecido en la cuenta: se crea como nuevo.
-                    </p>
-                  )}
-                </MovementLine>
+              <TabsList className="max-w-full justify-start">
+                {TABS.map((t) => (
+                  <TabsTrigger key={t.status} value={t.status} className="tabular-nums">
+                    {t.label} · {counts[t.status]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {TABS.map((t) => (
+                <TabsContent key={t.status} value={t.status}>
+                  <MovementsTable
+                    rows={preview.rows.filter((r) => r.status === t.status)}
+                    empty={t.empty}
+                  />
+                </TabsContent>
               ))}
-            </Section>
+            </Tabs>
 
-            <Section
-              title={`Modificados (${modified.length})`}
-              empty="No hay movimientos modificados."
-              hint="Existen en la cuenta, pero cambiaron descripción o monto en el Excel."
-              count={modified.length}
-              footer={
-                modified.length > 0 && (
-                  <div className="grid gap-2 pt-2">
-                    <span className="text-sm font-medium">¿Qué hacemos con los modificados?</span>
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      value={mode}
-                      onValueChange={(v) => v && setMode(v as 'keep' | 'replace')}
-                      className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"
-                    >
-                      <ToggleGroupItem value="keep" className="w-full sm:w-auto">
-                        Dejarlos como están
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="replace" className="w-full sm:w-auto">
-                        Reemplazar los modificados
-                      </ToggleGroupItem>
-                    </ToggleGroup>
-                  </div>
-                )
-              }
-            >
-              {modified.map((row, i) => (
-                <MovementLine key={i} row={row}>
-                  <p className="text-xs text-muted-foreground">
-                    En Monetro: {row.existing?.description} ·{' '}
-                    <Money amount={row.existing!.amount} currency="ARS" /> · cambia{' '}
-                    {row.changes.map((c) => CHANGE_LABEL[c]).join(', ')}
-                  </p>
-                </MovementLine>
-              ))}
-            </Section>
-
-            <Section
-              title={`Ya están (${identical.length})`}
-              empty="Ningún movimiento coincide."
-              hint="Se ignoran: coinciden en fecha, descripción y monto."
-              count={identical.length}
-            >
-              {identical.map((row, i) => (
-                <MovementLine key={i} row={row} muted />
-              ))}
-            </Section>
-          </div>
+            <div className="divide-y rounded-lg border">
+              {option('createMissing', 'Crear los nuevos', counts.create === 0)}
+              {option('replaceModified', 'Modificar los existentes', counts.modified === 0)}
+              {option(
+                'applyRules',
+                'Aplicar mis reglas a los nuevos',
+                counts.create === 0 || !options.createMissing,
+              )}
+            </div>
+          </>
         )}
 
         <DialogFooter>
@@ -179,84 +168,71 @@ export function AccountMovementsImportDialog({
           </Button>
           <Button
             disabled={!preview || toImport === 0 || apply.isPending}
-            onClick={() =>
-              apply.mutate(undefined, {
-                onSuccess: () => close(false),
-              })
-            }
+            onClick={() => apply.mutate(undefined, { onSuccess: () => close(false) })}
           >
-            {toImport > 0 ? `Importar ${toImport} movimientos` : 'Nada para importar'}
+            {toImport === 0
+              ? 'Importar'
+              : `Importar ${toImport} ${toImport === 1 ? 'movimiento' : 'movimientos'}`}
           </Button>
         </DialogFooter>
+        {apply.error && <p className="text-sm text-destructive">{apply.error.message}</p>}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Section({
-  title,
-  hint,
-  empty,
-  count,
-  children,
-  footer,
-}: {
-  title: string;
-  hint?: string;
-  empty: string;
-  count: number;
-  children: ReactNode;
-  footer?: ReactNode;
-}) {
+/** Alto fijo: el modal no cambia de tamaño al pasar de pestaña. */
+function MovementsTable({ rows, empty }: { rows: AccountMovementsImportRow[]; empty: string }) {
   return (
-    <section className="grid min-w-0 gap-2">
-      <h3 className="text-sm font-medium">{title}</h3>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {count === 0 ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
+    <div className="h-64 overflow-y-auto rounded-lg border">
+      {rows.length === 0 ? (
+        <p className="grid h-full place-items-center text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="grid max-h-72 min-w-0 gap-px overflow-y-auto rounded-lg border">
-          {children}
-        </ul>
+        // Sin <Table>: su contenedor con scroll propio impide que el encabezado quede fijo.
+        <table className="w-full table-fixed text-sm">
+          <TableHeader className="sticky top-0 z-10 bg-popover">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-18 pl-3">Fecha</TableHead>
+              <TableHead>Descripción</TableHead>
+              <TableHead className="w-32 pr-3 text-right">Monto</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row, i) => (
+              <TableRow key={i}>
+                <TableCell className="pl-3 text-muted-foreground tabular-nums">
+                  {formatDateInList(row.date)}
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  <span className="flex min-w-0">
+                    <MovementDescription text={row.description} />
+                  </span>
+                  {row.status === 'modified' && row.existing && (
+                    <span className="block text-xs break-words text-muted-foreground">
+                      Cambia {row.changes.map((c) => CHANGE_LABEL[c]).join(', ')}. Hoy:{' '}
+                      {row.changes.includes('description') && `${row.existing.description} · `}
+                      {formatMoney(row.existing.amount, 'ARS')}
+                    </span>
+                  )}
+                  {row.ambiguous && (
+                    <span className="block text-xs text-warning">
+                      Hay más de uno parecido en la cuenta
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell
+                  className={cn(
+                    'pr-3 text-right font-semibold tabular-nums',
+                    row.type === 'income' && 'text-positive',
+                  )}
+                >
+                  <MovementAmount type={row.type} amount={row.amount} currency="ARS" />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </table>
       )}
-      {footer}
-    </section>
-  );
-}
-
-function MovementLine({
-  row,
-  muted,
-  children,
-}: {
-  row: Row;
-  muted?: boolean;
-  children?: React.ReactNode;
-}) {
-  return (
-    <li className="grid min-w-0 gap-1 bg-card px-3 py-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className={muted ? 'truncate text-muted-foreground' : 'truncate'}>
-          {row.description}
-        </span>
-        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-          {shortDate(row.date)}
-        </span>
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <Money
-          amount={row.amount}
-          currency="ARS"
-          className={
-            muted
-              ? 'text-muted-foreground'
-              : row.type === 'income'
-                ? 'text-positive'
-                : 'text-negative'
-          }
-        />
-      </div>
-      {children}
-    </li>
+    </div>
   );
 }
