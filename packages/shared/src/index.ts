@@ -18,4 +18,5 @@ export * from './transaction-type.js';
 export * from './transactions.js';
 export * from './tutorials.js';
 export * from './account-import.js';
+export * from './account-movements-import.js';
 export * from './integrations.js';
