@@ -108,17 +108,17 @@ export function AccountDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {isSantander && (
-              <Button variant="outline" onClick={() => setImportingMovements(true)}>
-                <Upload /> Importar
-              </Button>
-            )}
             <Button
               data-tutorial="account-new"
               onClick={() => openDialog({ kind: 'transaction', accountId })}
             >
               <Plus /> Movimiento
             </Button>
+            {isSantander && (
+              <Button variant="outline" onClick={() => setImportingMovements(true)}>
+                <Upload /> Importar
+              </Button>
+            )}
             <AccountMenu account={account} afterDelete="/accounts" tutorialId="account-level" />
           </div>
         </div>
