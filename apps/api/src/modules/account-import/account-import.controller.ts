@@ -1,8 +1,19 @@
-import { Body, Controller, HttpCode, Post, UploadedFiles, UseInterceptors } from '@nestjs/common';
-import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Param,
+  Post,
+  UploadedFile,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { z } from 'zod';
 import { DomainError } from '../../common/domain-error.js';
 import { UserId } from '../../common/user-id.decorator.js';
 import { AccountImportApi } from './account-import.api.js';
+import { AccountMovementsImportApi } from './account-movements-import.api.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -32,9 +43,14 @@ const interceptor = FileFieldsInterceptor(
   { limits: { fileSize: MAX_BYTES } },
 );
 
+const idSchema = z.uuid();
+
 @Controller('account-import')
 export class AccountImportController {
-  constructor(private readonly imports: AccountImportApi) {}
+  constructor(
+    private readonly imports: AccountImportApi,
+    private readonly movements: AccountMovementsImportApi,
+  ) {}
 
   @Post('preview')
   @HttpCode(200)
@@ -59,4 +75,38 @@ export class AccountImportController {
     const { statement, movements } = readFiles(files);
     return this.imports.apply(userId, statement, movements, body?.status, body ?? {});
   }
+
+  /** Excel de movimientos a una cuenta de Santander ya creada: vista previa, sin escribir nada. */
+  @Post('accounts/:accountId/movements/preview')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('movements', { limits: { fileSize: MAX_BYTES } }))
+  previewMovements(
+    @UserId() userId: string,
+    @Param('accountId', { schema: idSchema }) accountId: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.movements.preview(userId, accountId, readMovementsFile(file));
+  }
+
+  /** Aplica la importación de movimientos. `replaceModified` decide si los modificados se reemplazan. */
+  @Post('accounts/:accountId/movements/apply')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('movements', { limits: { fileSize: MAX_BYTES } }))
+  applyMovements(
+    @UserId() userId: string,
+    @Param('accountId', { schema: idSchema }) accountId: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() body: { replaceModified?: unknown } | undefined,
+  ) {
+    const replace = body?.replaceModified === true || body?.replaceModified === 'true';
+    return this.movements.apply(userId, accountId, readMovementsFile(file), replace);
+  }
+}
+
+function readMovementsFile(file: Express.Multer.File | undefined): Buffer {
+  if (!file) throw new DomainError('VALIDATION_ERROR', 'Subí el Excel de movimientos (.xlsx)');
+  if (!/\.xlsx$/i.test(file.originalname)) {
+    throw new DomainError('VALIDATION_ERROR', 'Los movimientos tienen que ser un Excel (.xlsx)');
+  }
+  return file.buffer;
 }

@@ -1,5 +1,5 @@
 import { Decimal } from 'decimal.js';
-import type { AccountMovementsImportRow, TransactionType } from '@monetro/shared';
+import type { TransactionType } from '@monetro/shared';
 
 /**
  * Empareja los movimientos del Excel con los que ya están en la cuenta.
