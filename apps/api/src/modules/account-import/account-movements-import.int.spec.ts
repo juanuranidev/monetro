@@ -172,6 +172,31 @@ describe('importación de movimientos desde Excel a una cuenta de Santander', ()
     expect(after.counts).toEqual({ create: 0, identical: first.rows.length, modified: 0 });
   });
 
+  it('las opciones apagan la creación y las reglas', async () => {
+    const auth = await signUp('mov-opciones');
+    const accountId = (await createAccount(auth, await bankId(auth, 'santander'))).id;
+    const { rows } = await preview(auth, accountId);
+    await request(app.getHttpServer())
+      .post('/api/rules')
+      .set(auth)
+      .send({
+        name: 'Renombra',
+        conditions: [{ field: 'description', operator: 'contains', value: 'prueba' }],
+        actions: [{ type: 'set_description', value: 'RENOMBRADO' }],
+      })
+      .expect(201);
+
+    const nothing = await apply(auth, accountId, false).field('createMissing', 'false').expect(200);
+    expect(nothing.body.created).toBe(0);
+
+    await apply(auth, accountId, false).field('applyRules', 'false').expect(200);
+    expect((await preview(auth, accountId)).counts).toEqual({
+      create: 0,
+      identical: rows.length,
+      modified: 0,
+    });
+  });
+
   it('rechaza una cuenta que no es de Santander', async () => {
     const auth = await signUp('mov-otro-banco');
     const banks = (await request(app.getHttpServer()).get('/api/banks').set(auth).expect(200))

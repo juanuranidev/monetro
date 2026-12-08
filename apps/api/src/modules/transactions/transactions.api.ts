@@ -204,14 +204,18 @@ export class TransactionsApi {
       destinationCbu?: string | null;
       /** Lo pide el origen (Mercado Pago: cargas de saldo propias). */
       excludeFromStats?: boolean;
+      /** False: se carga tal como viene, sin las reglas del usuario. */
+      applyRules?: boolean;
     },
     status: TransactionStatus,
     source: Extract<TransactionSource, 'email' | 'statement' | 'mercadopago'> = 'email',
   ) {
-    const { destinationCbu, excludeFromStats: fromOrigin, ...data } = input;
+    const { destinationCbu, excludeFromStats: fromOrigin, applyRules = true, ...data } = input;
     const account = await this.accounts.getPostableAccount(userId, data);
     // Los importados reciben todas las acciones de las reglas (categoría, exclusión y descripción).
-    const { effects, applications } = await this.rules.applyTo(userId, data);
+    const { effects, applications } = applyRules
+      ? await this.rules.applyTo(userId, data)
+      : { effects: {} as Awaited<ReturnType<RulesApi['applyTo']>>['effects'], applications: [] };
     const target = await this.transferTarget(userId, destinationCbu ?? null, account);
     const tx = Transaction.create(
       {

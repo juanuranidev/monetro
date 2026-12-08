@@ -19,7 +19,8 @@ import { excludedFromStats, readSantanderMovements } from './domain/santander-mo
 
 /**
  * Importa los movimientos del Excel de Santander a una cuenta de Santander que ya existe. Compara con lo
- * que hay en la cuenta: crea los faltantes y, si la persona lo pide, reemplaza los modificados.
+ * que hay en la cuenta; la persona elige si crea los faltantes, si reemplaza los modificados y si a los
+ * nuevos se les aplican sus reglas.
  */
 @Injectable()
 export class AccountMovementsImportApi {
@@ -54,11 +55,11 @@ export class AccountMovementsImportApi {
     userId: string,
     accountId: string,
     file: Buffer,
-    replaceModified: boolean,
+    options: { createMissing: boolean; replaceModified: boolean; applyRules: boolean },
   ): Promise<AccountMovementsImportResult> {
     const { matched } = await this.plan(userId, accountId, file);
-    const toCreate = matched.filter((m) => m.status === 'create');
-    const toReplace = replaceModified ? matched.filter((m) => m.status === 'modified') : [];
+    const toCreate = options.createMissing ? matched.filter((m) => m.status === 'create') : [];
+    const toReplace = options.replaceModified ? matched.filter((m) => m.status === 'modified') : [];
 
     const createdIds: string[] = [];
     const replaced: ExistingMovement[] = [];
@@ -75,6 +76,7 @@ export class AccountMovementsImportApi {
             accountId,
             creditCardId: null,
             excludeFromStats: excludedFromStats(m.row),
+            applyRules: options.applyRules,
           },
           'confirmed',
           'statement',

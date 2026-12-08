@@ -88,7 +88,7 @@ export class AccountImportController {
     return this.movements.preview(userId, accountId, readMovementsFile(file));
   }
 
-  /** Aplica la importación de movimientos. `replaceModified` decide si los modificados se reemplazan. */
+  /** Aplica la importación. Sin valores: crea los faltantes con reglas y no toca los modificados. */
   @Post('accounts/:accountId/movements/apply')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('movements', { limits: { fileSize: MAX_BYTES } }))
@@ -96,10 +96,13 @@ export class AccountImportController {
     @UserId() userId: string,
     @Param('accountId', { schema: idSchema }) accountId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
-    @Body() body: { replaceModified?: unknown } | undefined,
+    @Body() body: Record<string, unknown> | undefined,
   ) {
-    const replace = body?.replaceModified === true || body?.replaceModified === 'true';
-    return this.movements.apply(userId, accountId, readMovementsFile(file), replace);
+    return this.movements.apply(userId, accountId, readMovementsFile(file), {
+      createMissing: body?.createMissing !== 'false',
+      replaceModified: body?.replaceModified === 'true',
+      applyRules: body?.applyRules !== 'false',
+    });
   }
 }
 
