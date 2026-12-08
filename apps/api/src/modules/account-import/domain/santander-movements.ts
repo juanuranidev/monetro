@@ -132,3 +132,11 @@ export function isOwnTransfer(description: string): boolean {
 export function isFundMovement(description: string): boolean {
   return fold(description).includes('fondos comunes');
 }
+
+/**
+ * Movimientos que no cuentan en estadísticas al importarse: fondos comunes y envíos a una cuenta propia.
+ * Las entradas por transferencia no están acá: se excluyen al vincularse con su pata.
+ */
+export function excludedFromStats(m: Pick<MovementRow, 'type' | 'description'>): boolean {
+  return isFundMovement(m.description) || (m.type === 'expense' && isOwnTransfer(m.description));
+}
