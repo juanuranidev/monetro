@@ -9,7 +9,7 @@ import {
   transactionStatusSchema,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Trash2 } from '@/components/icons';
+import { RefreshCw, Trash2 } from '@/components/icons';
 import { useEffect, useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -22,6 +22,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
+import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { draftFromTransaction } from '@/features/recurring-expenses/from-expenses';
 import { api } from '@/lib/api';
 import {
   amountInput,
@@ -63,6 +65,7 @@ export function TransactionForm({
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
+  const openDialog = useOpenDialog();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const amountId = useId();
   const firstAccount = accounts.find((a) => a.id === defaultAccountId) ?? accounts[0];
@@ -377,6 +380,18 @@ export function TransactionForm({
           description={transaction.description}
           onConfirm={() => remove.mutateAsync(undefined).then(onDone)}
         />
+      )}
+      {transaction?.type === 'expense' && (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() =>
+            openDialog({ kind: 'recurring-expense', draft: draftFromTransaction(transaction) })
+          }
+        >
+          <RefreshCw /> Hacer recurrente
+        </Button>
       )}
       {/* Origen al final: el mail del banco es información secundaria, no parte de la carga. */}
       {transaction && (

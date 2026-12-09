@@ -5,11 +5,19 @@ export interface Schedule {
   dayOfMonth: number;
   startPeriod: string;
   endPeriod: string | null;
+  intervalMonths: number;
 }
 
-/** Vigente en `period` ("AAAA-MM"): desde el mes de inicio hasta el de fin, inclusive. */
-export function isActiveIn({ startPeriod, endPeriod }: Schedule, period: string) {
-  return period >= startPeriod && (endPeriod === null || period <= endPeriod);
+/** Meses desde el año 0, para restar períodos "AAAA-MM". */
+export const monthIndex = (period: string) => {
+  const [year, month] = period.split('-').map(Number) as [number, number];
+  return year * 12 + month - 1;
+};
+
+/** Toca en `period` ("AAAA-MM"): entre inicio y fin inclusive, cada `intervalMonths` desde el inicio. */
+export function isActiveIn({ startPeriod, endPeriod, intervalMonths }: Schedule, period: string) {
+  if (period < startPeriod || (endPeriod !== null && period > endPeriod)) return false;
+  return (monthIndex(period) - monthIndex(startPeriod)) % intervalMonths === 0;
 }
 
 /** Fecha de vencimiento "AAAA-MM-DD". Si el mes no tiene ese día, vence el último. */

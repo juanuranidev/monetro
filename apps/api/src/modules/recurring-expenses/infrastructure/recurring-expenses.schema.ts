@@ -1,4 +1,4 @@
-import { CURRENCIES } from '@monetro/shared';
+import { CURRENCIES, type RecurringInterval } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -22,7 +22,9 @@ export const recurringExpenses = pgTable(
     amount: numeric({ precision: 20, scale: 4 }).notNull(),
     currency: text({ enum: CURRENCIES }).notNull(),
     accountId: uuid().notNull(),
+    creditCardId: uuid(),
     categoryId: uuid(),
+    intervalMonths: integer().$type<RecurringInterval>().notNull().default(1),
     dayOfMonth: integer().notNull(),
     /** "AAAA-MM". */
     startPeriod: text().notNull(),

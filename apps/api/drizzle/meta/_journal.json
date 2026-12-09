@@ -246,6 +246,13 @@
       "when": 1796704573731,
       "tag": "0034_interes_devengado",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796786835375,
+      "tag": "0035_regular_riptide",
+      "breakpoints": true
     }
   ]
 }

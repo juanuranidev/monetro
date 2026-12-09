@@ -26,6 +26,12 @@ export class RecurringExpensesController {
     return this.recurring.list(userId);
   }
 
+  /** Gastos que se vienen repitiendo y todavía no son recurrentes. */
+  @Get('candidates')
+  candidates(@UserId() userId: string) {
+    return this.recurring.candidates(userId);
+  }
+
   /** Lo que toca pagar en el mes pedido, con su fecha y estado. */
   @Get('occurrences')
   occurrences(
@@ -35,7 +41,7 @@ export class RecurringExpensesController {
     return this.recurring.occurrences(userId, query.period);
   }
 
-  /** Registra el pago: crea el movimiento con la cuenta y categoría del gasto fijo. */
+  /** Registra el pago: crea el movimiento con la cuenta, tarjeta y categoría del gasto fijo. */
   @Post('occurrences/:id/payment')
   registerPayment(
     @UserId() userId: string,

@@ -14,7 +14,7 @@ export interface PaymentCandidate {
 export const AMOUNT_TOLERANCE = new Decimal('0.1');
 
 /** Minúsculas y sin tildes, como el motor de reglas. */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

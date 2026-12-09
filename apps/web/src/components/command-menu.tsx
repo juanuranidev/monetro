@@ -96,6 +96,12 @@ const CREATE: { label: string; icon: ReactNode; request: DialogRequest; keywords
     keywords: ['suscripcion', 'mensual', 'servicio', 'alquiler', 'expensas'],
   },
   {
+    label: 'Gasto recurrente desde mis gastos',
+    icon: <CalendarClock />,
+    request: { kind: 'recurring-from-expense' },
+    keywords: ['repetido', 'convertir', 'suscripcion'],
+  },
+  {
     label: 'Nueva suscripción',
     icon: <RefreshCw />,
     request: { kind: 'recurring-subscription' },

@@ -4,6 +4,7 @@ import {
   createRecurringExpenseSchema,
   type LinkRecurringPaymentInput,
   linkRecurringPaymentSchema,
+  type RecurringCandidate,
   type RecurringExpense,
   type RecurringOccurrence,
   type RecurringPaymentSuggestion,
@@ -12,6 +13,7 @@ import {
   type UpdateRecurringExpenseInput,
   updateRecurringExpenseSchema,
   todayInBuenosAires,
+  type TransactionListItem,
 } from '@monetro/shared';
 import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
@@ -20,8 +22,9 @@ import { type Db, InjectDb } from '../../database/database.module.js';
 import { AccountsApi } from '../accounts/index.js';
 import { CategoriesApi } from '../categories/index.js';
 import { TransactionsApi } from '../transactions/index.js';
-import { dueDateIn, isActiveIn, statusOf } from './domain/occurrences.js';
-import { suggestPayments } from './domain/matching.js';
+import { detectRecurring } from './domain/detect.js';
+import { dueDateIn, isActiveIn, monthIndex, statusOf } from './domain/occurrences.js';
+import { fold, suggestPayments } from './domain/matching.js';
 import {
   recurringExpenses,
   recurringOccurrences,
@@ -39,7 +42,9 @@ const toExpenseDto = (row: ExpenseRow): RecurringExpense => ({
   amount: row.amount,
   currency: row.currency,
   accountId: row.accountId,
+  creditCardId: row.creditCardId,
   categoryId: row.categoryId,
+  intervalMonths: row.intervalMonths,
   dayOfMonth: row.dayOfMonth,
   startPeriod: row.startPeriod,
   endPeriod: row.endPeriod,
@@ -67,6 +72,48 @@ export class RecurringExpensesApi {
   async list(userId: string): Promise<RecurringExpense[]> {
     const rows = await this.activeRows(userId);
     return rows.map(toExpenseDto);
+  }
+
+  /** Gastos del último año que se repiten con regularidad y todavía no tienen su recurrente. */
+  async candidates(userId: string): Promise<RecurringCandidate[]> {
+    const today = todayInBuenosAires();
+    const from = monthIndex(today.slice(0, 7)) - 12;
+    const since = `${Math.floor(from / 12)}-${String((from % 12) + 1).padStart(2, '0')}`;
+    const rows: TransactionListItem[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const page = await this.transactions.list(userId, {
+        type: 'expense',
+        from: atBuenosAires(`${since}-01`),
+        limit: 100,
+        offset,
+      });
+      rows.push(...page.items);
+      if (page.items.length < 100) break;
+    }
+    const found = detectRecurring(
+      rows
+        // Ni transferencias propias, ni ajustes, ni lo excluido: no son gastos que se paguen.
+        .filter((t) => !t.excludeFromStats && !t.transferLinkId && t.source !== 'adjustment')
+        .map((t) => ({ ...t, day: todayInBuenosAires(new Date(t.occurredAt)) })),
+      today.slice(0, 7),
+    );
+    const existing = await this.activeRows(userId);
+    const used = await this.linkedIds(
+      userId,
+      found.flatMap((f) => f.transactionIds),
+    );
+    return found
+      .filter(
+        ({ transactionIds, ...c }) =>
+          !transactionIds.some((id) => used.has(id)) &&
+          !existing.some(
+            (e) =>
+              e.accountId === c.accountId &&
+              e.creditCardId === c.creditCardId &&
+              (fold(c.name).includes(fold(e.matchHint || e.name)) || fold(e.name) === fold(c.name)),
+          ),
+      )
+      .map(({ transactionIds: _, ...c }) => c);
   }
 
   /**
@@ -97,7 +144,7 @@ export class RecurringExpensesApi {
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
   }
 
-  /** Crea el movimiento de pago (de la cuenta y categoría del gasto) y lo deja vinculado. */
+  /** Crea el movimiento de pago (con la cuenta, tarjeta y categoría del gasto) y lo deja vinculado. */
   async registerPayment(
     userId: string,
     occurrenceId: string,
@@ -114,7 +161,7 @@ export class RecurringExpensesApi {
       description: expense.name,
       occurredAt: atBuenosAires(data.occurredAt ?? todayInBuenosAires()),
       accountId: expense.accountId,
-      creditCardId: null,
+      creditCardId: expense.creditCardId,
       categoryId: expense.categoryId,
     });
     await this.setLink(occurrence.id, tx.id, true);
@@ -125,7 +172,7 @@ export class RecurringExpensesApi {
     });
   }
 
-  /** Vincula un movimiento que ya existe: un gasto sin tarjeta, de la misma cuenta del gasto recurrente. */
+  /** Vincula un movimiento que ya existe: un gasto de la misma cuenta, tarjeta y moneda. */
   async link(
     userId: string,
     occurrenceId: string,
@@ -135,19 +182,10 @@ export class RecurringExpensesApi {
     const occurrence = await this.findOccurrence(userId, occurrenceId);
     await this.assertUnpaid(userId, occurrence);
     const expense = await this.findExpense(userId, occurrence.recurringExpenseId);
-    const [tx] = await this.transactions.findActive(userId, [transactionId]);
-    if (!tx) throw notFound('Movimiento no encontrado');
-    if (tx.type !== 'expense' || tx.creditCardId) {
-      throw invalid('Solo se puede vincular un gasto sin tarjeta');
-    }
-    if (tx.accountId !== expense.accountId) {
-      throw invalid('El movimiento sale de otra cuenta que la del gasto recurrente');
-    }
-    const [taken] = await this.db
-      .select({ id: recurringOccurrences.id })
-      .from(recurringOccurrences)
-      .where(eq(recurringOccurrences.transactionId, transactionId));
-    if (taken) throw invalid('Ese movimiento ya paga otro gasto recurrente');
+    await this.assertLinkable(userId, transactionId, {
+      ...expense,
+      currency: occurrence.currency,
+    });
     await this.setLink(occurrence.id, transactionId);
     return this.view(userId, { ...occurrence, transactionId, paymentCreatedTransaction: false });
   }
@@ -175,19 +213,19 @@ export class RecurringExpensesApi {
     });
   }
 
-  /** Movimientos sin tarjeta del mes, de la cuenta del gasto, que podrían ser su pago. */
+  /** Movimientos del mes, de la cuenta o tarjeta del gasto, que podrían ser su pago. */
   async suggestions(userId: string, occurrenceId: string): Promise<RecurringPaymentSuggestion[]> {
     const occurrence = await this.findOccurrence(userId, occurrenceId);
     const expense = await this.findExpense(userId, occurrence.recurringExpenseId);
     const page = await this.transactions.list(userId, {
       accountId: expense.accountId,
       type: 'expense',
-      card: 'none',
+      ...(expense.creditCardId ? { creditCardId: expense.creditCardId } : { card: 'none' }),
       from: atBuenosAires(`${occurrence.period}-01`),
       to: `${occurrence.period}-${lastDayOf(occurrence.period)}T23:59:59-03:00`,
       limit: 100,
     });
-    const candidates = page.items;
+    const candidates = page.items.filter((c) => c.currency === occurrence.currency);
     // Un movimiento ya usado para otro vencimiento no se sugiere.
     const used = await this.linkedIds(
       userId,
@@ -209,11 +247,12 @@ export class RecurringExpensesApi {
 
   async create(userId: string, input: CreateRecurringExpenseInput): Promise<RecurringExpense> {
     const data = createRecurringExpenseSchema.parse(input);
-    const account = await this.accounts.getPostableAccount(userId, {
-      accountId: data.accountId,
-      creditCardId: null,
-    });
+    const account = await this.accounts.getPostableAccount(userId, data);
     await this.assertCategory(userId, data.categoryId);
+    const currency = account.creditCardId ? (data.currency ?? account.currency) : account.currency;
+    const source = data.fromTransactionId
+      ? await this.assertLinkable(userId, data.fromTransactionId, { ...account, currency })
+      : null;
     const [row] = await this.db
       .insert(recurringExpenses)
       .values({
@@ -221,8 +260,10 @@ export class RecurringExpensesApi {
         userId,
         name: data.name,
         amount: data.amount,
-        currency: account.currency,
+        currency,
         accountId: account.accountId,
+        creditCardId: account.creditCardId,
+        intervalMonths: data.intervalMonths,
         categoryId: data.categoryId,
         dayOfMonth: data.dayOfMonth,
         startPeriod: data.startPeriod,
@@ -230,6 +271,21 @@ export class RecurringExpensesApi {
         matchHint: data.matchHint,
       })
       .returning();
+    // El gasto del que salió ya está pagado: sin esto, su mes aparecería como pendiente.
+    const period = source && todayInBuenosAires(new Date(source.occurredAt)).slice(0, 7);
+    if (source && period && isActiveIn(row!, period)) {
+      await this.ensureOccurrences(userId, [row!], period);
+      const [occurrence] = await this.db
+        .select({ id: recurringOccurrences.id })
+        .from(recurringOccurrences)
+        .where(
+          and(
+            eq(recurringOccurrences.recurringExpenseId, row!.id),
+            eq(recurringOccurrences.period, period),
+          ),
+        );
+      await this.setLink(occurrence!.id, source.id);
+    }
     return toExpenseDto(row!);
   }
 
@@ -247,13 +303,20 @@ export class RecurringExpensesApi {
     if (merged.endPeriod !== null && merged.endPeriod < merged.startPeriod) {
       throw invalid('La vigencia tiene que terminar después de que empieza');
     }
-    // Si cambia la cuenta, la moneda la sigue la cuenta nueva.
+    // La tarjeta es de una cuenta: cambiar de cuenta sin decir nada de la tarjeta la saca.
+    const accountId = data.accountId ?? current.accountId;
+    const creditCardId =
+      data.creditCardId !== undefined
+        ? data.creditCardId
+        : accountId === current.accountId
+          ? current.creditCardId
+          : null;
+    // Sin tarjeta, la moneda la sigue la cuenta.
     const account =
-      data.accountId && data.accountId !== current.accountId
-        ? await this.accounts.getPostableAccount(userId, {
-            accountId: data.accountId,
-            creditCardId: null,
-          })
+      accountId !== current.accountId ||
+      creditCardId !== current.creditCardId ||
+      (data.currency && data.currency !== current.currency)
+        ? await this.accounts.getPostableAccount(userId, { accountId, creditCardId })
         : null;
     if (data.categoryId !== undefined) await this.assertCategory(userId, data.categoryId);
 
@@ -265,7 +328,12 @@ export class RecurringExpensesApi {
         ...(data.dayOfMonth !== undefined && { dayOfMonth: data.dayOfMonth }),
         ...(data.categoryId !== undefined && { categoryId: data.categoryId }),
         ...(data.matchHint !== undefined && { matchHint: data.matchHint }),
-        ...(account && { accountId: account.accountId, currency: account.currency }),
+        ...(account && {
+          accountId: account.accountId,
+          creditCardId: account.creditCardId,
+          currency: account.creditCardId ? (data.currency ?? current.currency) : account.currency,
+        }),
+        ...(data.intervalMonths !== undefined && { intervalMonths: data.intervalMonths }),
         startPeriod: merged.startPeriod,
         endPeriod: merged.endPeriod,
         updatedAt: new Date(),
@@ -328,6 +396,27 @@ export class RecurringExpensesApi {
       .update(recurringExpenses)
       .set({ deletedAt: new Date() })
       .where(eq(recurringExpenses.id, id));
+  }
+
+  /** Un movimiento puede pagar este gasto: mismo tipo, cuenta, tarjeta y moneda, y todavía libre. */
+  private async assertLinkable(
+    userId: string,
+    transactionId: string,
+    expense: { accountId: string; creditCardId: string | null; currency: string },
+  ) {
+    const [tx] = await this.transactions.findActive(userId, [transactionId]);
+    if (!tx) throw notFound('Movimiento no encontrado');
+    if (tx.type !== 'expense') throw invalid('Solo se puede vincular un gasto');
+    if (tx.accountId !== expense.accountId || tx.creditCardId !== expense.creditCardId) {
+      throw invalid('El movimiento sale de otra cuenta o tarjeta que la del gasto recurrente');
+    }
+    if (tx.currency !== expense.currency) {
+      throw invalid('El movimiento está en otra moneda que el gasto recurrente');
+    }
+    if ((await this.linkedIds(userId, [transactionId])).size > 0) {
+      throw invalid('Ese movimiento ya paga otro gasto recurrente');
+    }
+    return tx;
   }
 
   private activeRows(userId: string) {

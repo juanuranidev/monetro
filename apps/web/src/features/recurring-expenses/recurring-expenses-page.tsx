@@ -1,7 +1,15 @@
 import type { RecurringExpense, RecurringOccurrence } from '@monetro/shared';
-import { CURRENCIES, LABELS, todayInBuenosAires } from '@monetro/shared';
+import { CURRENCIES, LABELS, RECURRING_INTERVAL_LABELS, todayInBuenosAires } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, Check, MoreHorizontal, Pencil, Plus, Trash2 } from '@/components/icons';
+import {
+  CalendarClock,
+  Check,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Money } from '@/components/money';
@@ -32,9 +40,11 @@ import { formatDate } from '@/lib/format';
 import { useLastCount } from '@/lib/last-count';
 import {
   accountsQuery,
+  cardsQuery,
   categoriesQuery,
   recurringExpensesQuery,
   recurringOccurrencesQuery,
+  recurringSuggestionsQuery,
   useApiMutation,
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -73,6 +83,12 @@ export function RecurringExpensesPage() {
   const [toDelete, setToDelete] = useState<RecurringExpense | null>(null);
   const [toUnpay, setToUnpay] = useState<RecurringOccurrence | null>(null);
   const [toPay, setToPay] = useState<RecurringOccurrence | null>(null);
+  const { data: cards = [] } = useQuery(cardsQuery);
+  // Antes de crear un movimiento: ¿no llegó ya por mail, Excel o Mercado Pago?
+  const { data: similar = [] } = useQuery({
+    ...recurringSuggestionsQuery(toPay?.id ?? ''),
+    enabled: !!toPay,
+  });
 
   const remove = useApiMutation(
     (id: string) => api(`/recurring-expenses/${id}`, { method: 'DELETE' }),
@@ -94,6 +110,12 @@ export function RecurringExpensesPage() {
   const byId = useMemo(() => new Map(expenses.map((e) => [e.id, e])), [expenses]);
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const paidWith = (expense: RecurringExpense) => {
+    const card = cards.find((c) => c.id === expense.creditCardId);
+    if (card) return card.name;
+    const account = accountName.get(expense.accountId);
+    return account && `${account.emoji} ${account.name}`;
+  };
 
   // Las monedas de las cuentas del usuario (o las que tienen gastos este mes), aunque el mes esté vacío.
   const shownCurrencies = CURRENCIES.filter(
@@ -121,6 +143,12 @@ export function RecurringExpensesPage() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
+              onClick={() => openDialog({ kind: 'recurring-from-expense' })}
+            >
+              <RefreshCw /> Desde mis gastos
+            </Button>
+            <Button
+              variant="outline"
               onClick={() => openDialog({ kind: 'recurring-subscription' })}
             >
               <Plus /> Agregar suscripción
@@ -141,16 +169,19 @@ export function RecurringExpensesPage() {
         <EmptyState
           icon={<CalendarClock />}
           title="Todavía no cargaste gastos recurrentes"
-          description="Cargá lo que pagás todos los meses y vas a ver qué falta y qué venció."
+          description="Cargá lo que se repite y vas a ver qué falta y qué venció."
           action={
             <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={() => openDialog({ kind: 'recurring-from-expense' })}>
+                <RefreshCw /> Desde mis gastos
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => openDialog({ kind: 'recurring-subscription' })}
               >
                 <Plus /> Agregar suscripción
               </Button>
-              <Button onClick={() => openDialog({ kind: 'recurring-expense' })}>
+              <Button variant="outline" onClick={() => openDialog({ kind: 'recurring-expense' })}>
                 <Plus /> Nuevo gasto recurrente
               </Button>
             </div>
@@ -201,7 +232,7 @@ export function RecurringExpensesPage() {
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="pl-5">Vence</TableHead>
                     <TableHead>Gasto</TableHead>
-                    <TableHead>Cuenta</TableHead>
+                    <TableHead>Se paga con</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead className="text-right">Previsto</TableHead>
                     <TableHead className="text-right">Pagado</TableHead>
@@ -218,8 +249,15 @@ export function RecurringExpensesPage() {
                       <OccurrenceRow
                         key={o.id}
                         occurrence={o}
-                        account={expense ? accountName.get(expense.accountId) : undefined}
-                        categoryLabel={category ? category.name : null}
+                        paidWith={expense && paidWith(expense)}
+                        detail={[
+                          expense && expense.intervalMonths > 1
+                            ? RECURRING_INTERVAL_LABELS[expense.intervalMonths]
+                            : null,
+                          category?.name,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                         onQuickPay={() => setToPay(o)}
                         onPayOther={() =>
                           openDialog({ kind: 'recurring-payment', occurrence: o, mode: 'create' })
@@ -265,9 +303,13 @@ export function RecurringExpensesPage() {
         title={`Pagar "${toPay?.name ?? ''}"`}
         description={
           toPay
-            ? `Se crea un movimiento de gasto por ${formatMoney(toPay.amount, toPay.currency)}${
+            ? `${
+                similar[0]
+                  ? `Ojo: este mes ya hay un movimiento parecido, "${similar[0].description}" por ${formatMoney(similar[0].amount, similar[0].currency)}. Si es este pago, cancelá y usá "Vincular un movimiento que ya existe". `
+                  : ''
+              }Se crea un movimiento de gasto por ${formatMoney(toPay.amount, toPay.currency)}${
                 byId.get(toPay.recurringExpenseId)
-                  ? ` en ${accountName.get(byId.get(toPay.recurringExpenseId)!.accountId)?.name ?? 'su cuenta'}`
+                  ? ` en ${paidWith(byId.get(toPay.recurringExpenseId)!) ?? 'su cuenta'}`
                   : ''
               }, y el vencimiento queda pagado. Si el monto o la fecha cambian, usá "Pagar con otro monto o fecha".`
             : ''
@@ -300,7 +342,7 @@ function RecurringSkeleton({ rows }: { rows: number }) {
       columns={[
         { label: 'Vence', width: 'w-16' },
         { label: 'Gasto', width: 'w-32' },
-        { label: 'Cuenta', width: 'w-24' },
+        { label: 'Se paga con', width: 'w-24' },
         { label: 'Estado', width: 'w-16' },
         { label: 'Previsto', width: 'w-20', right: true },
         { label: 'Pagado', width: 'w-20', right: true },
@@ -316,8 +358,8 @@ function sum(items: RecurringOccurrence[]) {
 
 function OccurrenceRow({
   occurrence: o,
-  account,
-  categoryLabel,
+  paidWith,
+  detail,
   onQuickPay,
   onPayOther,
   onLink,
@@ -326,8 +368,8 @@ function OccurrenceRow({
   onDelete,
 }: {
   occurrence: RecurringOccurrence;
-  account: { name: string; emoji: string } | undefined;
-  categoryLabel: string | null;
+  paidWith: string | undefined;
+  detail: string;
   onQuickPay: () => void;
   onPayOther: () => void;
   onLink: () => void;
@@ -342,11 +384,9 @@ function OccurrenceRow({
       <TableCell className="pl-5 tabular-nums">{dueLabel(o.dueDate)}</TableCell>
       <TableCell>
         <p className="font-medium">{o.name}</p>
-        {categoryLabel && <p className="text-xs text-muted-foreground">{categoryLabel}</p>}
+        {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
       </TableCell>
-      <TableCell className="text-muted-foreground">
-        {account ? `${account.emoji} ${account.name}` : '—'}
-      </TableCell>
+      <TableCell className="text-muted-foreground">{paidWith ?? '—'}</TableCell>
       <TableCell>
         <Badge variant="secondary" className={cn('font-normal', status.className)}>
           {status.label}

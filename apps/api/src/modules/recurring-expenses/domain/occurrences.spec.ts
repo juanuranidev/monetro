@@ -14,7 +14,7 @@ describe('gastos fijos: fechas de vencimiento', () => {
 });
 
 describe('gastos fijos: vigencia', () => {
-  const open = { dayOfMonth: 5, startPeriod: '2026-03', endPeriod: null };
+  const open = { dayOfMonth: 5, startPeriod: '2026-03', endPeriod: null, intervalMonths: 1 };
 
   it('sin fin, aplica desde el mes de inicio en adelante', () => {
     expect(isActiveIn(open, '2026-02')).toBe(false);
@@ -26,6 +26,15 @@ describe('gastos fijos: vigencia', () => {
     const capped = { ...open, endPeriod: '2026-06' };
     expect(isActiveIn(capped, '2026-06')).toBe(true);
     expect(isActiveIn(capped, '2026-07')).toBe(false);
+  });
+});
+
+describe('gastos fijos: frecuencia', () => {
+  it('cada 3 meses toca en el mes de inicio y de ahí cada tres, también al cambiar de año', () => {
+    const q = { dayOfMonth: 5, startPeriod: '2026-11', endPeriod: null, intervalMonths: 3 };
+    expect(isActiveIn(q, '2026-11')).toBe(true);
+    expect(isActiveIn(q, '2026-12')).toBe(false);
+    expect(isActiveIn(q, '2027-02')).toBe(true);
   });
 });
 

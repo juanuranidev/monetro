@@ -1,12 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   createRecurringExpenseSchema,
+  CURRENCIES,
   type KnownSubscription,
+  LABELS,
+  RECURRING_INTERVAL_LABELS,
+  RECURRING_INTERVALS,
   type RecurringExpense,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
@@ -16,7 +20,8 @@ import { Label } from '@/components/ui/label';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { normalizeAmount, withAmountFormat } from '@/lib/format';
-import { accountsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import type { RecurringDraft } from './from-expenses';
 
 type Values = z.input<typeof createRecurringExpenseSchema>;
 type Output = z.output<typeof createRecurringExpenseSchema>;
@@ -27,15 +32,19 @@ const currentPeriod = () => new Date().toLocaleDateString('en-CA').slice(0, 7);
 export function RecurringExpenseForm({
   expense,
   preset,
+  draft,
   onDone,
 }: {
   expense?: RecurringExpense;
   /** Suscripción conocida: precarga nombre y texto para encontrar el cobro. */
   preset?: KnownSubscription;
+  /** Sale de un gasto que ya existe: viene todo completo. */
+  draft?: RecurringDraft;
   onDone: () => void;
 }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
+  const { data: cards = [] } = useQuery(cardsQuery);
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(createRecurringExpenseSchema),
     defaultValues: expense
@@ -43,7 +52,10 @@ export function RecurringExpenseForm({
           name: expense.name,
           amount: expense.amount,
           accountId: expense.accountId,
+          creditCardId: expense.creditCardId,
+          currency: expense.currency,
           categoryId: expense.categoryId,
+          intervalMonths: expense.intervalMonths,
           dayOfMonth: expense.dayOfMonth,
           startPeriod: expense.startPeriod,
           endPeriod: expense.endPeriod,
@@ -53,11 +65,15 @@ export function RecurringExpenseForm({
           name: preset?.name ?? '',
           amount: '',
           accountId: '',
+          creditCardId: null,
+          currency: 'ARS',
           categoryId: null,
+          intervalMonths: 1,
           dayOfMonth: 1,
           startPeriod: currentPeriod(),
           endPeriod: null,
           matchHint: preset?.matchHint ?? null,
+          ...draft,
         },
   });
   const save = useApiMutation(
@@ -71,6 +87,11 @@ export function RecurringExpenseForm({
   // Al editar, un checkbox decide si el cambio también sigue a los meses que faltan pagar.
   const [applyToFuture, setApplyToFuture] = useState(false);
   const { errors } = form.formState;
+  const [accountId, creditCardId] = useWatch({
+    control: form.control,
+    name: ['accountId', 'creditCardId'],
+  });
+  const accountCards = cards.filter((c) => c.accountId === accountId);
 
   return (
     <form
@@ -91,7 +112,7 @@ export function RecurringExpenseForm({
       />
       <div className="grid grid-cols-2 gap-4">
         <FormField
-          label="Monto mensual"
+          label="Monto"
           inputMode="decimal"
           error={errors.amount?.message}
           {...withAmountFormat(form.register('amount', { setValueAs: normalizeAmount }))}
@@ -112,13 +133,64 @@ export function RecurringExpenseForm({
           <SelectField
             label="Cuenta por defecto"
             value={field.value}
-            onChange={(v) => field.onChange(v ?? '')}
+            onChange={(v) => {
+              field.onChange(v ?? '');
+              // La tarjeta es de la cuenta anterior.
+              if (v !== field.value) form.setValue('creditCardId', null);
+            }}
             placeholder="Elegí una cuenta"
             options={accounts.map((a) => ({
               value: a.id,
               label: `${a.emoji} ${a.name} (${a.currency})`,
             }))}
             error={errors.accountId?.message}
+          />
+        )}
+      />
+      {accountCards.length > 0 && (
+        <div className="grid grid-cols-2 gap-4">
+          <Controller
+            control={form.control}
+            name="creditCardId"
+            render={({ field }) => (
+              <SelectField
+                label="Tarjeta (opcional)"
+                value={field.value}
+                onChange={field.onChange}
+                emptyLabel="Sin tarjeta"
+                options={accountCards.map((c) => ({ value: c.id, label: c.name }))}
+              />
+            )}
+          />
+          {/* Sin tarjeta manda la moneda de la cuenta. */}
+          {creditCardId && (
+            <Controller
+              control={form.control}
+              name="currency"
+              render={({ field }) => (
+                <SelectField
+                  label="Moneda"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={CURRENCIES.map((c) => ({ value: c, label: LABELS.currency[c] }))}
+                />
+              )}
+            />
+          )}
+        </div>
+      )}
+      <Controller
+        control={form.control}
+        name="intervalMonths"
+        render={({ field }) => (
+          <SelectField
+            label="Frecuencia"
+            value={String(field.value)}
+            onChange={(v) => field.onChange(Number(v))}
+            options={RECURRING_INTERVALS.map((n) => ({
+              value: String(n),
+              label: RECURRING_INTERVAL_LABELS[n],
+            }))}
           />
         )}
       />
@@ -159,8 +231,8 @@ export function RecurringExpenseForm({
         Una palabra que suele aparecer en el movimiento del pago. Sirve para sugerirlo.
       </p>
       <p className="text-xs text-muted-foreground">
-        Sin "hasta", el gasto sigue todos los meses. Por ahora solo marca lo que toca pagar: no crea
-        movimientos.
+        Sin "hasta", el gasto no termina. Solo marca lo que toca pagar: no crea movimientos solo.
+        {draft?.fromTransactionId && ' El gasto elegido queda como pago de su mes.'}
       </p>
       {expense && (
         <div className="-mt-2 flex items-start gap-2">

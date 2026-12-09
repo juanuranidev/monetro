@@ -75,7 +75,7 @@ function CreatePayment({
       onSubmit={form.handleSubmit((v) => pay.mutate(v, { onSuccess: onDone }))}
     >
       <p className="text-sm text-muted-foreground">
-        Se crea un gasto confirmado en la cuenta del gasto recurrente.
+        Se crea un gasto confirmado en la cuenta o tarjeta del gasto recurrente.
       </p>
       <div className="grid grid-cols-2 gap-4">
         <FormField
@@ -118,13 +118,13 @@ function LinkPayment({
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">
-        Elegí el movimiento que ya registraste de esta cuenta. No se crea nada nuevo.
+        Elegí el movimiento que ya registraste. No se crea nada nuevo.
       </p>
       {isPending ? (
         <p className="text-sm text-muted-foreground">Buscando…</p>
       ) : suggestions.length === 0 ? (
         <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-          No hay movimientos de esta cuenta este mes que coincidan.
+          No hay movimientos de este mes que coincidan.
         </p>
       ) : (
         <ul className="divide-y rounded-lg border">

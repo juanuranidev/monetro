@@ -1,11 +1,22 @@
 import { z } from 'zod';
-import { type Currency } from './catalogs.js';
+import { type Currency, currencySchema } from './catalogs.js';
 import { positiveAmountSchema } from './money.js';
 
 /**
- * Gastos fijos: plantilla mensual (alquiler, expensas, gimnasio). Cada mes genera una ocurrencia que
- * se paga registrando un movimiento o vinculando uno que ya existe.
+ * Gastos fijos: plantilla de lo que se repite (alquiler, expensas, gimnasio). Cada vencimiento es una
+ * ocurrencia que se paga registrando un movimiento o vinculando uno que ya existe.
  */
+
+/** Cada cuántos meses toca. */
+export const RECURRING_INTERVALS = [1, 2, 3, 6, 12] as const;
+export type RecurringInterval = (typeof RECURRING_INTERVALS)[number];
+export const RECURRING_INTERVAL_LABELS: Record<RecurringInterval, string> = {
+  1: 'Todos los meses',
+  2: 'Cada 2 meses',
+  3: 'Cada 3 meses',
+  6: 'Cada 6 meses',
+  12: 'Una vez al año',
+};
 
 /** Mes "AAAA-MM". */
 export const periodSchema = z
@@ -17,10 +28,15 @@ export const dateSchema = z.iso.date({ error: 'Ingresá una fecha válida' });
 
 const fields = {
   name: z.string().trim().min(1, 'Ingresá un nombre').max(80),
-  /** Monto mensual, en la moneda de la cuenta. */
+  /** Monto de cada vencimiento. */
   amount: positiveAmountSchema,
   /** Cuenta por defecto: de ella sale el pago y define la moneda. */
   accountId: z.uuid('Elegí una cuenta'),
+  /** Si se paga con tarjeta (de esa cuenta). */
+  creditCardId: z.uuid().nullable(),
+  /** Solo con tarjeta: sus consumos pueden ser en ARS o USD. Sin tarjeta manda la cuenta. */
+  currency: currencySchema.optional(),
+  intervalMonths: z.coerce.number().pipe(z.literal(RECURRING_INTERVALS)),
   categoryId: z.uuid().nullable(),
   /** Día de vencimiento. Si el mes no llega (31 en febrero), vence el último día del mes. */
   dayOfMonth: z.coerce.number().int().min(1, 'Elegí un día del 1 al 31').max(31),
@@ -35,6 +51,10 @@ export const createRecurringExpenseSchema = z
   .object({
     ...fields,
     categoryId: fields.categoryId.default(null),
+    creditCardId: fields.creditCardId.default(null),
+    intervalMonths: fields.intervalMonths.default(1),
+    /** Gasto que ya existe y del que sale este recurrente: queda como pago de su mes. */
+    fromTransactionId: z.uuid().optional(),
     endPeriod: fields.endPeriod.default(null),
     matchHint: fields.matchHint.default(null),
   })
@@ -61,11 +81,32 @@ export interface RecurringExpense {
   amount: string;
   currency: Currency;
   accountId: string;
+  creditCardId: string | null;
   categoryId: string | null;
+  intervalMonths: RecurringInterval;
   dayOfMonth: number;
   startPeriod: string;
   endPeriod: string | null;
   matchHint: string | null;
+}
+
+/** Gasto que se viene repitiendo y todavía no es recurrente: lo que propone la app. */
+export interface RecurringCandidate {
+  /** Último movimiento de la serie. */
+  transactionId: string;
+  name: string;
+  amount: string;
+  currency: Currency;
+  accountId: string;
+  creditCardId: string | null;
+  categoryId: string | null;
+  dayOfMonth: number;
+  intervalMonths: RecurringInterval;
+  matchHint: string;
+  /** "AAAA-MM" del último. */
+  startPeriod: string;
+  /** Cuántos vencimientos seguidos se encontraron. */
+  times: number;
 }
 
 /**
@@ -100,7 +141,7 @@ export type RecurringOccurrencesQuery = z.infer<typeof recurringOccurrencesQuery
 
 /**
  * Registrar el pago creando un movimiento. Sin monto, se usa el previsto; sin fecha, hoy.
- * La cuenta y la categoría son las del gasto fijo.
+ * La cuenta, la tarjeta y la categoría son las del gasto fijo.
  */
 export const registerRecurringPaymentSchema = z.object({
   amount: positiveAmountSchema.optional(),

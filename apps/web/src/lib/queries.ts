@@ -12,6 +12,7 @@ import type {
   FixedDeposit,
   ImportedEmailsPage,
   Mailbox,
+  RecurringCandidate,
   RecurringExpense,
   RecurringOccurrence,
   RecurringPaymentSuggestion,
@@ -81,6 +82,12 @@ export const recurringOccurrencesQuery = (period: string) =>
     queryKey: ['recurring-expenses', 'occurrences', period],
     queryFn: () => api<RecurringOccurrence[]>(`/recurring-expenses/occurrences?period=${period}`),
   });
+
+/** Gastos que se vienen repitiendo y todavía no son recurrentes. */
+export const recurringCandidatesQuery = queryOptions({
+  queryKey: ['recurring-expenses', 'candidates'],
+  queryFn: () => api<RecurringCandidate[]>('/recurring-expenses/candidates'),
+});
 
 /** Movimientos que podrían ser el pago de una ocurrencia. */
 export const recurringSuggestionsQuery = (occurrenceId: string) =>
