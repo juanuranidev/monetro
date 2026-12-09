@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  RefreshCw,
   Trash2,
 } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -41,6 +42,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
+import { draftFromTransaction } from '@/features/recurring-expenses/from-expenses';
 import { LinkTransferDialog } from './link-transfer-dialog';
 import { api } from '@/lib/api';
 import { formatDate, formatDateInList, toDateInput, todayInput } from '@/lib/format';
@@ -564,6 +566,7 @@ function RowMenu({
 }) {
   const [confirm, setConfirm] = useState(false);
   const [linking, setLinking] = useState(false);
+  const openDialog = useOpenDialog();
   const unlink = useApiMutation(
     () => api(`/transactions/${t.id}/transfer-link`, { method: 'DELETE' }),
     [['transactions'], ['balances'], ['dashboard']],
@@ -606,6 +609,15 @@ function RowMenu({
           <DropdownMenuItem onSelect={onEdit}>
             <Pencil /> Editar
           </DropdownMenuItem>
+          {t.type === 'expense' && (
+            <DropdownMenuItem
+              onSelect={() =>
+                openDialog({ kind: 'recurring-expense', draft: draftFromTransaction(t) })
+              }
+            >
+              <RefreshCw /> Hacer recurrente
+            </DropdownMenuItem>
+          )}
           {missingRate && (
             <DropdownMenuItem disabled={loadRate.isPending} onSelect={() => loadRate.mutate()}>
               <Coins /> Cargar dólar del día
