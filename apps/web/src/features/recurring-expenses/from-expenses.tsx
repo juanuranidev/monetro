@@ -1,4 +1,5 @@
 import {
+  type Category,
   type CreateRecurringExpenseInput,
   RECURRING_INTERVAL_LABELS,
   type RecurringCandidate,
@@ -6,7 +7,9 @@ import {
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { CategoryIcon } from '@/components/category-icon';
 import { Money } from '@/components/money';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
@@ -14,9 +17,11 @@ import { amountInput, formatDate, toDateInput } from '@/lib/format';
 import {
   accountsQuery,
   cardsQuery,
+  categoriesQuery,
   recurringCandidatesQuery,
   transactionsQuery,
 } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 
 export type RecurringDraft = Partial<CreateRecurringExpenseInput>;
 
@@ -52,18 +57,13 @@ export function FromExpenses() {
   const openDialog = useOpenDialog();
   const [q, setQ] = useState('');
   const candidates = useQuery(recurringCandidatesQuery);
-  // Solo gastos de verdad: ni ajustes de saldo ni transferencias entre cuentas propias.
   const recent = useQuery(
-    transactionsQuery({
-      type: 'expense',
-      stats: 'counted',
-      limit: 25,
-      ...(q.trim() && { q: q.trim() }),
-    }),
+    transactionsQuery({ type: 'expense', limit: 25, ...(q.trim() && { q: q.trim() }) }),
   );
-  const expenses = recent.data?.items
-    .filter((t) => !t.transferLinkId && t.source !== 'adjustment')
-    .slice(0, 10);
+  // Un ajuste de saldo no es un gasto que se pague. El resto se muestra, marcado.
+  const expenses = recent.data?.items.filter((t) => t.source !== 'adjustment').slice(0, 10);
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  const categoryOf = (id: string | null) => categories.find((c) => c.id === id);
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
 
@@ -88,6 +88,7 @@ export function FromExpenses() {
                 detail={`${RECURRING_INTERVAL_LABELS[c.intervalMonths]} · ${c.times} veces · ${paidWith(c) ?? ''}`}
                 amount={c.amount}
                 currency={c.currency}
+                category={categoryOf(c.categoryId)}
                 onClick={() => use(draftFromCandidate(c))}
               />
             ))}
@@ -104,7 +105,7 @@ export function FromExpenses() {
         <Input
           type="search"
           aria-label="Buscar un gasto"
-          placeholder="Buscar por descripción"
+          placeholder="Buscar por descripción o monto"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -119,6 +120,12 @@ export function FromExpenses() {
                 detail={`${formatDate(t.occurredAt)} · ${paidWith(t) ?? ''}`}
                 amount={t.amount}
                 currency={t.currency}
+                category={categoryOf(t.categoryId)}
+                marks={[
+                  t.status === 'pending_review' && 'Pendiente',
+                  t.transferLinkId && 'Transferencia',
+                  (t.excludeFromStats || t.accountExcludedFromStats) && 'No cuenta en estadísticas',
+                ].filter((m): m is string => !!m)}
                 onClick={() => use(draftFromTransaction(t))}
               />
             ))}
@@ -138,12 +145,16 @@ function Option({
   detail,
   amount,
   currency,
+  category,
+  marks = [],
   onClick,
 }: {
   title: string;
   detail: string;
   amount: string;
   currency: Transaction['currency'];
+  category: Category | undefined;
+  marks?: string[];
   onClick: () => void;
 }) {
   return (
@@ -156,6 +167,25 @@ function Option({
         <span className="min-w-0 flex-1" title={title}>
           <span className="block truncate text-sm">{title}</span>
           <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {category ? (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <CategoryIcon category={category} className="size-3.5" />
+                <span className="truncate">{category.name}</span>
+              </span>
+            ) : (
+              'Sin categoría'
+            )}
+            {marks.map((mark) => (
+              <Badge
+                key={mark}
+                variant="secondary"
+                className={cn('font-normal', mark === 'Pendiente' && 'bg-warning/15 text-warning')}
+              >
+                {mark}
+              </Badge>
+            ))}
+          </span>
         </span>
         <Money amount={amount} currency={currency} className="shrink-0 text-sm font-medium" />
       </button>

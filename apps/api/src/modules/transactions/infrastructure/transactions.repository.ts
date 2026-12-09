@@ -10,6 +10,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  or,
   lte,
   ne,
   sql,
@@ -18,6 +19,24 @@ import { type Db, InjectDb } from '../../../database/database.module.js';
 import { Money } from '../domain/money.js';
 import { Transaction } from '../domain/transaction.js';
 import { transactions } from './transactions.schema.js';
+
+/** El texto como monto, escrito a la argentina ("$ 185.000", "4,99") o con punto. Null si no lo es. */
+const asAmount = (q: string) => {
+  const v = q.replace(/^(us)?\$/i, '').trim();
+  const n = v.includes(',')
+    ? v.replaceAll('.', '').replace(',', '.')
+    : /^\d{1,3}(\.\d{3})+$/.test(v)
+      ? v.replaceAll('.', '')
+      : v;
+  return /^\d+(\.\d*)?$/.test(n) ? n : null;
+};
+
+/** El buscador: la descripción contiene el texto o, si es un número, el monto empieza así. */
+const searchFor = (q: string) => {
+  const byText = ilike(transactions.description, `%${escapeLike(q)}%`);
+  const amount = asAmount(q);
+  return amount ? or(byText, sql`${transactions.amount}::text like ${`${amount}%`}`) : byText;
+};
 
 // Tope de filas cuando el listado no pide página (el dashboard y otros lo usan completo).
 const LIST_LIMIT = 1000;
@@ -51,7 +70,7 @@ export class TransactionsRepository {
       query.accountId ? eq(transactions.accountId, query.accountId) : undefined,
       query.status ? eq(transactions.status, query.status) : undefined,
       query.type ? eq(transactions.type, query.type) : undefined,
-      query.q ? ilike(transactions.description, `%${escapeLike(query.q)}%`) : undefined,
+      query.q ? searchFor(query.q) : undefined,
       query.creditCardId ? eq(transactions.creditCardId, query.creditCardId) : undefined,
       query.card === 'none' ? isNull(transactions.creditCardId) : undefined,
       query.card === 'some' ? isNotNull(transactions.creditCardId) : undefined,

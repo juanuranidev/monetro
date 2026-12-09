@@ -103,6 +103,23 @@ describe('gastos fijos: crear desde gastos que ya existen', () => {
     }).expect(201);
   });
 
+  it('el buscador de gastos encuentra por descripción o por monto, escrito a la argentina', async () => {
+    await charge(period, {
+      creditCardId: null,
+      currency: 'ARS',
+      amount: '185000.50',
+      description: 'Gimnasio Central',
+    });
+    const search = async (q: string) =>
+      (await get(`/api/transactions?q=${encodeURIComponent(q)}`).expect(200)).body.items.map(
+        (t: { description: string }) => t.description,
+      );
+    for (const q of ['gimnasio', '185000', '185.000', '$ 185.000,50', '185000.5']) {
+      expect(await search(q), q).toEqual(['Gimnasio Central']);
+    }
+    expect(await search('999')).toEqual([]);
+  });
+
   it('no deja usar como origen un gasto de otra tarjeta o ya usado', async () => {
     const cash = await charge(period, { creditCardId: null, currency: 'ARS', description: 'Luz' });
     const body = { name: 'Luz', amount: '10', accountId, dayOfMonth: 1, startPeriod: period };

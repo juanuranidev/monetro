@@ -97,7 +97,7 @@ export const listTransactionsQuerySchema = z.object({
   accountId: z.uuid().optional(),
   status: transactionStatusSchema.optional(),
   type: transactionTypeSchema.optional(),
-  /** Texto contenido en la descripción. */
+  /** Texto contenido en la descripción o, si es un número, comienzo del monto. */
   q: z.string().trim().max(200).optional(),
   /** Solo los movimientos de esta tarjeta. */
   creditCardId: z.uuid().optional(),
