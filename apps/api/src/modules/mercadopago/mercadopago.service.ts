@@ -278,8 +278,8 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     } catch (e) {
       const message = (e as Error).message;
       this.logger.warn(`Conexión ${conn.id}: ${message}`);
-      // Token rechazado: se desactiva en vez de reintentar cada 15 minutos.
-      if (e instanceof MercadoPagoError && e.status === 401) {
+      // Token rechazado o sin permiso: se desactiva en vez de reintentar cada 15 minutos.
+      if (e instanceof MercadoPagoError && (e.status === 401 || e.status === 403)) {
         await this.db
           .update(mercadopagoConnections)
           .set({ enabled: false, lastError: REJECTED_TOKEN, updatedAt: new Date() })

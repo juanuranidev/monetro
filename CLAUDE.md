@@ -141,7 +141,7 @@ Desarrollo:
 - Monetro crea la cuenta "Mercado Pago" (banco del catálogo, ARS) y trae los últimos 90 días. Sync cada 15 min con pg-boss (`poll-mercadopago`). Deduplica por `paymentId` en `mercadopago_payments`, reservando antes de crear el movimiento.
 - Trae pagos donde cobra y donde paga (`collector.id` y `payer.id`), unidos por id. `classifyPayment` (`domain/classify.ts`) decide, en orden: (1) no aprobado → ignorar; (2) moneda distinta de ARS → ignorar; (3) cobro propio a sí mismo → ingreso excluido de estadísticas; (4) cobro recibido → ingreso; (5) pago con saldo o débito → gasto; (6) pago con otro medio → ignorar (no sale del saldo de Mercado Pago); (7) lo demás → ignorar.
 - Saldo inicial: `pendingBalance` guarda el saldo que escribió la persona. La primera sincronización trae todo **confirmado** y luego llama a `adjustBalance` para nivelar; después `pendingBalance` queda en null y se respeta la preferencia de importación.
-- Un 401 desactiva la conexión con un mensaje. Desconectar no borra la cuenta ni sus movimientos.
+- Un 401 o un 403 desactivan la conexión con un mensaje. Desconectar no borra la cuenta ni sus movimientos.
 - Límite conocido: la API no deja leer el saldo real (`/users/{id}/mercadopago_account/balance` responde 403). Por eso el saldo se escribe a mano y solo se nivela una vez; las reglas 6 y 7 pueden correr el saldo después.
 
 ## Dashboard
