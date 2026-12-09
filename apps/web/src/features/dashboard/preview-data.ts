@@ -39,7 +39,7 @@ const CATEGORIES: Category[] = [
   ['Transporte', 'bus'],
   ['Servicios', 'bulb'],
   ['Salidas', 'movie'],
-  ['Sueldo', 'briefcase'],
+  ['Salario', 'wallet'],
   ['Freelance', 'laptop'],
 ].map(([name, icon], i) => ({
   id: `sample-cat-${i}`,
@@ -169,7 +169,7 @@ export function sampleContext(currency: CardContext['currency'] = 'ARS'): CardCo
 function sampleTransactions(status: 'confirmed' | 'pending_review'): TransactionPage {
   const items: TransactionListItem[] = [
     ['Supermercado Día', 'expense', 48200, 0],
-    ['Sueldo', 'income', 1500000, 1],
+    ['Salario', 'income', 1500000, 1],
     ['Uber', 'expense', 6400, 2],
     ['Netflix', 'expense', 9800, 3],
     ['Restaurante', 'expense', 32000, 4],
