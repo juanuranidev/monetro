@@ -103,8 +103,15 @@ export const listTransactionsQuerySchema = z.object({
   creditCardId: z.uuid().optional(),
   /** `none`: sin tarjeta (lo que mueve el saldo de la cuenta). `some`: con tarjeta. */
   card: z.enum(['none', 'some']).optional(),
-  /** `counted`: los que cuentan en estadísticas. `excluded`: los excluidos. Sin valor: todos. */
+  /**
+   * `counted`: los que cuentan en estadísticas. `excluded`: los que no (el movimiento o su cuenta
+   * están excluidos). Sin valor: todos.
+   */
   stats: z.enum(['counted', 'excluded']).optional(),
+  /** Una categoría, o `none`: los que no tienen. */
+  categoryId: z.union([z.uuid(), z.literal('none')]).optional(),
+  /** `only`: patas de transferencias entre cuentas propias. `none`: todo lo demás. */
+  transfer: z.enum(['only', 'none']).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
 });
@@ -156,8 +163,13 @@ export interface TransactionPage {
   items: TransactionListItem[];
   /** Cantidad de movimientos que cumplen el filtro, sin paginar. */
   total: number;
-  /** Ingresos y gastos confirmados que cuentan para estadísticas, por moneda, de todo el filtro. */
+  /**
+   * Ingresos y gastos por moneda de todo el filtro. Suman los confirmados que cuentan para
+   * estadísticas; si el filtro pide otro `status`, o `stats=excluded`, suman esos.
+   */
   totals: TransactionTotals[];
+  /** Cuántos movimientos entran en `totals`. */
+  summed: number;
   /** Mismos totales en USD. Null si falta alguna cotización del período. */
   totalsUsd: TransactionTotalsUsd | null;
 }

@@ -194,7 +194,7 @@ function sampleTransactions(status: 'confirmed' | 'pending_review'): Transaction
     usdRateDate: null,
     usdAmount: null,
   }));
-  return { items, total: items.length, totals: [], totalsUsd: null };
+  return { items, total: items.length, totals: [], totalsUsd: null, summed: 0 };
 }
 
 function sampleYear(currency: CardContext['currency'], year: number): YearlyData {

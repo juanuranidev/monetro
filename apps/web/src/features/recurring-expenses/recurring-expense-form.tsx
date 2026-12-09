@@ -14,13 +14,14 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
+import { CategoryField } from '@/components/category-combobox';
 import { SelectField } from '@/components/select-field';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
 import { normalizeAmount, withAmountFormat } from '@/lib/format';
-import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import { accountsQuery, cardsQuery, useApiMutation } from '@/lib/queries';
 import type { RecurringDraft } from './from-expenses';
 
 type Values = z.input<typeof createRecurringExpenseSchema>;
@@ -43,7 +44,6 @@ export function RecurringExpenseForm({
   onDone: () => void;
 }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
-  const { data: categories = [] } = useQuery(categoriesQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(createRecurringExpenseSchema),
@@ -198,12 +198,11 @@ export function RecurringExpenseForm({
         control={form.control}
         name="categoryId"
         render={({ field }) => (
-          <SelectField
+          <CategoryField
             label="Categoría (opcional)"
-            value={field.value ?? ''}
-            onChange={(v) => field.onChange(v || null)}
-            placeholder="Sin categoría"
-            options={categories.map((c) => ({ value: c.id, label: c.name }))}
+            value={field.value}
+            onChange={field.onChange}
+            emptyLabel="Sin categoría"
           />
         )}
       />

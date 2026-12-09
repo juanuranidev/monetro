@@ -13,6 +13,7 @@ import {
   or,
   lte,
   ne,
+  not,
   sql,
 } from 'drizzle-orm';
 import { type Db, InjectDb } from '../../../database/database.module.js';
@@ -74,8 +75,14 @@ export class TransactionsRepository {
       query.creditCardId ? eq(transactions.creditCardId, query.creditCardId) : undefined,
       query.card === 'none' ? isNull(transactions.creditCardId) : undefined,
       query.card === 'some' ? isNotNull(transactions.creditCardId) : undefined,
-      query.stats === 'counted' ? eq(transactions.excludeFromStats, false) : undefined,
-      query.stats === 'excluded' ? eq(transactions.excludeFromStats, true) : undefined,
+      query.stats === 'counted' ? this.countsInStats() : undefined,
+      query.stats === 'excluded' ? not(this.countsInStats()) : undefined,
+      query.categoryId === 'none' ? isNull(transactions.categoryId) : undefined,
+      query.categoryId && query.categoryId !== 'none'
+        ? eq(transactions.categoryId, query.categoryId)
+        : undefined,
+      query.transfer === 'only' ? isNotNull(transactions.transferLinkId) : undefined,
+      query.transfer === 'none' ? isNull(transactions.transferLinkId) : undefined,
     );
   }
 
@@ -142,6 +149,23 @@ export class TransactionsRepository {
     where a.id = ${transactions.accountId} and a.exclude_from_stats
   )`;
 
+  /** Ni el movimiento ni su cuenta están excluidos de estadísticas. */
+  private countsInStats() {
+    return and(eq(transactions.excludeFromStats, false), sql`not ${this.accountExcluded}`)!;
+  }
+
+  /**
+   * Qué del filtro suma en los totales: los confirmados que cuentan en estadísticas. Si el filtro
+   * pide otro estado o solo los excluidos, suman esos (si no, la franja daría siempre 0).
+   */
+  private summed(userId: string, query: ListTransactionsQuery) {
+    return and(
+      this.filter(userId, query),
+      eq(transactions.status, query.status ?? 'confirmed'),
+      query.stats === 'excluded' ? undefined : this.countsInStats(),
+    );
+  }
+
   /**
    * Movimientos que suman a los totales (mismos criterios que `totals`), sin paginar. Se usan para
    * pasarlos a USD: el dólar de cada día sale de la fecha de cada uno.
@@ -155,17 +179,10 @@ export class TransactionsRepository {
         occurredAt: transactions.occurredAt,
       })
       .from(transactions)
-      .where(
-        and(
-          this.filter(userId, query),
-          eq(transactions.status, 'confirmed'),
-          eq(transactions.excludeFromStats, false),
-          sql`not ${this.accountExcluded}`,
-        ),
-      );
+      .where(this.summed(userId, query));
   }
 
-  /** Totales de lo confirmado que cuenta para estadísticas, por moneda, de todo el filtro. */
+  /** Totales por moneda de todo el filtro (ver `summed`). */
   async totals(userId: string, query: ListTransactionsQuery) {
     return this.db
       .select({
@@ -174,14 +191,7 @@ export class TransactionsRepository {
         expense: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.type} = 'expense'), 0)::text`,
       })
       .from(transactions)
-      .where(
-        and(
-          this.filter(userId, query),
-          eq(transactions.status, 'confirmed'),
-          eq(transactions.excludeFromStats, false),
-          sql`not ${this.accountExcluded}`,
-        ),
-      )
+      .where(this.summed(userId, query))
       .groupBy(transactions.currency);
   }
 

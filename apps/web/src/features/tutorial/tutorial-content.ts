@@ -66,8 +66,8 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       {
         target: 'tx-filters',
         title: 'Buscar y filtrar',
-        body: 'Buscá por descripción y filtrá por tipo o cuenta. Con el selector de arriba elegís el mes. Los filtros se combinan.',
-        example: 'Escribí "Mercado" y elegí la cuenta Banco para ver solo esas compras.',
+        body: 'Tocá + para sumar filtros (tipo, cuenta, categoría, estadísticas) y sacalos con la cruz. También podés buscar por descripción. El mes se elige arriba.',
+        example: 'Escribí "Mercado" y con + elegí la cuenta Banco para ver solo esas compras.',
       },
       {
         target: 'tx-filters',

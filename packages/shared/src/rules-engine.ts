@@ -18,7 +18,7 @@ export interface RuleEffects {
 }
 
 /** Sin mayúsculas ni tildes: "Café" coincide con "CAFE". */
-const normalize = (s: string) =>
+export const foldText = (s: string) =>
   s
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
@@ -28,8 +28,8 @@ const normalize = (s: string) =>
 function matches(c: RuleCondition, s: RuleSubject) {
   switch (c.field) {
     case 'description': {
-      const text = normalize(s.description);
-      const value = normalize(c.value);
+      const text = foldText(s.description);
+      const value = foldText(c.value);
       if (c.operator === 'contains') return text.includes(value);
       if (c.operator === 'starts_with') return text.startsWith(value);
       return text === value;

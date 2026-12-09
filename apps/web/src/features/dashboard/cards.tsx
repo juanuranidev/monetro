@@ -1,3 +1,4 @@
+import { CategoryCombobox, CategoryValue } from '@/components/category-combobox';
 import { CategoryIcon } from '@/components/category-icon';
 import { TruncatedText } from '@/components/truncated-text';
 /*
@@ -1571,18 +1572,17 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
   const action = (
     <div className="flex flex-wrap gap-1.5">
       {categories.length > 0 && (
-        <Select value={selected} onValueChange={setPick}>
-          <SelectTrigger size="sm" aria-label="Categoría" className="max-w-44">
-            <SelectValue placeholder="Categoría" />
-          </SelectTrigger>
-          <SelectContent>
-            {categories.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <CategoryCombobox value={selected} onSelect={(id) => setPick(id ?? undefined)} align="end">
+          <Button
+            variant="outline"
+            size="sm"
+            role="combobox"
+            aria-label="Categoría"
+            className="max-w-44 font-normal"
+          >
+            <CategoryValue id={selected} placeholder="Categoría" />
+          </Button>
+        </CategoryCombobox>
       )}
       <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
     </div>

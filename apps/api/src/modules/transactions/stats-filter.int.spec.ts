@@ -54,17 +54,38 @@ describe('filtro de movimientos por estadísticas', () => {
       .send({ ids: [excluida.id], excludeFromStats: true })
       .expect(200);
 
-    const list = async (stats?: 'counted' | 'excluded') =>
+    const page = async (query: Record<string, string> = {}) =>
       (
         await request(app.getHttpServer())
           .get('/api/transactions')
-          .query(stats ? { stats } : {})
+          .query(query)
           .set(headers)
           .expect(200)
-      ).body.items.map((i: { id: string }) => i.id);
+      ).body;
+    const list = async (stats?: 'counted' | 'excluded') =>
+      (await page(stats ? { stats } : {})).items.map((i: { id: string }) => i.id);
 
     expect(await list()).toEqual(expect.arrayContaining([cuenta.id, excluida.id]));
     expect(await list('counted')).toEqual([cuenta.id]);
     expect(await list('excluded')).toEqual([excluida.id]);
+
+    // Los totales siguen al filtro: por defecto suman lo que cuenta; con "excluidos", los excluidos.
+    expect(await page()).toMatchObject({ total: 2, summed: 1, totals: [{ expense: '100.0000' }] });
+    expect(await page({ stats: 'excluded' })).toMatchObject({
+      summed: 1,
+      totals: [{ expense: '100.0000' }],
+    });
+    expect(await page({ status: 'pending_review' })).toMatchObject({ summed: 0, totals: [] });
+    expect(await page({ categoryId: 'none' })).toMatchObject({ total: 2 });
+    expect(await page({ transfer: 'only' })).toMatchObject({ total: 0, summed: 0 });
+
+    // Con la cuenta excluida, ningún movimiento suyo cuenta en estadísticas.
+    await request(app.getHttpServer())
+      .patch(`/api/accounts/${account.id}`)
+      .set(headers)
+      .send({ excludeFromStats: true })
+      .expect(200);
+    expect(await list('counted')).toEqual([]);
+    expect(await page({ stats: 'excluded' })).toMatchObject({ total: 2, summed: 2 });
   });
 });

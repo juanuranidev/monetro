@@ -23,7 +23,7 @@ export function MovementsPanel({
   currency,
   withUsd = true,
   toolbar,
-  header,
+  filterBar,
   cardView,
   hideAccount,
 }: {
@@ -35,8 +35,8 @@ export function MovementsPanel({
   withUsd?: boolean;
   /** Controles del filtro (p. ej. el selector de mes): van en la misma fila que los totales. */
   toolbar?: ReactNode;
-  /** Filtros dentro de la tabla (búsqueda, tipo, cuenta). */
-  header?: ReactNode;
+  /** Fila de filtros, arriba de la tabla. */
+  filterBar?: ReactNode;
   /** Pantalla de tarjeta de crédito: sin neto, con los gastos en USD en su lugar. */
   cardView?: boolean;
   /** Vista de una cuenta: sin la columna Cuenta. */
@@ -60,8 +60,15 @@ export function MovementsPanel({
   const usdExpense = Number(fromApi.find((t) => t.currency === 'USD')?.expense ?? 0);
   const usd = withUsd ? (data?.totalsUsd ?? { income: '0', expense: '0' }) : null;
 
+  // Qué suma la franja (la regla vive en la API: ver `TransactionPage.totals`).
+  const caption =
+    data &&
+    `Suman ${data.summed} de ${data.total}: ${
+      filters.status === 'pending_review' ? 'pendientes' : 'confirmados'
+    } ${filters.stats === 'excluded' ? 'fuera de estadísticas' : 'en estadísticas'}`;
+
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       {(isPending || toolbar) && (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <TotalsStrip
@@ -71,17 +78,19 @@ export function MovementsPanel({
             usd={usd}
             cardView={cardView}
             usdExpense={usdExpense}
+            caption={caption}
           />
           {toolbar && <div className="ml-auto">{toolbar}</div>}
         </div>
       )}
-      {/* Altura mínima del área de movimientos: con pocos movimientos la pantalla no se encoge. */}
-      <div className="grid min-h-96 content-start gap-4">
+      {/* Alto mínimo de casi una pantalla: si el filtro deja pocas filas, la página no se acorta y el
+          scroll no salta. */}
+      <div className="grid min-h-[calc(100dvh-10rem)] grid-cols-[minmax(0,1fr)] content-start gap-4">
+        {filterBar}
         <TransactionList
           transactions={data?.items ?? []}
           loading={isPending}
           empty={empty}
-          header={header}
           hideAccount={hideAccount}
         />
         {data && data.total > 0 && (

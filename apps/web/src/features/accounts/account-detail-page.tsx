@@ -1,4 +1,4 @@
-import { LABELS } from '@monetro/shared';
+import { type Currency, LABELS } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { AccountAvatar } from '@/components/account-avatar';
@@ -12,6 +12,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
+import {
+  hasFilters,
+  MovementFiltersBar,
+  toQueryFilters,
+  useStoredFilters,
+} from '@/features/transactions/movement-filters';
 import { MovementsPanel } from '@/features/transactions/movements-panel';
 import { currentMonth, monthRange } from '@/lib/format';
 import {
@@ -225,25 +231,13 @@ export function AccountDetailPage() {
         </TabsList>
 
         {/* Sin tarjeta: lo que mueve el saldo de la cuenta, con el saldo corrido de cada día. */}
-        <TabsContent value="movimientos" className="grid gap-6">
-          <MovementsPanel
+        <TabsContent value="movimientos" className="grid grid-cols-[minmax(0,1fr)] gap-6">
+          <AccountMovements
+            key={accountId}
+            accountId={accountId}
             currency={account.currency}
-            withUsd={false}
-            hideAccount
-            toolbar={<MonthPicker value={month} onChange={setMonth} />}
-            filters={{ ...monthRange(month), accountId, card: 'none' }}
-            empty={
-              <EmptyState
-                icon={<ListOrdered />}
-                title="Sin movimientos este mes"
-                description="Los gastos e ingresos de esta cuenta aparecen acá."
-                action={
-                  <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
-                    <Plus /> Nuevo movimiento
-                  </Button>
-                }
-              />
-            }
+            month={month}
+            onMonthChange={setMonth}
           />
         </TabsContent>
 
@@ -277,5 +271,63 @@ export function AccountDetailPage() {
         />
       )}
     </>
+  );
+}
+
+/** Movimientos de la cuenta con sus filtros, que se recuerdan por cuenta. */
+function AccountMovements({
+  accountId,
+  currency,
+  month,
+  onMonthChange,
+}: {
+  accountId: string;
+  currency: Currency;
+  month: string;
+  onMonthChange: (month: string) => void;
+}) {
+  const openDialog = useOpenDialog();
+  const [filters, setFilters] = useStoredFilters(`monetro:account-filters:${accountId}`);
+  const filtering = hasFilters(filters);
+
+  return (
+    <MovementsPanel
+      currency={currency}
+      withUsd={false}
+      hideAccount
+      toolbar={<MonthPicker value={month} onChange={onMonthChange} />}
+      filterBar={<MovementFiltersBar filters={filters} onChange={setFilters} />}
+      filters={{
+        ...toQueryFilters(filters),
+        ...monthRange(month),
+        accountId,
+        card: 'none',
+      }}
+      empty={
+        filtering ? (
+          <EmptyState
+            icon={<ListOrdered />}
+            title="Nada coincide con el filtro"
+            description="Probá con otro mes o quitá algún filtro."
+            action={
+              <Button variant="outline" onClick={() => setFilters({})}>
+                Limpiar filtros
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<ListOrdered />}
+            title="Sin movimientos este mes"
+            description="Los gastos e ingresos de esta cuenta aparecen acá."
+            action={
+              <Button onClick={() => openDialog({ kind: 'transaction', accountId })}>
+                <Plus /> Nuevo movimiento
+              </Button>
+            }
+          />
+        )
+      }
+    />
   );
 }

@@ -17,13 +17,14 @@ import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { FormActions } from '@/components/form-dialog';
 import { FormField } from '@/components/form-field';
+import { CategoryField } from '@/components/category-combobox';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormError } from '@/features/auth/auth-card';
 import { api } from '@/lib/api';
-import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import { accountsQuery, cardsQuery, useApiMutation } from '@/lib/queries';
 
 type Values = z.input<typeof ruleInputSchema>;
 type Output = z.output<typeof ruleInputSchema>;
@@ -38,7 +39,6 @@ const newAction = (type: RuleAction['type']): RuleAction =>
 export function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
-  const { data: categories = [] } = useQuery(categoriesQuery);
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(ruleInputSchema),
     defaultValues: rule ?? {
@@ -247,15 +247,10 @@ export function RuleForm({ rule, onDone }: { rule?: Rule; onDone: () => void }) 
                   name={`actions.${i}.categoryId` as const}
                   render={({ field: f }) => (
                     <div className="[&_label]:sr-only">
-                      <SelectField
+                      <CategoryField
                         label="Categoría"
-                        value={(f.value as string) || null}
+                        value={f.value as string}
                         onChange={(v) => f.onChange(v ?? '')}
-                        placeholder="Elegí una categoría"
-                        options={categories.map((c) => ({
-                          value: c.id,
-                          label: c.name,
-                        }))}
                         error={err?.categoryId?.message}
                       />
                     </div>

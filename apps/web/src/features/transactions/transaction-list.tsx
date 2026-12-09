@@ -1,4 +1,5 @@
 import type { CategoryIconKey } from '@monetro/shared';
+import { CategoryCombobox } from '@/components/category-combobox';
 import { CategoryIcon } from '@/components/category-icon';
 import type { TransactionListItem } from '@monetro/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,8 +23,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,14 +89,11 @@ export function TransactionList({
   transactions,
   loading,
   empty,
-  header,
   hideAccount,
 }: {
   transactions: Row[];
   loading?: boolean;
   empty?: React.ReactNode;
-  /** Barra de filtros dentro de la tabla (arriba). Sin ella, el listado es solo la tabla. */
-  header?: React.ReactNode;
   /** En la vista de una cuenta no hace falta la columna Cuenta: ya se sabe cuál es. */
   hideAccount?: boolean;
 }) {
@@ -144,17 +140,8 @@ export function TransactionList({
 
   const fresh = useFreshIds(transactions.map((t) => t.id));
 
-  if (loading) return <ListSkeleton header={header} />;
-  // Con barra de filtros, también el estado vacío queda dentro de la tabla: así se puede cambiar el filtro.
-  if (transactions.length === 0)
-    return header ? (
-      <Card className="gap-0 overflow-hidden py-0">
-        {header}
-        {empty}
-      </Card>
-    ) : (
-      <>{empty}</>
-    );
+  if (loading) return <ListSkeleton />;
+  if (transactions.length === 0) return <>{empty}</>;
 
   const showBalance = transactions.some((t) => t.balanceAfter != null);
   // Descripción completa (varias líneas) o recortada en una.
@@ -163,41 +150,23 @@ export function TransactionList({
   return (
     <>
       <Card className="gap-0 overflow-hidden py-0">
-        {header}
         {selectedIds.length > 0 && (
           <div className="fixed bottom-6 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-2xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg">
             <span>
               {selectedIds.length === 1 ? '1 seleccionado' : `${selectedIds.length} seleccionados`}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={setCategory.isPending}>
-                    Asignar categoría
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-80">
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      setCategory.mutate(null, { onSuccess: () => setSelected(new Set()) })
-                    }
-                  >
-                    Sin categoría
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {categories.map((c) => (
-                    <DropdownMenuItem
-                      key={c.id}
-                      onSelect={() =>
-                        setCategory.mutate(c.id, { onSuccess: () => setSelected(new Set()) })
-                      }
-                    >
-                      <CategoryIcon category={c} className="size-4" />
-                      {c.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <CategoryCombobox
+                align="end"
+                emptyLabel="Sin categoría"
+                onSelect={(id) =>
+                  setCategory.mutate(id, { onSuccess: () => setSelected(new Set()) })
+                }
+              >
+                <Button size="sm" variant="outline" disabled={setCategory.isPending}>
+                  Asignar categoría
+                </Button>
+              </CategoryCombobox>
               <Button
                 size="sm"
                 variant="outline"
@@ -267,13 +236,15 @@ export function TransactionList({
                         Pendiente
                       </Badge>
                     )}
-                    {t.transferLinkId && <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />}
+                    {t.transferLinkId && (
+                      <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />
+                    )}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {category ? (
                       <CategoryName category={category} />
                     ) : (
-                      <CategoryPicker transaction={t} categories={categories} />
+                      <CategoryPicker transaction={t} />
                     )}
                   </span>
                 </div>
@@ -302,10 +273,10 @@ export function TransactionList({
           })}
         </ul>
         <div className="hidden overflow-x-auto md:block">
-          <Table>
+          <Table className="xl:table-fixed">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-10 pl-5">
+                <TableHead className="w-12 pl-5">
                   <Checkbox
                     aria-label="Seleccionar todos los movimientos de la lista"
                     checked={allSelected}
@@ -314,13 +285,13 @@ export function TransactionList({
                     }
                   />
                 </TableHead>
-                <TableHead>Fecha</TableHead>
+                <TableHead className="w-24">Fecha</TableHead>
                 <TableHead>Descripción</TableHead>
-                <TableHead className="text-right">Monto</TableHead>
-                <TableHead>Categoría</TableHead>
-                {!hideAccount && <TableHead>Cuenta</TableHead>}
-                {showBalance && <TableHead className="text-right">Saldo</TableHead>}
-                <TableHead className="pr-5 text-right">
+                <TableHead className="w-44 text-right">Monto</TableHead>
+                <TableHead className="w-48">Categoría</TableHead>
+                {!hideAccount && <TableHead className="w-44">Cuenta</TableHead>}
+                {showBalance && <TableHead className="w-44 text-right">Saldo</TableHead>}
+                <TableHead className="w-16 pr-5 text-right">
                   <span className="sr-only">Opciones</span>
                 </TableHead>
               </TableRow>
@@ -372,7 +343,9 @@ export function TransactionList({
                           </Badge>
                         )}
                         {countsOutOfStats(t) && <StatusMark icon={ChartOff} label={NOT_IN_STATS} />}
-                        {t.transferLinkId && <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />}
+                        {t.transferLinkId && (
+                          <StatusMark icon={ArrowsLeftRight} label={TRANSFER_LINK} />
+                        )}
                       </span>
                     </TableCell>
                     <TableCell
@@ -383,15 +356,15 @@ export function TransactionList({
                     >
                       <MovementAmount type={t.type} amount={t.amount} currency={t.currency} />
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="overflow-hidden text-muted-foreground">
                       {category ? (
                         <CategoryName category={category} />
                       ) : (
-                        <CategoryPicker transaction={t} categories={categories} />
+                        <CategoryPicker transaction={t} />
                       )}
                     </TableCell>
                     {!hideAccount && (
-                      <TableCell className="text-muted-foreground">
+                      <TableCell className="truncate text-muted-foreground">
                         {[card?.name ?? account?.name].filter(Boolean).join(' · ')}
                       </TableCell>
                     )}
@@ -437,7 +410,11 @@ export function TransactionList({
 }
 
 /** Nombre de una categoría con su ícono delante. */
-function CategoryName({ category }: { category: { icon: CategoryIconKey | null; emoji: string; name: string } }) {
+function CategoryName({
+  category,
+}: {
+  category: { icon: CategoryIconKey | null; emoji: string; name: string };
+}) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <CategoryIcon category={category} className="size-3.5" />
@@ -446,7 +423,7 @@ function CategoryName({ category }: { category: { icon: CategoryIconKey | null; 
   );
 }
 
-const NOT_IN_STATS = 'No suma en estadísticas ni en los totales del listado';
+const NOT_IN_STATS = 'No suma en estadísticas, ni en los totales salvo que filtres los excluidos';
 const TRANSFER_LINK =
   'Transferencia entre cuentas propias: las dos patas están vinculadas y fuera de estadísticas';
 
@@ -476,79 +453,28 @@ function countsOutOfStats(t: Row) {
   return t.excludeFromStats || t.accountExcludedFromStats;
 }
 
-/** Fila sin categoría: un botón que abre un selector con búsqueda. Al elegir, asigna al instante. */
-function CategoryPicker({
-  transaction: t,
-  categories,
-}: {
-  transaction: Row;
-  categories: { id: string; icon: CategoryIconKey | null; emoji: string; name: string }[];
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+/** Fila sin categoría: un botón que abre el selector. Al elegir, asigna al instante. */
+function CategoryPicker({ transaction: t }: { transaction: Row }) {
   const assign = useApiMutation(
-    (categoryId: string) => api(`/transactions/${t.id}`, { method: 'PATCH', body: { categoryId } }),
+    (categoryId: string | null) =>
+      api(`/transactions/${t.id}`, { method: 'PATCH', body: { categoryId } }),
     [['transactions'], ['dashboard']],
     'Categoría asignada',
   );
-  const shown = categories.filter((c) => foldText(c.name).includes(foldText(query)));
-
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setQuery('');
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-muted-foreground"
-          disabled={assign.isPending}
-          aria-label={`Agregar categoría a ${t.description}`}
-        >
-          <Plus /> Agregar categoría
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 gap-2 p-2">
-        <Input
-          autoFocus
-          placeholder="Buscar categoría…"
-          aria-label="Buscar categoría"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {/* Seis filas visibles; el resto se alcanza con scroll o escribiendo. */}
-        <div className="max-h-48 overflow-y-auto">
-          {shown.length === 0 ? (
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">Ninguna categoría coincide</p>
-          ) : (
-            shown.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => assign.mutate(c.id, { onSuccess: () => setOpen(false) })}
-                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted"
-              >
-                <CategoryIcon category={c} className="size-4" />
-                {c.name}
-              </button>
-            ))
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <CategoryCombobox onSelect={(id) => assign.mutate(id)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2 text-muted-foreground"
+        disabled={assign.isPending}
+        aria-label={`Agregar categoría a ${t.description}`}
+      >
+        <Plus /> Agregar categoría
+      </Button>
+    </CategoryCombobox>
   );
 }
-
-/** Texto sin mayúsculas ni tildes, para buscar. */
-const foldText = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 
 /** Menú de opciones de una fila. */
 function RowMenu({
@@ -657,11 +583,11 @@ function RowMenu({
   );
 }
 
-/** Con la barra de filtros (no depende de los datos) y filas del alto real (52 px en celular, 44 en escritorio). */
-function ListSkeleton({ header }: { header?: React.ReactNode }) {
+/** Filas del alto real (52 px en celular, 44 en escritorio) y el lugar del encabezado de la tabla. */
+function ListSkeleton() {
   return (
     <Card className="gap-0 overflow-hidden py-0" aria-busy="true" aria-label="Cargando movimientos">
-      {header}
+      <div className="hidden h-10 md:block" />
       {Array.from({ length: 5 }, (_, i) => (
         <div key={i} className="flex h-13 items-center gap-3 border-t px-4 md:h-11">
           <Skeleton className="h-4 w-20" />

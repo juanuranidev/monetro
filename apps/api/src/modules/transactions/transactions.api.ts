@@ -141,6 +141,7 @@ export class TransactionsApi {
       total,
       totals: totals.map((t) => ({ ...t, currency: t.currency as Currency })),
       totalsUsd: totalsUsd(counted, rates),
+      summed: counted.length,
     };
   }
 

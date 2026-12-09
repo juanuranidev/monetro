@@ -1,39 +1,26 @@
-import type { TransactionType } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ListOrdered, Plus, Search } from '@/components/icons';
+import { ListOrdered, Plus } from '@/components/icons';
 import { useState } from 'react';
 import { MonthPicker } from '@/components/month-picker';
 import { EmptyState, PageHeader } from '@/components/page-header';
-import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Toggle } from '@/components/ui/toggle';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
 import { currentMonth, monthRange } from '@/lib/format';
 import { accountsQuery, transactionsQuery } from '@/lib/queries';
+import {
+  hasFilters,
+  MovementFiltersBar,
+  toQueryFilters,
+  useStoredFilters,
+} from './movement-filters';
 import { MovementsPanel } from './movements-panel';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
-
-const TYPE_OPTIONS = [
-  { value: 'all', label: 'Todos' },
-  { value: 'expense', label: 'Gastos' },
-  { value: 'income', label: 'Ingresos' },
-] as const;
-
-/** Segmento elegido bien marcado: relleno y borde propios sobre el riel (el `raised` solo no se ve). */
-const SEGMENT =
-  'px-3 text-muted-foreground data-[state=on]:text-foreground [&>span]:bg-popover [&>span]:ring-1 [&>span]:ring-foreground/15';
 
 /** Todos los movimientos sin tarjeta: los consumos con tarjeta viven en la pestaña de cada tarjeta. */
 export function TransactionsPage() {
   const openDialog = useOpenDialog();
   const [month, setMonth] = useState(currentMonth);
-  const [accountId, setAccountId] = useState<string | null>(null);
-  const [type, setType] = useState<TransactionType | 'all'>('all');
-  const [search, setSearch] = useState('');
-  const [onlyPending, setOnlyPending] = useState(false);
-  const [stats, setStats] = useState<'counted' | 'excluded' | null>(null);
+  const [filters, setFilters] = useStoredFilters('monetro:movement-filters');
 
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: pending } = useQuery(
@@ -41,17 +28,7 @@ export function TransactionsPage() {
   );
   const pendingCount = pending?.total ?? 0;
 
-  const term = search.trim();
-  const filters = {
-    ...monthRange(month),
-    card: 'none' as const,
-    accountId: accountId ?? undefined,
-    type: type === 'all' ? undefined : type,
-    status: onlyPending ? ('pending_review' as const) : undefined,
-    stats: stats ?? undefined,
-    q: term || undefined,
-  };
-  const filtering = type !== 'all' || !!term || !!accountId || onlyPending || !!stats;
+  const filtering = hasFilters(filters);
 
   return (
     <>
@@ -75,73 +52,19 @@ export function TransactionsPage() {
           currency="ARS"
           withUsd={false}
           toolbar={<MonthPicker value={month} onChange={setMonth} />}
-          header={
-            <div
-              data-tutorial="tx-filters"
-              className="flex flex-wrap items-center gap-2 border-b px-4 py-3"
-            >
-              <div className="relative w-full sm:w-44">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  aria-label="Buscar por descripción"
-                  placeholder="Buscar"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-8"
-                />
-              </div>
-              {pendingCount > 0 && (
-                <Toggle
-                  variant="outline"
-                  size="lg"
-                  pressed={onlyPending}
-                  onPressedChange={setOnlyPending}
-                  className="rounded-full border-dashed data-[state=on]:border-solid data-[state=on]:border-warning/50 data-[state=on]:bg-warning/10 data-[state=on]:text-warning"
-                >
-                  Pendientes ({pendingCount})
-                </Toggle>
-              )}
-              <ToggleGroup
-                type="single"
-                size="default"
-                spacing={0.5}
-                className="border bg-background p-0.5"
-                value={type}
-                onValueChange={(v) => v && setType(v as TransactionType | 'all')}
-                aria-label="Tipo"
-              >
-                {TYPE_OPTIONS.map((o) => (
-                  <ToggleGroupItem key={o.value} value={o.value} className={SEGMENT}>
-                    {o.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-              <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto [&_label]:sr-only">
-                <div className="w-full sm:w-56">
-                  <SelectField
-                    label="Estadísticas"
-                    value={stats}
-                    onChange={(v) => setStats(v as 'counted' | 'excluded' | null)}
-                    emptyLabel="Incluidos y excluidos"
-                    options={[
-                      { value: 'counted', label: 'Solo en estadísticas' },
-                      { value: 'excluded', label: 'Solo excluidos' },
-                    ]}
-                  />
-                </div>
-                <div className="w-full sm:w-48">
-                  <SelectField
-                    label="Cuenta"
-                    value={accountId}
-                    onChange={setAccountId}
-                    emptyLabel="Todas las cuentas"
-                    options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))}
-                  />
-                </div>
-              </div>
+          // Con una cuenta elegida, Saldo ocupa el lugar de Cuenta (misma medida): nada se corre.
+          hideAccount={!!filters.accountId}
+          filterBar={
+            <div data-tutorial="tx-filters">
+              <MovementFiltersBar
+                filters={filters}
+                onChange={setFilters}
+                accounts={accounts}
+                pendingCount={pendingCount}
+              />
             </div>
           }
-          filters={filters}
+          filters={{ ...toQueryFilters(filters), ...monthRange(month), card: 'none' }}
           empty={
             accounts.length === 0 ? (
               <EmptyState
@@ -158,11 +81,15 @@ export function TransactionsPage() {
                 title={filtering ? 'Nada coincide con el filtro' : 'Sin movimientos este mes'}
                 description={
                   filtering
-                    ? 'Probá con otro texto, tipo, cuenta o filtro de estadísticas.'
+                    ? 'Probá con otro mes o quitá algún filtro.'
                     : 'Cargá un gasto o un ingreso. Cuando conectes tu mail, los avisos del banco aparecen acá solos.'
                 }
                 action={
-                  !filtering && (
+                  filtering ? (
+                    <Button variant="outline" onClick={() => setFilters({})}>
+                      Limpiar filtros
+                    </Button>
+                  ) : (
                     <Button onClick={() => openDialog({ kind: 'transaction' })}>
                       <Plus /> Nuevo movimiento
                     </Button>

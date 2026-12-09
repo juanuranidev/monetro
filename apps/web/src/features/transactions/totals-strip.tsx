@@ -19,6 +19,7 @@ export function TotalsStrip({
   className,
   cardView,
   usdExpense = 0,
+  caption,
 }: {
   totals: Totals[];
   usd?: TransactionTotalsUsd | null;
@@ -26,6 +27,8 @@ export function TotalsStrip({
   className?: string;
   cardView?: boolean;
   usdExpense?: number;
+  /** Qué movimientos suman: línea chica debajo de las filas. */
+  caption?: React.ReactNode;
 }) {
   // En carga se dibujan las mismas filas (una por moneda y la de USD) con el valor en skeleton:
   // así la franja mide lo mismo antes y después de que lleguen los datos.
@@ -74,6 +77,12 @@ export function TotalsStrip({
           }
         />
       ))}
+      <p
+        className="h-4 truncate px-3.5 text-xs text-muted-foreground tabular-nums"
+        aria-live="polite"
+      >
+        {!loading && caption}
+      </p>
     </div>
   );
 }
@@ -92,8 +101,8 @@ function TotalsRow({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-card px-3.5 text-sm ring-1 ring-foreground/[0.06]',
-        'min-h-9 py-1 sm:h-9 sm:py-0',
+        'grid gap-1 rounded-lg bg-card px-3.5 py-2 text-sm ring-1 ring-foreground/[0.06]',
+        'sm:flex sm:h-9 sm:items-center sm:justify-between sm:gap-x-4 sm:py-0',
       )}
     >
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
@@ -106,7 +115,7 @@ function TotalsRow({
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <span className="flex items-baseline gap-1.5">
+    <span className="flex items-baseline justify-between gap-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="font-medium tabular-nums">{children}</span>
     </span>

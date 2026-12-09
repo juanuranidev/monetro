@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormField } from '@/components/form-field';
 import { FormActions } from '@/components/form-dialog';
+import { CategoryField } from '@/components/category-combobox';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -33,7 +34,7 @@ import {
   todayInput,
   withAmountFormat,
 } from '@/lib/format';
-import { accountsQuery, cardsQuery, categoriesQuery, useApiMutation } from '@/lib/queries';
+import { accountsQuery, cardsQuery, useApiMutation } from '@/lib/queries';
 import { TransactionOrigin } from './transaction-origin';
 import { cn } from '@/lib/utils';
 
@@ -64,7 +65,6 @@ export function TransactionForm({
 }) {
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
-  const { data: categories = [] } = useQuery(categoriesQuery);
   const openDialog = useOpenDialog();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const amountId = useId();
@@ -249,12 +249,11 @@ export function TransactionForm({
           control={form.control}
           name="categoryId"
           render={({ field }) => (
-            <SelectField
+            <CategoryField
               label="Categoría"
               value={field.value}
               onChange={field.onChange}
               emptyLabel="Sin categoría"
-              options={categories.map((c) => ({ value: c.id, label: c.name }))}
               error={errors.categoryId?.message}
             />
           )}
