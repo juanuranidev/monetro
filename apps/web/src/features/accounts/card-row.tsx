@@ -70,20 +70,28 @@ export function CardFace({
   return (
     <span
       className={cn(
-        'relative grid aspect-[1.586] w-full overflow-hidden rounded-2xl bg-raised p-4 text-foreground ring-1 ring-border',
+        // Relieve neutro: luz en diagonal, filo claro arriba y sombra. Sin color (ver DESIGN.md).
+        'relative grid aspect-[1.586] w-full overflow-hidden rounded-2xl bg-raised bg-linear-to-br from-foreground/12 via-transparent via-55% to-foreground/5 p-4 text-foreground shadow-lg ring-1 shadow-black/15 ring-foreground/15 inset-shadow-[0_1px_0_rgb(255_255_255/0.14)] dark:shadow-black/50',
         compact && 'p-2.5 rounded-xl',
-        mini && 'p-2 rounded-lg',
+        mini && 'p-2 rounded-lg shadow-md',
         className,
       )}
     >
+      {/* Reflejo: una franja apenas visible que cruza el plástico. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -inset-y-4 left-[45%] w-1/4 rotate-[25deg] bg-linear-to-r from-transparent via-foreground/7 to-transparent"
+      />
       <span className="relative flex items-start justify-between gap-2">
         <span
           aria-hidden
           className={cn(
-            'rounded-sm bg-muted-foreground/30 ring-1 ring-border',
+            'grid place-items-center rounded-sm bg-linear-to-br from-muted-foreground/60 to-muted-foreground/25 ring-1 ring-foreground/10',
             mini ? 'h-3.5 w-4' : 'h-4.5 w-6',
           )}
-        />
+        >
+          <span className="h-1/2 w-1/2 rounded-[2px] border border-background/40" />
+        </span>
         <BrandMark brand={card.brand} />
       </span>
       <span className="relative mt-auto grid min-w-0 gap-1">
@@ -95,11 +103,7 @@ export function CardFace({
             !mini && !compact && 'text-sm tracking-[0.18em]',
           )}
         >
-          {mini
-            ? `•••• ${card.lastFour ?? '····'}`
-            : compact
-              ? `•••• •••• •••• ${card.lastFour ?? '····'}`
-              : `•••• •••• •••• ${card.lastFour ?? '····'}`}
+          {`•••• ${card.lastFour ?? '····'}`}
         </span>
         {!mini && (
           <span className="flex min-w-0 items-center justify-between gap-2 text-xs">
