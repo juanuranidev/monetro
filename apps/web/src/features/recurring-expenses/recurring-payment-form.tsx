@@ -116,7 +116,7 @@ function LinkPayment({
   );
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <p className="text-sm text-muted-foreground">
         Elegí el movimiento que ya registraste. No se crea nada nuevo.
       </p>

@@ -52,9 +52,18 @@ export function FromExpenses() {
   const openDialog = useOpenDialog();
   const [q, setQ] = useState('');
   const candidates = useQuery(recurringCandidatesQuery);
+  // Solo gastos de verdad: ni ajustes de saldo ni transferencias entre cuentas propias.
   const recent = useQuery(
-    transactionsQuery({ type: 'expense', limit: 10, ...(q.trim() && { q: q.trim() }) }),
+    transactionsQuery({
+      type: 'expense',
+      stats: 'counted',
+      limit: 25,
+      ...(q.trim() && { q: q.trim() }),
+    }),
   );
+  const expenses = recent.data?.items
+    .filter((t) => !t.transferLinkId && t.source !== 'adjustment')
+    .slice(0, 10);
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: cards = [] } = useQuery(cardsQuery);
 
@@ -64,8 +73,9 @@ export function FromExpenses() {
   const use = (draft: RecurringDraft) => openDialog({ kind: 'recurring-expense', draft });
 
   return (
-    <div className="grid gap-5">
-      <section className="grid gap-2">
+    // grid-cols-1 (mínimo 0): sin esto, una descripción larga ensancha todo y los montos se salen.
+    <div className="grid grid-cols-1 gap-5">
+      <section className="grid grid-cols-1 gap-2">
         <h3 className="text-xs font-medium text-muted-foreground">Se vienen repitiendo</h3>
         {candidates.isPending ? (
           <Skeleton className="h-12 w-full" />
@@ -89,7 +99,7 @@ export function FromExpenses() {
         )}
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid grid-cols-1 gap-2">
         <h3 className="text-xs font-medium text-muted-foreground">Gastos recientes</h3>
         <Input
           type="search"
@@ -100,9 +110,9 @@ export function FromExpenses() {
         />
         {recent.isPending ? (
           <Skeleton className="h-12 w-full" />
-        ) : recent.data?.items.length ? (
+        ) : expenses?.length ? (
           <ul className="divide-y rounded-lg border">
-            {recent.data.items.map((t) => (
+            {expenses.map((t) => (
               <Option
                 key={t.id}
                 title={t.description}
@@ -143,11 +153,11 @@ function Option({
         onClick={onClick}
         className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/50"
       >
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1" title={title}>
           <span className="block truncate text-sm">{title}</span>
           <span className="block truncate text-xs text-muted-foreground">{detail}</span>
         </span>
-        <Money amount={amount} currency={currency} className="text-sm font-medium" />
+        <Money amount={amount} currency={currency} className="shrink-0 text-sm font-medium" />
       </button>
     </li>
   );
