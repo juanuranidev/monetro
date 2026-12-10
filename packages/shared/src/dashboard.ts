@@ -212,6 +212,16 @@ export const DASHBOARD_CARDS = {
     minW: 4,
     minH: 5,
   },
+  category_vs_inflation: {
+    group: 'analysis',
+    title: 'Categoría vs inflación',
+    description:
+      'Lo que pagaste cada mes en una categoría, contra lo que habría costado si solo siguiera la inflación.',
+    w: 6,
+    h: 8,
+    minW: 4,
+    minH: 6,
+  },
   net_by_month: {
     group: 'annual',
     title: 'Neto mensual',
@@ -374,6 +384,37 @@ export interface YearlyData {
   categoryId: string | null;
   /** Enero hasta el mes en curso (o diciembre si el año ya cerró). Vacío si el año es futuro. */
   months: YearlyMonth[];
+}
+
+// --- Categoría contra inflación (GET /reporting/category-inflation)
+
+export const categoryInflationQuerySchema = z.object({
+  currency: currencySchema,
+  year: z.coerce.number().int().min(1900).max(2100),
+  /** Sin categoría, la card usa la primera que creó el usuario. */
+  categoryId: z.uuid().optional(),
+});
+export type CategoryInflationQuery = z.infer<typeof categoryInflationQuerySchema>;
+
+export interface CategoryInflationMonth {
+  /** "AAAA-MM" */
+  month: string;
+  /** Gasto de la categoría en el mes; null si no hubo. */
+  paid: string | null;
+  /** Lo que habría costado siguiendo la inflación desde el primer mes con gasto; null sin IPC o antes de la base. */
+  withInflation: string | null;
+}
+
+export interface CategoryInflationData {
+  currency: Currency;
+  year: number;
+  firstYear: number;
+  categoryId: string | null;
+  /** Último mes con IPC publicado ("AAAA-MM"). */
+  lastIpcMonth: string | null;
+  months: CategoryInflationMonth[];
+  /** Del primer mes con gasto al último con gasto e IPC. null si no hay dos meses para comparar. */
+  summary: { from: string; to: string; paidPct: string; inflationPct: string } | null;
 }
 
 // --- Gastos con tarjeta por meses (GET /reporting/card-spending)

@@ -2,6 +2,9 @@ import { Controller, Get, Query } from '@nestjs/common';
 import {
   type AccountBalance,
   type CardSpendingQuery,
+  type CategoryInflationData,
+  type CategoryInflationQuery,
+  categoryInflationQuerySchema,
   cardSpendingQuerySchema,
   type DashboardQuery,
   dashboardQuerySchema,
@@ -15,6 +18,7 @@ import { UserId } from '../../common/user-id.decorator.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
 import { CurrenciesApi } from '../currencies/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
+import { followInflation, InflationApi } from '../inflation/index.js';
 import { categoriesUsage } from './categories-usage.js';
 import { capitalByMonth, fixedDepositsValueAt } from './dashboard.capital.js';
 import { cardSpending, dashboardData, yearlyData } from './dashboard.queries.js';
@@ -27,6 +31,7 @@ export class ReportingController {
     @InjectDb() private readonly db: Db,
     private readonly currencies: CurrenciesApi,
     private readonly fixedDeposits: FixedDepositsApi,
+    private readonly inflation: InflationApi,
   ) {}
 
   /**
@@ -124,5 +129,33 @@ export class ReportingController {
       query,
       query.convert === 'true' ? this.currencies.dollarRate() : null,
     );
+  }
+
+  /** Lo que se pagó en una categoría cada mes del año, contra lo que habría costado siguiendo el IPC. */
+  @Get('category-inflation')
+  async categoryInflation(
+    @UserId() userId: string,
+    @Query({ schema: categoryInflationQuerySchema }) query: CategoryInflationQuery,
+  ): Promise<CategoryInflationData> {
+    const yearly = await yearlyData(
+      this.db,
+      this.fixedDeposits,
+      userId,
+      { ...query, convert: 'false' },
+      null,
+    );
+    const { points, lastIpcMonth, summary } = followInflation(
+      yearly.months.map((m) => ({ month: m.month, paid: m.categoryExpense })),
+      this.inflation.ipc(),
+    );
+    return {
+      currency: yearly.currency,
+      year: yearly.year,
+      firstYear: yearly.firstYear,
+      categoryId: yearly.categoryId,
+      lastIpcMonth,
+      months: points,
+      summary,
+    };
   }
 }

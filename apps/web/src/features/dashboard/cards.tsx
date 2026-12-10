@@ -25,6 +25,7 @@ import {
   Cell,
   CartesianGrid,
   Line,
+  LineChart,
   Pie,
   PieChart,
   XAxis,
@@ -68,6 +69,7 @@ import {
   cardsQuery,
   categoriesQuery,
   transactionsQuery,
+  categoryInflationQuery,
   yearlyDataQuery,
   settingsQuery,
 } from '@/lib/queries';
@@ -1657,6 +1659,129 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
   );
 }
 
+function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
+  const { currency } = ctx;
+  const title = DASHBOARD_CARDS.category_vs_inflation.title;
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  // Sin elegir, la API mide la primera categoría creada del usuario.
+  const [pick, setPick] = useState<string | undefined>(undefined);
+  const [year, setYear] = useState(() => Number(ctx.to.slice(0, 4)));
+  const { data } = useQuery(categoryInflationQuery({ currency, year, categoryId: pick }));
+  const selected = pick ?? data?.categoryId ?? undefined;
+  const action = (
+    <div className="flex flex-wrap gap-1.5">
+      {categories.length > 0 && (
+        <CategoryCombobox value={selected} onSelect={(id) => setPick(id ?? undefined)} align="end">
+          <Button
+            variant="outline"
+            size="sm"
+            role="combobox"
+            aria-label="Categoría"
+            className="max-w-44 font-normal"
+          >
+            <CategoryValue id={selected} placeholder="Categoría" />
+          </Button>
+        </CategoryCombobox>
+      )}
+      <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
+    </div>
+  );
+  const chartMotion = useChartEntrance(!!data);
+  if (categories.length === 0)
+    return (
+      <CardFrame title={title}>
+        <Empty>Creá una categoría para verla acá.</Empty>
+      </CardFrame>
+    );
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        {action}
+        <Loading variant="bars" />
+      </CardFrame>
+    );
+  if (data.months.every((m) => m.paid === null))
+    return (
+      <CardFrame title={title}>
+        {action}
+        <Empty>Sin gastos en esta categoría este año</Empty>
+      </CardFrame>
+    );
+  const points = data.months.map((m) => ({
+    label: monthLabel(m.month),
+    paid: m.paid === null ? null : Number(m.paid),
+    withInflation: m.withInflation === null ? null : Number(m.withInflation),
+  }));
+  const config = {
+    paid: { label: 'Lo que pagaste', color: 'var(--chart-3)' },
+    withInflation: { label: 'Solo con la inflación', color: 'var(--chart-2)' },
+  } satisfies ChartConfig;
+  const { summary } = data;
+  const pct = (v: string) => `${Number(v) > 0 ? '+' : ''}${v.replace('.', ',')} %`;
+  const lastIpc = data.lastIpcMonth ? monthShort(data.lastIpcMonth) : null;
+  return (
+    <CardFrame title={title}>
+      {action}
+      <div className="grid gap-1">
+        {summary ? (
+          <>
+            <span className="text-figure">{pct(summary.paidPct)}</span>
+            <span className="text-xs text-muted-foreground">
+              {monthLabel(summary.from)} a {monthLabel(summary.to)}: con la inflación habría sido{' '}
+              {pct(summary.inflationPct)}
+            </span>
+          </>
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            Hacen falta dos meses con gasto y con IPC publicado para comparar
+            {lastIpc ? ` (IPC hasta ${lastIpc})` : ''}.
+          </span>
+        )}
+        <div className="flex gap-3 text-xs text-muted-foreground">
+          {Object.values(config).map((c) => (
+            <span key={c.label} className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full" style={{ background: c.color }} />
+              {c.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <ChartArea>
+        <ChartContainer config={config} className="aspect-auto h-full w-full">
+          <LineChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis {...monthAxis} />
+            <YAxis {...yAxisProps} />
+            <ChartTooltip
+              cursor={{ strokeDasharray: '3 3' }}
+              content={monthTooltip(config, currency)}
+            />
+            <Line
+              {...chartMotion}
+              dataKey="withInflation"
+              type="monotone"
+              stroke="var(--color-withInflation)"
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              dot={false}
+              connectNulls={false}
+            />
+            <Line
+              {...chartMotion}
+              dataKey="paid"
+              type="monotone"
+              stroke="var(--color-paid)"
+              strokeWidth={2}
+              dot={{ r: 3 }}
+              connectNulls={false}
+            />
+          </LineChart>
+        </ChartContainer>
+      </ChartArea>
+    </CardFrame>
+  );
+}
+
 // --- Plazos fijos (no dependen del período: muestran lo que hay hoy)
 
 // --- Gastos con tarjeta por meses: el rango de meses se elige dentro de cada card
@@ -1965,6 +2090,8 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       return <CapitalMonthly {...ctx} />;
     case 'category_evolution':
       return <CategoryEvolution ctx={ctx} />;
+    case 'category_vs_inflation':
+      return <CategoryVsInflation ctx={ctx} />;
     case 'card_spending_by_month':
       return <CardSpendingByMonth ctx={ctx} />;
     case 'card_spending_by_category':

@@ -25,6 +25,8 @@ import type {
   UserSettings,
   CardSpendingData,
   CardSpendingQuery,
+  CategoryInflationData,
+  CategoryInflationQuery,
   YearlyData,
   YearlyQuery,
 } from '@monetro/shared';
@@ -237,6 +239,20 @@ export const yearlyDataQuery = (query: YearlyQuery) =>
     queryFn: () =>
       api<YearlyData>(
         `/reporting/yearly?${new URLSearchParams(
+          Object.entries(query)
+            .filter(([, v]) => v !== undefined)
+            .map(([k, v]) => [k, String(v)]),
+        )}`,
+      ),
+    placeholderData: (previous) => previous,
+  });
+
+export const categoryInflationQuery = (query: CategoryInflationQuery) =>
+  queryOptions({
+    queryKey: ['category-inflation', query],
+    queryFn: () =>
+      api<CategoryInflationData>(
+        `/reporting/category-inflation?${new URLSearchParams(
           Object.entries(query)
             .filter(([, v]) => v !== undefined)
             .map(([k, v]) => [k, String(v)]),

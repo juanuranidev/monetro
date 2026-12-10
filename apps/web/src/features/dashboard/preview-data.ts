@@ -5,6 +5,7 @@ import type {
   DashboardData,
   TransactionListItem,
   TransactionPage,
+  CategoryInflationData,
   YearlyData,
 } from '@monetro/shared';
 import { QueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import {
   cardsQuery,
   categoriesQuery,
   transactionsQuery,
+  categoryInflationQuery,
   yearlyDataQuery,
 } from '@/lib/queries';
 import type { CardContext } from './cards';
@@ -219,6 +221,28 @@ function sampleYear(currency: CardContext['currency'], year: number): YearlyData
   };
 }
 
+function sampleInflation(currency: CardContext['currency'], year: number): CategoryInflationData {
+  let factor = 1;
+  const months = Array.from({ length: 12 }, (_, i) => {
+    if (i > 0) factor *= 1.02;
+    const paid = 40000 * (1 + wave(i, 9) * 0.25) * factor;
+    return {
+      month: `${year}-${String(i + 1).padStart(2, '0')}`,
+      paid: money(paid),
+      withInflation: money(40000 * factor),
+    };
+  });
+  return {
+    currency,
+    year,
+    firstYear: year - 1,
+    categoryId: 'sample-cat-0',
+    lastIpcMonth: `${year}-12`,
+    months,
+    summary: { from: `${year}-01`, to: `${year}-12`, paidPct: '31.0', inflationPct: '24.3' },
+  };
+}
+
 /**
  * Cliente de TanStack Query con las queries que usan las cards ya resueltas. Las keys salen de las
  * mismas funciones que usan las cards, así que si cambian los filtros hay que sumarlos acá.
@@ -251,6 +275,10 @@ export function samplePreviewClient(ctx: CardContext) {
     yearlyDataQuery({ currency: ctx.currency, year, categoryId: undefined, convert: 'false' })
       .queryKey,
     sampleYear(ctx.currency, year),
+  );
+  client.setQueryData(
+    categoryInflationQuery({ currency: ctx.currency, year, categoryId: undefined }).queryKey,
+    sampleInflation(ctx.currency, year),
   );
   const range = cardSpendingRange(ctx);
   client.setQueryData(

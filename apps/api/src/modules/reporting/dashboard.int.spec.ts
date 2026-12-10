@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../../app.module.js';
 import { setupApp } from '../../app.setup.js';
 import { CurrenciesApi } from '../currencies/index.js';
+import { InflationApi } from '../inflation/index.js';
 import { periods, shiftMonths } from './dashboard.queries.js';
 
 describe('períodos', () => {
@@ -312,6 +313,32 @@ describe('dashboard', () => {
     // Año futuro: sin meses. Año fuera de rango: 400.
     expect((await get('currency=ARS&year=2100')).body.months).toEqual([]);
     await http().get('/api/reporting/yearly?currency=ARS&year=1800').set(auth).expect(400);
+
+    // Contra la inflación: base en marzo ($200), IPC de abril y mayo 10 % cada uno; junio sin IPC.
+    app.get(InflationApi).setIpc({ '2024-04': '10', '2024-05': '10' });
+    const inf = (
+      await http()
+        .get(`/api/reporting/category-inflation?currency=ARS&year=2024&categoryId=${super_}`)
+        .set(auth)
+        .expect(200)
+    ).body;
+    const pt = (m: string) => inf.months.find((x: { month: string }) => x.month === m);
+    expect(pt('2024-01')).toMatchObject({ paid: null, withInflation: null });
+    expect(pt('2024-03')).toMatchObject({ paid: '200.00', withInflation: '200.00' });
+    expect(pt('2024-04')).toMatchObject({ paid: null, withInflation: '220.00' });
+    expect(pt('2024-05')).toMatchObject({ paid: '100.00', withInflation: '242.00' });
+    expect(pt('2024-06').withInflation).toBeNull();
+    expect(inf.lastIpcMonth).toBe('2024-05');
+    expect(inf.summary).toEqual({
+      from: '2024-03',
+      to: '2024-05',
+      paidPct: '-50.0',
+      inflationPct: '21.0',
+    });
+    await http()
+      .get('/api/reporting/category-inflation?currency=ARS&year=1800')
+      .set(auth)
+      .expect(400);
   });
 
   it('gastos con tarjeta por mes y por categoría: consumos menos anulaciones, sin pagos ni fuera de rango', async () => {

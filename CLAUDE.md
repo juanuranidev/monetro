@@ -161,6 +161,12 @@ Desarrollo:
   - Actividad (heatmap)
   - Consumo por tarjeta vs. límite
 
+## Inflación
+
+- Módulo `inflation` (`apps/api/src/modules/inflation`): el IPC mensual del INDEC vive solo en memoria, como el dólar. Arranca con un snapshot (`snapshot.ts`), se actualiza al iniciar y una vez por día desde `https://api.argentinadatos.com/v1/finanzas/indices/inflacion` y, si falla, conserva lo último. La API de series de datos.gob.ar quedó sin usar: dio timeout en las pruebas.
+- `GET /reporting/category-inflation` (card «Categoría vs inflación»): gasto de una categoría por mes del año elegido contra lo que habría costado siguiendo el IPC desde el primer mes con gasto. Meses sin gasto o sin IPC quedan en null. Solo pesos y gastos; no cuenta lo excluido (mismas reglas que la card anual de categoría).
+- El IPC se publica cerca del día 12 del mes siguiente, así que el último mes siempre queda sin comparar hasta entonces.
+
 ## Pendiente
 
 - Plantilla de Santander: ya lee consumos con tarjeta de crédito y anulaciones. Faltan las transferencias enviadas y recibidas (y débito, si llegan avisos): sumar sus `.eml` a `mail-ingestion/parsers/santander/fixtures/`, siempre sin datos personales (email, nombre, DNI, CBU, ids de seguimiento; los últimos 4 de la tarjeta se reemplazan por 4242).
