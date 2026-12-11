@@ -17,7 +17,7 @@ const MATCH_MODE_OPTIONS: { value: TransferMatchMode; label: string; hint: strin
   {
     value: 'auto',
     label: 'Vincular solo',
-    hint: 'Vincula cuando hay un único par posible. Los dudosos se sugieren.',
+    hint: 'Vincula cuando hay un único par posible. Los probables se sugieren.',
   },
   { value: 'off', label: 'Apagado', hint: 'No busca pares.' },
 ];
@@ -144,7 +144,7 @@ export function TransferMatchPreference() {
 function ReviewNow({ disabled }: { disabled: boolean }) {
   const { data = [], isPending } = useQuery(transferSuggestionsQuery);
   const [open, setOpen] = useState(false);
-  const dudosos = data.filter((s) => s.ambiguous).length;
+  const probables = data.filter((s) => s.ambiguous).length;
   return (
     <section className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
       <div className="grid gap-0.5">
@@ -156,7 +156,7 @@ function ReviewNow({ disabled }: { disabled: boolean }) {
               ? 'Buscando…'
               : data.length === 0
                 ? 'No hay pares sin vincular con esta configuración.'
-                : `${data.length === 1 ? '1 par' : `${data.length} pares`} sin vincular en todo tu historial${dudosos > 0 ? `, ${dudosos} dudosos` : ''}.`}
+                : `${data.length === 1 ? '1 par' : `${data.length} pares`} sin vincular en todo tu historial${probables > 0 ? `, ${probables} probables` : ''}.`}
         </p>
       </div>
       <Button

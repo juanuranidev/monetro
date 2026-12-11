@@ -92,7 +92,7 @@ function judge(settings: UserSettings, mode: TransferMatchMode) {
         ? { tone: 'no', text: `No coincide: ${gap} día de diferencia` }
         : { tone: 'no', text: 'No coincide: sin palabras de transferencia' };
     }
-    if (mine.some((p) => p.ambiguous)) return { tone: 'maybe', text: 'Dudoso: se sugiere' };
+    if (mine.some((p) => p.ambiguous)) return { tone: 'maybe', text: 'Probable: se sugiere' };
     return mode === 'auto'
       ? { tone: 'ok', text: 'Se vincula solo' }
       : { tone: 'ok', text: 'Se sugiere' };
