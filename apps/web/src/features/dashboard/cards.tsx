@@ -1659,19 +1659,31 @@ function CategoryEvolution({ ctx }: { ctx: CardContext }) {
   );
 }
 
+const INFLATION_CATEGORY_KEY = 'monetro:category-vs-inflation';
+
 function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
   const { currency } = ctx;
   const title = DASHBOARD_CARDS.category_vs_inflation.title;
   const { data: categories = [] } = useQuery(categoriesQuery);
-  // Sin elegir, la API mide la primera categoría creada del usuario.
-  const [pick, setPick] = useState<string | undefined>(undefined);
+  // Se recuerda la última categoría elegida; sin ninguna, la API mide la primera que creó el usuario.
+  const [saved, setSaved] = useState(
+    () => localStorage.getItem(INFLATION_CATEGORY_KEY) ?? undefined,
+  );
+  // Una categoría borrada se ignora.
+  const pick =
+    saved && categories.length > 0 && !categories.some((c) => c.id === saved) ? undefined : saved;
+  const choose = (id: string | undefined) => {
+    setSaved(id);
+    if (id) localStorage.setItem(INFLATION_CATEGORY_KEY, id);
+    else localStorage.removeItem(INFLATION_CATEGORY_KEY);
+  };
   const [year, setYear] = useState(() => Number(ctx.to.slice(0, 4)));
   const { data } = useQuery(categoryInflationQuery({ currency, year, categoryId: pick }));
   const selected = pick ?? data?.categoryId ?? undefined;
   const action = (
     <div className="flex flex-wrap gap-1.5">
       {categories.length > 0 && (
-        <CategoryCombobox value={selected} onSelect={(id) => setPick(id ?? undefined)} align="end">
+        <CategoryCombobox value={selected} onSelect={(id) => choose(id ?? undefined)} align="end">
           <Button
             variant="outline"
             size="sm"
