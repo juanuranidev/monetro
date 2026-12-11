@@ -590,6 +590,19 @@ export class TransactionsApi {
     }));
   }
 
+  /** Vincula todos los pares sugeridos que no son ambiguos. Devuelve cuántos vinculó. */
+  async linkClearTransferSuggestions(userId: string) {
+    const settings = await this.users.getSettings(userId);
+    if (settings.transferMatchMode === 'off') return { linked: 0 };
+    let linked = 0;
+    for (const p of await this.transferPairs(userId, settings)) {
+      if (p.ambiguous) continue;
+      await this.linkTransfer(userId, p.income.snapshot.id, p.expense.snapshot.id);
+      linked++;
+    }
+    return { linked };
+  }
+
   /** El usuario dice que ese par no es una transferencia. */
   async dismissTransferSuggestion(userId: string, incomeId: string, expenseId: string) {
     const [income, expense] = await Promise.all([

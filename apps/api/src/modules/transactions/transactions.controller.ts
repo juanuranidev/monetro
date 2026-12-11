@@ -49,6 +49,11 @@ export class TransactionsController {
     return this.transactions.listTransferSuggestions(userId);
   }
 
+  @Post('transfer-suggestions/link-clear')
+  linkClearTransferSuggestions(@UserId() userId: string) {
+    return this.transactions.linkClearTransferSuggestions(userId);
+  }
+
   @Post('transfer-suggestions/dismiss')
   @HttpCode(204)
   dismissTransferSuggestion(

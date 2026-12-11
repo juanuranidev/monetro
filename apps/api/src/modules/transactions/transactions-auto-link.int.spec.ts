@@ -346,6 +346,48 @@ describe('vínculo automático de transferencias al importar', () => {
       expect(await list()).toEqual([]);
     });
 
+    it('vincula de una vez los pares claros y deja los dudosos', async () => {
+      const t = await setup('autolink-masivo', { transferMatchMode: 'suggest' });
+      const a = await t.account('A');
+      const b = await t.account('B');
+      const claro1 = await t.create(
+        a,
+        'expense',
+        'Debito debin x',
+        '2026-11-02T12:00:00-03:00',
+        '100',
+      );
+      const claro2 = await t.create(
+        b,
+        'income',
+        'Transferencia bancaria',
+        '2026-11-02T05:00:00-03:00',
+        '100',
+      );
+      const dudoso = await t.create(
+        a,
+        'expense',
+        'Transferencia',
+        '2026-11-03T12:00:00-03:00',
+        '300',
+      );
+      await t.create(b, 'income', 'Transferencia', '2026-11-03T09:00:00-03:00', '300');
+      await t.create(b, 'income', 'Transferencia', '2026-11-03T10:00:00-03:00', '300');
+      const res = await request(app.getHttpServer())
+        .post('/api/transactions/transfer-suggestions/link-clear')
+        .set(t.headers)
+        .expect(201);
+      expect(res.body).toEqual({ linked: 1 });
+      expect(await t.linked(claro1.id)).toBe(true);
+      expect(await t.linked(claro2.id)).toBe(true);
+      expect(await t.linked(dudoso.id)).toBe(false);
+      await setSettings(t.headers, { transferMatchMode: 'off' });
+      await request(app.getHttpServer())
+        .post('/api/transactions/transfer-suggestions/link-clear')
+        .set(t.headers)
+        .expect(201, { linked: 0 });
+    });
+
     it('no vincula solo cuando las patas se cruzan (2 y 2 del mismo monto)', async () => {
       const t = await setup('autolink-cruzado', { transferMatchMode: 'auto' });
       const a = await t.account('A');
