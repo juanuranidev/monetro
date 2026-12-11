@@ -11,6 +11,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -45,4 +46,16 @@ export const transactions = pgTable(
     index('transactions_user_occurred_idx').on(t.userId, t.occurredAt),
     index('transactions_account_idx').on(t.accountId),
   ],
+);
+
+/** Pares que el usuario descartó como sugerencia de transferencia: no se vuelven a proponer. */
+export const transferMatchDismissals = pgTable(
+  'transfer_match_dismissals',
+  {
+    userId: uuid().notNull(),
+    incomeId: uuid().notNull(),
+    expenseId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.incomeId, t.expenseId] })],
 );

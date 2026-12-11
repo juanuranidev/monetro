@@ -21,7 +21,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { type Db, InjectDb } from '../../../database/database.module.js';
 import { Money } from '../domain/money.js';
 import { Transaction } from '../domain/transaction.js';
-import { transactions } from './transactions.schema.js';
+import { transactions, transferMatchDismissals } from './transactions.schema.js';
 
 /** El texto como monto, escrito a la argentina ("$ 185.000", "4,99") o con punto. Null si no lo es. */
 const asAmount = (q: string) => {
@@ -311,10 +311,26 @@ export class TransactionsRepository {
           sql`abs(${day(i.occurredAt)} - ${day(e.occurredAt)}) <= ${days}::int`,
         ),
       )
-      .where(and(eq(i.type, 'income'), eq(e.type, 'expense'), live(i), live(e)))
+      .where(
+        and(
+          eq(i.type, 'income'),
+          eq(e.type, 'expense'),
+          live(i),
+          live(e),
+          sql`not exists (select 1 from transfer_match_dismissals d where d.income_id = ${i.id} and d.expense_id = ${e.id})`,
+        ),
+      )
       .orderBy(desc(i.occurredAt), i.id, e.id)
       .limit(limit);
     return rows.map((r) => ({ income: toEntity(r.income), expense: toEntity(r.expense) }));
+  }
+
+  /** Descarta un par: no vuelve a aparecer entre las sugerencias. */
+  async dismissTransferPair(userId: string, incomeId: string, expenseId: string) {
+    await this.db
+      .insert(transferMatchDismissals)
+      .values({ userId, incomeId, expenseId })
+      .onConflictDoNothing();
   }
 
   async insert(tx: Transaction) {

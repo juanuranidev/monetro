@@ -212,3 +212,17 @@ export interface TransactionDetails {
   /** La otra pata del vínculo de transferencia, si el movimiento está vinculado. */
   linkedLeg: Transaction | null;
 }
+
+/** Un par ingreso/gasto que parece una transferencia entre cuentas propias y todavía no está vinculado. */
+export interface TransferSuggestion {
+  income: Transaction;
+  expense: Transaction;
+  /** Alguna de las dos patas entra también en otro par: hay que elegir cuál es el correcto. */
+  ambiguous: boolean;
+}
+
+export const dismissTransferSuggestionSchema = z.object({
+  incomeId: z.uuid(),
+  expenseId: z.uuid(),
+});
+export type DismissTransferSuggestionInput = z.infer<typeof dismissTransferSuggestionSchema>;
