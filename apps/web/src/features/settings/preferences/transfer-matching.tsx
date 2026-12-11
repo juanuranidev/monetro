@@ -1,6 +1,7 @@
 import { type TransferMatchMode, type UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { TransferSuggestionsDialog } from '@/features/transactions/transfer-suggestions';
 import { TransferMatchingPreview } from './transfer-matching-preview';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { SelectField } from '@/components/select-field';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
-import { settingsQuery, useApiMutation } from '@/lib/queries';
+import { settingsQuery, transferSuggestionsQuery, useApiMutation } from '@/lib/queries';
 
 /** Qué hace Monetro con los pares que parecen una transferencia entre tus cuentas. */
 const MATCH_MODE_OPTIONS: { value: TransferMatchMode; label: string; hint: string }[] = [
@@ -132,7 +133,41 @@ export function TransferMatchPreference() {
         </p>
       </div>
 
+      <ReviewNow disabled={mode === 'off'} />
+
       {settings && <TransferMatchingPreview settings={settings} />}
     </div>
+  );
+}
+
+/** Cuántos pares de todo el historial se detectan con esta configuración, y acceso para revisarlos. */
+function ReviewNow({ disabled }: { disabled: boolean }) {
+  const { data = [], isPending } = useQuery(transferSuggestionsQuery);
+  const [open, setOpen] = useState(false);
+  const dudosos = data.filter((s) => s.ambiguous).length;
+  return (
+    <section className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
+      <div className="grid gap-0.5">
+        <p className="text-sm font-medium">Revisar movimientos ahora</p>
+        <p className="text-sm text-muted-foreground">
+          {disabled
+            ? 'El emparejado está apagado.'
+            : isPending
+              ? 'Buscando…'
+              : data.length === 0
+                ? 'No hay pares sin vincular con esta configuración.'
+                : `${data.length === 1 ? '1 par' : `${data.length} pares`} sin vincular en todo tu historial${dudosos > 0 ? `, ${dudosos} dudosos` : ''}.`}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={disabled || data.length === 0}
+        onClick={() => setOpen(true)}
+      >
+        Revisar
+      </Button>
+      <TransferSuggestionsDialog open={open} onOpenChange={setOpen} suggestions={data} />
+    </section>
   );
 }

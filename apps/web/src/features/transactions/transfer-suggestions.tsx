@@ -1,7 +1,18 @@
 import type { Transaction, TransferSuggestion } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { ArrowRight, ArrowsLeftRight } from '@/components/icons';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,7 +68,7 @@ function Leg({ tx, account }: { tx: Transaction; account: string }) {
   );
 }
 
-function TransferSuggestionsDialog({
+export function TransferSuggestionsDialog({
   open,
   onOpenChange,
   suggestions,
@@ -85,7 +96,14 @@ function TransferSuggestionsDialog({
       }),
     REFRESH,
   );
-  const busy = link.isPending || dismiss.isPending;
+  const linkClear = useApiMutation(
+    () =>
+      api<{ linked: number }>('/transactions/transfer-suggestions/link-clear', { method: 'POST' }),
+    REFRESH,
+  );
+  const [confirming, setConfirming] = useState(false);
+  const clear = suggestions.filter((s) => !s.ambiguous).length;
+  const busy = link.isPending || dismiss.isPending || linkClear.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -97,6 +115,18 @@ function TransferSuggestionsDialog({
             movimientos quedan fuera de las estadísticas.
           </DialogDescription>
         </DialogHeader>
+        {clear > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-4 py-3">
+            <p className="text-sm text-muted-foreground">
+              {clear === 1 ? '1 par claro' : `${clear} pares claros`}
+              {suggestions.length > clear &&
+                `, ${suggestions.length - clear} dudosos para revisar a mano`}
+            </p>
+            <Button size="sm" disabled={busy} onClick={() => setConfirming(true)}>
+              {clear === 1 ? 'Vincular el claro' : `Vincular los ${clear} claros`}
+            </Button>
+          </div>
+        )}
         {suggestions.length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">No quedan pares.</p>
         )}
@@ -126,6 +156,34 @@ function TransferSuggestionsDialog({
           ))}
         </ul>
       </DialogContent>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {clear === 1 ? '¿Vincular 1 transferencia?' : `¿Vincular ${clear} transferencias?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Los movimientos de cada par quedan fuera de las estadísticas. Los pares dudosos no se
+              tocan. Podés desvincularlos después, pero seguirán excluidos hasta que los incluyas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                const { linked } = await linkClear.mutateAsync();
+                toast.success(
+                  linked === 1
+                    ? '1 transferencia vinculada'
+                    : `${linked} transferencias vinculadas`,
+                );
+              }}
+            >
+              Vincular
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
