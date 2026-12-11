@@ -128,7 +128,9 @@ export function MailboxRow({
             {mailbox.lastSyncAt
               ? `Revisado ${formatAgo(mailbox.lastSyncAt)}`
               : 'Esperando la primera revisión'}
-            {accountName ? ` · sin tarjeta van a ${accountName}` : ' · sin tarjeta: quedan pendientes de asignar'}
+            {accountName
+              ? ` · sin tarjeta van a ${accountName}`
+              : ' · sin tarjeta: quedan pendientes de asignar'}
           </span>
         )}
       </span>
