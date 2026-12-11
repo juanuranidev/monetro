@@ -1,6 +1,7 @@
 import { type TransferMatchMode, type UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { TransferMatchingPreview } from './transfer-matching-preview';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -130,6 +131,8 @@ export function TransferMatchPreference() {
           Sin importar mayúsculas ni tildes. Ejemplo: debin, transferencia, envio de dinero.
         </p>
       </div>
+
+      {settings && <TransferMatchingPreview settings={settings} />}
     </div>
   );
 }
