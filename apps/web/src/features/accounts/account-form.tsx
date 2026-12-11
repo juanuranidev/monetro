@@ -1,5 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type Account, createAccountWithFixedDepositSchema } from '@monetro/shared';
+import {
+  type Account,
+  CURRENCIES,
+  createAccountWithFixedDepositSchema,
+  LABELS,
+} from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Controller, type FieldErrors, type Resolver, useForm, useWatch } from 'react-hook-form';
@@ -54,7 +59,15 @@ const emptyDeposit = () => ({
   maturityDate: daysFromToday(30),
 });
 
-export function AccountForm({ account, onDone }: { account?: Account; onDone: () => void }) {
+export function AccountForm({
+  account,
+  bankId,
+  onDone,
+}: {
+  account?: Account;
+  bankId?: string;
+  onDone: () => void;
+}) {
   const creatingRef = useRef(false);
   const form = useForm<Values, unknown, Output>({
     resolver: withBankRequired(zodResolver(createAccountWithFixedDepositSchema), creatingRef),
@@ -67,7 +80,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
           initialBalance: '0',
           excludeFromStats: false,
           cbu: null,
-          bankId: null,
+          bankId: bankId ?? null,
           fixedDeposit: null,
         },
   });
@@ -171,6 +184,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
                 placeholder="Elegí un banco"
                 options={[
                   ...banks.map((b) => ({
+                    disabled: b.status === 'proximamente' && b.id !== account?.bankId,
                     value: b.id,
                     label: (
                       <span className="flex min-w-0 items-center gap-2">
@@ -202,6 +216,30 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
           )}
         </div>
 
+        <Controller
+          control={form.control}
+          name="currency"
+          render={({ field }) => (
+            <div className="grid gap-1.5">
+              <SelectField
+                label="Moneda"
+                value={field.value}
+                onChange={(v) => v && field.onChange(v)}
+                disabled={!!account}
+                options={CURRENCIES.map((c) => ({ value: c, label: LABELS.currency[c] }))}
+                error={errors.currency?.message}
+              />
+              {account && (
+                <p className="text-xs text-muted-foreground">
+                  La moneda no se puede cambiar: los movimientos y el saldo quedan en ella.
+                </p>
+              )}
+            </div>
+          )}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 items-start gap-4">
         <FormField
           label="Saldo inicial"
           inputMode="decimal"

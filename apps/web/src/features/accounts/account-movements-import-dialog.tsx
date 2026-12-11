@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import type {
   AccountMovementsImportPreview,
   AccountMovementsImportResult,
   AccountMovementsImportRow,
+  Currency,
 } from '@monetro/shared';
 import { useState } from 'react';
 import { FileDrop } from '@/components/file-drop';
@@ -21,7 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MovementAmount, MovementDescription } from '@/features/transactions/movement-cells';
 import { api } from '@/lib/api';
 import { formatDateInList, formatMoney } from '@/lib/format';
-import { useApiMutation } from '@/lib/queries';
+import { accountsQuery, useApiMutation } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 const REFRESH = [['transactions'], ['accounts'], ['balances'], ['dashboard']];
@@ -46,6 +48,8 @@ export function AccountMovementsImportDialog({
   onOpenChange: (open: boolean) => void;
   accountId: string;
 }) {
+  const { data: accounts = [] } = useQuery(accountsQuery);
+  const currency = accounts.find((a) => a.id === accountId)?.currency ?? 'ARS';
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<AccountMovementsImportPreview | null>(null);
   const [options, setOptions] = useState(DEFAULT_OPTIONS);
@@ -145,6 +149,7 @@ export function AccountMovementsImportDialog({
                   <MovementsTable
                     rows={preview.rows.filter((r) => r.status === t.status)}
                     empty={t.empty}
+                    currency={currency}
                   />
                 </TabsContent>
               ))}
@@ -182,7 +187,15 @@ export function AccountMovementsImportDialog({
 }
 
 /** Alto fijo: el modal no cambia de tamaño al pasar de pestaña. */
-function MovementsTable({ rows, empty }: { rows: AccountMovementsImportRow[]; empty: string }) {
+function MovementsTable({
+  rows,
+  empty,
+  currency,
+}: {
+  rows: AccountMovementsImportRow[];
+  empty: string;
+  currency: Currency;
+}) {
   return (
     <div className="h-64 overflow-y-auto rounded-lg border">
       {rows.length === 0 ? (
@@ -211,7 +224,7 @@ function MovementsTable({ rows, empty }: { rows: AccountMovementsImportRow[]; em
                     <span className="block text-xs break-words text-muted-foreground">
                       Cambia {row.changes.map((c) => CHANGE_LABEL[c]).join(', ')}. Hoy:{' '}
                       {row.changes.includes('description') && `${row.existing.description} · `}
-                      {formatMoney(row.existing.amount, 'ARS')}
+                      {formatMoney(row.existing.amount, currency)}
                     </span>
                   )}
                   {row.ambiguous && (
@@ -226,7 +239,7 @@ function MovementsTable({ rows, empty }: { rows: AccountMovementsImportRow[]; em
                     row.type === 'income' && 'text-positive',
                   )}
                 >
-                  <MovementAmount type={row.type} amount={row.amount} currency="ARS" />
+                  <MovementAmount type={row.type} amount={row.amount} currency={currency} />
                 </TableCell>
               </TableRow>
             ))}

@@ -9,3 +9,4 @@ coverage
 *.tsbuildinfo
 .claude/settings.local.json
 graphify-out/
+.playwright-mcp/

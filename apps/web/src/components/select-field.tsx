@@ -24,7 +24,7 @@ export function SelectField({
   label: string;
   value: string | null | undefined;
   onChange: (value: string | null) => void;
-  options: { value: string; label: ReactNode }[];
+  options: { value: string; label: ReactNode; disabled?: boolean }[];
   placeholder?: string;
   emptyLabel?: string;
   error?: string;
@@ -50,7 +50,7 @@ export function SelectField({
         <SelectContent>
           {emptyLabel && <SelectItem value={NONE}>{emptyLabel}</SelectItem>}
           {options.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
+            <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
             </SelectItem>
           ))}

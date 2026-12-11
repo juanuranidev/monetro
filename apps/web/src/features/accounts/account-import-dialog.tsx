@@ -264,6 +264,14 @@ export function AccountImportDialog({
                   <p className="text-muted-foreground">
                     CBU del resumen terminado en {cbuLast4(preview.account.cbu)}
                   </p>
+                  {preview.usdAccount && (
+                    <p className="mt-2 text-muted-foreground">
+                      Saldo en dólares {formatMoney(preview.usdAccount.balance, 'USD')}:{' '}
+                      {preview.usdAccount.existingId
+                        ? 'ya tenés una cuenta de Santander en dólares, no se toca'
+                        : 'se crea la cuenta “Santander dólares” con ese saldo'}
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-4 text-right">
                   <div>

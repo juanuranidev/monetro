@@ -37,7 +37,11 @@ export type DialogRequest =
       /** Desde la pantalla de una tarjeta: el movimiento queda asociado a esa tarjeta. */
       creditCardId?: string;
     }
-  | { kind: 'account'; account?: Account }
+  | {
+      kind: 'account';
+      account?: Account;
+      /** Alta desde un banco: llega con el banco elegido. */ bankId?: string;
+    }
   | { kind: 'level-account'; account: Account }
   | { kind: 'card'; card?: CreditCard; accountId?: string }
   | { kind: 'category'; category?: Category }
@@ -128,7 +132,9 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
             onDone={close}
           />
         )}
-        {request?.kind === 'account' && <AccountForm account={request.account} onDone={close} />}
+        {request?.kind === 'account' && (
+          <AccountForm account={request.account} bankId={request.bankId} onDone={close} />
+        )}
         {request?.kind === 'level-account' && (
           <LevelAccountForm account={request.account} onDone={close} />
         )}
