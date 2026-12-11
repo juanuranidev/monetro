@@ -1,4 +1,4 @@
-import { flagAmbiguous, hasTransferKeyword, normalizeText } from './transfer-match.js';
+import { flagAmbiguous, hasTransferKeyword, normalizeText } from '@monetro/shared';
 
 describe('emparejado de transferencias', () => {
   it('normaliza tildes, mayúsculas y signos', () => {
