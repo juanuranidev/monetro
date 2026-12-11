@@ -20,7 +20,13 @@ import type {
   UpdateTransactionInput,
   UserSettings,
 } from '@monetro/shared';
-import { adjustBalanceSchema, createTransactionSchema, todayInBuenosAires } from '@monetro/shared';
+import {
+  adjustBalanceSchema,
+  createTransactionSchema,
+  flagAmbiguous,
+  hasTransferKeyword,
+  todayInBuenosAires,
+} from '@monetro/shared';
 import { ExchangeRatesApi } from '../currencies/index.js';
 import { DomainError } from '../../common/domain-error.js';
 import { AccountsApi, type PostableAccount } from '../accounts/index.js';
@@ -29,7 +35,7 @@ import { UsersApi } from '../users/index.js';
 import { RulesApi } from '../rules/index.js';
 import { v7 as uuidv7 } from 'uuid';
 import { Transaction } from './domain/transaction.js';
-import { flagAmbiguous, hasTransferKeyword } from './domain/transfer-match.js';
+
 import { TransactionsRepository } from './infrastructure/transactions.repository.js';
 
 const notFound = () => new DomainError('NOT_FOUND', 'Movimiento no encontrado');
