@@ -1,4 +1,4 @@
-import type { DateFormat, UpdateUserSettingsInput } from '@monetro/shared';
+import type { DateFormat, TransferMatchMode, UpdateUserSettingsInput } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlignLeft,
@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SelectField } from '@/components/select-field';
 import { Switch } from '@/components/ui/switch';
@@ -36,6 +37,24 @@ const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string }[] = [
 
 /** Largos de descripción que se ofrecen, en caracteres. Automático (null) queda como primera opción. */
 const DESCRIPTION_MAX_CHARS_OPTIONS = [20, 30, 40, 60, 80, 100, 150] as const;
+
+/** Qué hace Monetro con los pares que parecen una transferencia entre tus cuentas. */
+const MATCH_MODE_OPTIONS: { value: TransferMatchMode; label: string; hint: string }[] = [
+  { value: 'suggest', label: 'Sugerir', hint: 'Te muestra los pares y vos confirmás cada uno.' },
+  {
+    value: 'auto',
+    label: 'Vincular solo',
+    hint: 'Vincula cuando hay un único par posible. Los dudosos se sugieren.',
+  },
+  { value: 'off', label: 'Apagado', hint: 'No busca pares.' },
+];
+
+const MATCH_DAYS_OPTIONS = [
+  { value: '0', label: 'El mismo día' },
+  { value: '1', label: 'Hasta 1 día de diferencia' },
+  { value: '2', label: 'Hasta 2 días de diferencia' },
+  { value: '3', label: 'Hasta 3 días de diferencia' },
+];
 
 /** Opciones de preferencias: el menú de la izquierda. Para agregar una, sumá una entrada acá. */
 const SECTIONS = [
@@ -432,6 +451,115 @@ function TransferPreference() {
           onCheckedChange={(checked) => save.mutate({ propagateTransferCategory: checked })}
         />
       </div>
+
+      <TransferMatchSettings />
     </div>
+  );
+}
+
+/**
+ * Emparejado de transferencias: qué hace Monetro cuando un movimiento nuevo tiene su otra pata en otra
+ * cuenta. Monto, moneda y tipo opuesto (gasto contra ingreso) siempre tienen que coincidir.
+ */
+function TransferMatchSettings() {
+  const { data: settings } = useQuery(settingsQuery);
+  const save = useApiMutation(
+    (body: UpdateUserSettingsInput) => api('/users/me/settings', { method: 'PATCH', body }),
+    [['settings'], ['transfer-suggestions']],
+    'Preferencia guardada',
+  );
+  const [draft, setDraft] = useState<string | null>(null);
+  const saved = (settings?.transferMatchKeywords ?? []).join(', ');
+  const keywords = (draft ?? saved)
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const mode = settings?.transferMatchMode ?? 'suggest';
+  const off = mode === 'off';
+
+  return (
+    <section className="grid gap-6 border-t pt-6">
+      <div className="grid gap-1.5">
+        <h4 className="text-sm font-medium">Detectar transferencias entre mis cuentas</h4>
+        <p className="text-sm text-muted-foreground">
+          Cuando entra un movimiento (por mail, Excel, resumen, Mercado Pago o a mano) se busca en
+          tus otras cuentas el que sea su otra pata. Siempre tienen que coincidir el monto y la
+          moneda, y uno tiene que ser un gasto y el otro un ingreso.
+        </p>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Qué hacer</Label>
+        <div className="flex flex-wrap gap-2">
+          {MATCH_MODE_OPTIONS.map((o) => (
+            <Button
+              key={o.value}
+              type="button"
+              variant={mode === o.value ? 'default' : 'outline'}
+              aria-pressed={mode === o.value}
+              disabled={!settings || save.isPending}
+              onClick={() => save.mutate({ transferMatchMode: o.value })}
+            >
+              {o.label}
+            </Button>
+          ))}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {MATCH_MODE_OPTIONS.find((o) => o.value === mode)?.hint} Al vincular, los dos movimientos
+          quedan fuera de las estadísticas.
+        </p>
+      </div>
+
+      <SelectField
+        label="Diferencia de fecha"
+        value={String(settings?.transferMatchDays ?? 0)}
+        disabled={!settings || save.isPending || off}
+        onChange={(v) => save.mutate({ transferMatchDays: Number(v ?? 0) })}
+        options={MATCH_DAYS_OPTIONS}
+      />
+
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1.5">
+          <Label htmlFor="match-description">
+            Exigir palabras de transferencia en la descripción
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Las dos descripciones tienen que contener alguna de las palabras de abajo. Apagado,
+            alcanza con que coincidan monto y fecha: es más propenso a falsos pares.
+          </p>
+        </div>
+        <Switch
+          id="match-description"
+          checked={settings?.transferMatchDescription ?? true}
+          disabled={!settings || save.isPending || off}
+          onCheckedChange={(checked) => save.mutate({ transferMatchDescription: checked })}
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="match-keywords">Palabras (separadas por coma)</Label>
+        <div className="flex gap-2">
+          <Input
+            id="match-keywords"
+            value={draft ?? saved}
+            disabled={!settings || off || !(settings?.transferMatchDescription ?? true)}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <Button
+            type="button"
+            disabled={draft === null || keywords.length === 0 || save.isPending}
+            onClick={async () => {
+              await save.mutateAsync({ transferMatchKeywords: keywords });
+              setDraft(null);
+            }}
+          >
+            Guardar
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Sin importar mayúsculas ni tildes. Ejemplo: debin, transferencia, envio de dinero.
+        </p>
+      </div>
+    </section>
   );
 }
