@@ -253,6 +253,13 @@
       "when": 1796786835375,
       "tag": "0035_regular_riptide",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796954492644,
+      "tag": "0036_emparejado_transferencias",
+      "breakpoints": true
     }
   ]
 }

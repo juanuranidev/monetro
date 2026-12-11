@@ -1,7 +1,9 @@
 import {
   DATE_FORMATS,
+  DEFAULT_TRANSFER_KEYWORDS,
   type DashboardLayout,
   IMPORT_MODES,
+  TRANSFER_MATCH_MODES,
   type TutorialKey,
 } from '@monetro/shared';
 import { sql } from 'drizzle-orm';
@@ -35,6 +37,14 @@ export const users = pgTable(
     propagateTransferCategory: boolean().notNull().default(true),
     // Los plazos fijos valen capital + interés devengado sin cobrar; apagada, solo el capital.
     includeAccruedInterest: boolean().notNull().default(true),
+    // Emparejado de transferencias entre cuentas propias (ver userSettingsSchema).
+    transferMatchMode: text({ enum: TRANSFER_MATCH_MODES }).notNull().default('suggest'),
+    transferMatchDays: integer().notNull().default(0),
+    transferMatchDescription: boolean().notNull().default(true),
+    transferMatchKeywords: jsonb()
+      .$type<string[]>()
+      .notNull()
+      .default(sql.raw(`'${JSON.stringify(DEFAULT_TRANSFER_KEYWORDS)}'::jsonb`)),
     // null: todavía no lo ordenó, ve DEFAULT_DASHBOARD_LAYOUT.
     dashboardLayout: jsonb().$type<DashboardLayout>(),
     // Tutoriales de pantalla ya vistos o salteados.
