@@ -61,6 +61,7 @@ export class UsersApi {
         descriptionMaxChars: users.descriptionMaxChars,
         propagateTransferCategory: users.propagateTransferCategory,
         includeAccruedInterest: users.includeAccruedInterest,
+        equivalentCurrency: users.equivalentCurrency,
         transferMatchMode: users.transferMatchMode,
         transferMatchDays: users.transferMatchDays,
         transferMatchDescription: users.transferMatchDescription,
