@@ -18,7 +18,7 @@ import {
   WalletCards,
   Workflow,
 } from '@/components/icons';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useOpenCommandMenu } from '@/components/command-menu';
 import { useTheme } from '@/components/theme-toggle';
 import { TOOLS } from '@/features/tools/catalog';
@@ -55,7 +55,8 @@ import { Money } from '@/components/money';
 import { AccountAvatar } from '@/components/account-avatar';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { accountsQuery, balancesQuery, dollarRateQuery } from '@/lib/queries';
+import { BankLogo } from '@/components/bank-logo';
+import { accountsQuery, balancesQuery, banksQuery, dollarRateQuery } from '@/lib/queries';
 
 const DASHBOARD = { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true } as const;
 const MOVEMENTS = {
@@ -190,6 +191,15 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
   const [open, setOpen] = useStoredOpen('monetro.sidebar.cuentas');
   const skeletonCount = useLastCount('monetro.accounts.count', loadingAccounts, accounts.length);
 
+  // Un banco con 2+ cuentas se agrupa bajo su nombre; con una sola, la cuenta queda suelta como siempre.
+  const { data: banks = [] } = useQuery(banksQuery);
+  const bankCount = new Map<string, number>();
+  for (const a of accounts) bankCount.set(a.bankId ?? '', (bankCount.get(a.bankId ?? '') ?? 0) + 1);
+  const isGrouped = (bankId: string | null) => !!bankId && (bankCount.get(bankId) ?? 0) >= 2;
+  const position = (a: (typeof accounts)[number]) =>
+    isGrouped(a.bankId) ? accounts.findIndex((x) => x.bankId === a.bankId) : accounts.indexOf(a);
+  const ordered = [...accounts].sort((a, b) => position(a) - position(b));
+
   return (
     <>
       <SidebarMenuItem>
@@ -227,49 +237,70 @@ function AccountsMenu({ onNavigate }: { onNavigate: () => void }) {
           </SidebarMenuItem>
         ))}
       {open &&
-        accounts.map((account) => {
+        ordered.map((account, index) => {
           const balance = balances.find((b) => b.accountId === account.id)?.balance;
+          const startsGroup =
+            isGrouped(account.bankId) && ordered[index - 1]?.bankId !== account.bankId;
+          const bank = startsGroup ? banks.find((b) => b.id === account.bankId) : undefined;
+          const grouped = isGrouped(account.bankId);
           return (
-            <SidebarMenuItem key={account.id}>
-              <SidebarMenuButton
-                asChild
-                className="h-auto py-1.5 pl-8"
-                isActive={
-                  !!matchRoute({ to: '/accounts/$accountId', params: { accountId: account.id } })
-                }
+            <Fragment key={account.id}>
+              {bank && (
+                <SidebarMenuItem>
+                  <div className="mt-1 flex items-center gap-2 pt-2 pr-2 pl-8 text-xs font-medium text-muted-foreground">
+                    <BankLogo slug={bank.slug} name={bank.name} className="size-4" />
+                    <span className="truncate">{bank.name}</span>
+                  </div>
+                </SidebarMenuItem>
+              )}
+              <SidebarMenuItem
+                className={cn(
+                  grouped &&
+                    'relative before:absolute before:inset-y-0 before:left-[2.375rem] before:w-px before:bg-border',
+                )}
               >
-                <Link
-                  to="/accounts/$accountId"
-                  params={{ accountId: account.id }}
-                  onClick={onNavigate}
+                <SidebarMenuButton
+                  asChild
+                  className={cn('h-auto py-1.5', grouped ? 'pl-12' : 'pl-8')}
+                  isActive={
+                    !!matchRoute({ to: '/accounts/$accountId', params: { accountId: account.id } })
+                  }
                 >
-                  <NavIndicator
-                    active={
-                      !!matchRoute({
-                        to: '/accounts/$accountId',
-                        params: { accountId: account.id },
-                      })
-                    }
-                  />
-                  <AccountAvatar
-                    account={account}
-                    className="size-5 rounded-md bg-transparent text-sm"
-                    logoClassName="size-4"
-                  />
-                  {/* Nombre y saldo en dos líneas: el nombre completo se ve sin cortarse. */}
-                  <span className="grid min-w-0 flex-1 leading-tight">
-                    <span className="truncate">{account.name}</span>
-                    <span className="h-5 text-xs text-muted-foreground tabular-nums">
-                      {balance === undefined ? (
-                        '—'
-                      ) : (
-                        <Money amount={balance} currency={account.currency} />
-                      )}
+                  <Link
+                    to="/accounts/$accountId"
+                    params={{ accountId: account.id }}
+                    onClick={onNavigate}
+                  >
+                    <NavIndicator
+                      active={
+                        !!matchRoute({
+                          to: '/accounts/$accountId',
+                          params: { accountId: account.id },
+                        })
+                      }
+                    />
+                    {!grouped && (
+                      <AccountAvatar
+                        account={account}
+                        className="size-5 rounded-md bg-transparent text-sm"
+                        logoClassName="size-4"
+                      />
+                    )}
+                    {/* Nombre y saldo en dos líneas: el nombre completo se ve sin cortarse. */}
+                    <span className="grid min-w-0 flex-1 leading-tight">
+                      <span className="truncate">{account.name}</span>
+                      <span className="h-5 text-xs text-muted-foreground tabular-nums">
+                        {balance === undefined ? (
+                          '—'
+                        ) : (
+                          <Money amount={balance} currency={account.currency} />
+                        )}
+                      </span>
                     </span>
-                  </span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </Fragment>
           );
         })}
       {open && !loadingAccounts && accounts.length === 0 && (
