@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AppliedRule, Currency, ListTransactionsQuery } from '@monetro/shared';
+import type { AppliedRule, ListTransactionsQuery } from '@monetro/shared';
 import {
   type AnyColumn,
   and,

@@ -515,7 +515,7 @@ export class MailIngestionService implements OnApplicationBootstrap {
     target: { accountId: string; creditCardId: string | null },
   ) {
     const { importMode } = await this.users.getSettings(userId);
-    return this.transactions.createFromImport(
+    const tx = await this.transactions.createFromImport(
       userId,
       {
         type: m.type,
@@ -528,6 +528,9 @@ export class MailIngestionService implements OnApplicationBootstrap {
       },
       importMode,
     );
+    // Puede ser la otra pata de un movimiento ya cargado en otra cuenta (modo automático).
+    await this.transactions.matchTransfers(userId, [tx.id]).catch(() => undefined);
+    return tx;
   }
 
   private async alreadyImported(userId: string, messageId: string) {

@@ -187,7 +187,10 @@ export class TransactionsApi {
       },
       account,
     );
-    return this.save(tx, target);
+    const saved = await this.save(tx, target);
+    // Sin cuenta destino elegida, puede ser la otra pata de algo ya cargado (modo automático).
+    if (!target) await this.matchTransfers(userId, [tx.snapshot.id]).catch(() => undefined);
+    return saved;
   }
 
   /** Alta desde un aviso del banco: queda confirmada o pendiente según la preferencia del usuario. */
