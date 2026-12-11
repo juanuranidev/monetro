@@ -408,12 +408,14 @@ describe('vínculo automático de transferencias al importar', () => {
     });
 
     it('en modo sugerir o apagado no vincula nada', async () => {
+      // Un solo usuario: el registro tiene límite de 10 por minuto.
+      const t = await setup('autolink-sin-vinculo', { transferMatchMode: 'suggest' });
+      const a = await t.account('A');
+      const b = await t.account('B');
+      const salida = await t.create(a, 'expense', 'Transferencia', '2026-11-05T12:00:00-03:00');
+      await t.create(b, 'income', 'Transferencia', '2026-11-05T12:00:00-03:00');
       for (const mode of ['suggest', 'off']) {
-        const t = await setup(`autolink-${mode}`, { transferMatchMode: mode });
-        const a = await t.account('A');
-        const b = await t.account('B');
-        const salida = await t.create(a, 'expense', 'Transferencia', '2026-11-05T12:00:00-03:00');
-        await t.create(b, 'income', 'Transferencia', '2026-11-05T12:00:00-03:00');
+        await setSettings(t.headers, { transferMatchMode: mode });
         await app.get(TransactionsApi).matchTransfers(t.userId, [salida.id]);
         expect(await t.linked(salida.id)).toBe(false);
       }
