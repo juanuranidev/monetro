@@ -68,15 +68,22 @@ describe('tutoriales por usuario', () => {
   });
 
   it('arranca con el equivalente en dólares apagado y cambia solo lo que se envía', async () => {
-    await http().get('/api/users/me/settings').set(auth).expect(200, {
-      importMode: 'pending_review',
-      showUsdEquivalent: false,
-      dateFormat: 'dd mmm yyyy',
-      fullDescriptions: false,
-      descriptionMaxChars: null,
-      propagateTransferCategory: true,
-      includeAccruedInterest: true,
-    });
+    await http()
+      .get('/api/users/me/settings')
+      .set(auth)
+      .expect(200, {
+        importMode: 'pending_review',
+        showUsdEquivalent: false,
+        dateFormat: 'dd mmm yyyy',
+        fullDescriptions: false,
+        descriptionMaxChars: null,
+        propagateTransferCategory: true,
+        includeAccruedInterest: true,
+        transferMatchMode: 'suggest',
+        transferMatchDays: 0,
+        transferMatchDescription: true,
+        transferMatchKeywords: ['transferencia', 'envio de dinero', 'transf recibida', 'debin'],
+      });
 
     await http()
       .patch('/api/users/me/settings')
@@ -90,6 +97,10 @@ describe('tutoriales por usuario', () => {
         descriptionMaxChars: null,
         propagateTransferCategory: true,
         includeAccruedInterest: true,
+        transferMatchMode: 'suggest',
+        transferMatchDays: 0,
+        transferMatchDescription: true,
+        transferMatchKeywords: ['transferencia', 'envio de dinero', 'transf recibida', 'debin'],
       });
 
     await http()
@@ -104,6 +115,10 @@ describe('tutoriales por usuario', () => {
         descriptionMaxChars: null,
         propagateTransferCategory: true,
         includeAccruedInterest: true,
+        transferMatchMode: 'suggest',
+        transferMatchDays: 0,
+        transferMatchDescription: true,
+        transferMatchKeywords: ['transferencia', 'envio de dinero', 'transf recibida', 'debin'],
       });
   });
 
@@ -113,15 +128,22 @@ describe('tutoriales por usuario', () => {
       .set(auth)
       .send({ dateFormat: 'dd/mm/yyyy', fullDescriptions: false })
       .expect(200);
-    await http().get('/api/users/me/settings').set(auth).expect(200, {
-      importMode: 'confirmed',
-      showUsdEquivalent: true,
-      dateFormat: 'dd/mm/yyyy',
-      fullDescriptions: false,
-      descriptionMaxChars: null,
-      propagateTransferCategory: true,
-      includeAccruedInterest: true,
-    });
+    await http()
+      .get('/api/users/me/settings')
+      .set(auth)
+      .expect(200, {
+        importMode: 'confirmed',
+        showUsdEquivalent: true,
+        dateFormat: 'dd/mm/yyyy',
+        fullDescriptions: false,
+        descriptionMaxChars: null,
+        propagateTransferCategory: true,
+        includeAccruedInterest: true,
+        transferMatchMode: 'suggest',
+        transferMatchDays: 0,
+        transferMatchDescription: true,
+        transferMatchKeywords: ['transferencia', 'envio de dinero', 'transf recibida', 'debin'],
+      });
     await http()
       .patch('/api/users/me/settings')
       .set(auth)
@@ -154,6 +176,34 @@ describe('tutoriales por usuario', () => {
       .patch('/api/users/me/settings')
       .set(auth)
       .send({ descriptionMaxChars: 3 })
+      .expect(400);
+  });
+
+  it('guarda las preferencias de emparejado de transferencias y valida sus límites', async () => {
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ transferMatchMode: 'auto', transferMatchDays: 2, transferMatchKeywords: ['debin'] })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.transferMatchMode).toBe('auto');
+        expect(res.body.transferMatchDays).toBe(2);
+        expect(res.body.transferMatchKeywords).toEqual(['debin']);
+      });
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ transferMatchDays: 9 })
+      .expect(400);
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ transferMatchKeywords: [] })
+      .expect(400);
+    await http()
+      .patch('/api/users/me/settings')
+      .set(auth)
+      .send({ transferMatchMode: 'x' })
       .expect(400);
   });
 

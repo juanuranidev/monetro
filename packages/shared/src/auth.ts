@@ -70,6 +70,18 @@ export const DATE_FORMATS = [
 ] as const;
 export type DateFormat = (typeof DATE_FORMATS)[number];
 
+/** Qué hace Monetro con los pares de movimientos que parecen una transferencia entre cuentas propias. */
+export const TRANSFER_MATCH_MODES = ['off', 'suggest', 'auto'] as const;
+export type TransferMatchMode = (typeof TRANSFER_MATCH_MODES)[number];
+
+/** Palabras que, por defecto, marcan una descripción como transferencia (sin mayúsculas ni tildes). */
+export const DEFAULT_TRANSFER_KEYWORDS = [
+  'transferencia',
+  'envio de dinero',
+  'transf recibida',
+  'debin',
+] as const;
+
 export const userSettingsSchema = z.object({
   importMode: z.enum(IMPORT_MODES),
   /** Muestra debajo de cada monto en pesos su equivalente en dólares (cotización del día). */
@@ -92,6 +104,16 @@ export const userSettingsSchema = z.object({
    * y todavía no cobrado. Apagada, cada plazo vale su capital colocado.
    */
   includeAccruedInterest: z.boolean(),
+  /**
+   * Emparejado de transferencias: "off" no hace nada, "suggest" propone los pares para confirmar y
+   * "auto" vincula solo cuando hay un único par posible. Monto, moneda y tipo opuesto siempre cuentan.
+   */
+  transferMatchMode: z.enum(TRANSFER_MATCH_MODES),
+  /** Diferencia máxima de días entre las dos patas (0: el mismo día). */
+  transferMatchDays: z.number().int().min(0).max(3),
+  /** Exige que las dos descripciones contengan alguna de `transferMatchKeywords`. */
+  transferMatchDescription: z.boolean(),
+  transferMatchKeywords: z.array(z.string().trim().min(2).max(40)).min(1).max(20),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 
