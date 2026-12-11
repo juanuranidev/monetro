@@ -8,6 +8,8 @@ import {
   setCategorySchema,
   type SetStatsInput,
   setStatsSchema,
+  type DismissTransferSuggestionInput,
+  dismissTransferSuggestionSchema,
   type CreateTransactionInput,
   createTransactionSchema,
   type ListTransactionsQuery,
@@ -40,6 +42,20 @@ export class TransactionsController {
     @Body({ schema: createTransactionSchema }) body: CreateTransactionInput,
   ) {
     return this.transactions.create(userId, body);
+  }
+
+  @Get('transfer-suggestions')
+  transferSuggestions(@UserId() userId: string) {
+    return this.transactions.listTransferSuggestions(userId);
+  }
+
+  @Post('transfer-suggestions/dismiss')
+  @HttpCode(204)
+  dismissTransferSuggestion(
+    @UserId() userId: string,
+    @Body({ schema: dismissTransferSuggestionSchema }) body: DismissTransferSuggestionInput,
+  ) {
+    return this.transactions.dismissTransferSuggestion(userId, body.incomeId, body.expenseId);
   }
 
   @Post('adjust-balance/:accountId')

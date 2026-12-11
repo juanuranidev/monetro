@@ -16,6 +16,7 @@ import type {
   TransactionDetails,
   TransactionPage,
   TransactionSource,
+  TransferSuggestion,
   UpdateTransactionInput,
   UserSettings,
 } from '@monetro/shared';
@@ -569,6 +570,28 @@ export class TransactionsApi {
         )
       : pairs;
     return flagAmbiguous(wanted, (leg) => leg.snapshot.id);
+  }
+
+  /** Pares sugeridos como transferencia (todo el historial). Vacío si el emparejado está apagado. */
+  async listTransferSuggestions(userId: string): Promise<TransferSuggestion[]> {
+    const settings = await this.users.getSettings(userId);
+    if (settings.transferMatchMode === 'off') return [];
+    const pairs = await this.transferPairs(userId, settings);
+    return pairs.map((p) => ({
+      income: toDto(p.income),
+      expense: toDto(p.expense),
+      ambiguous: p.ambiguous,
+    }));
+  }
+
+  /** El usuario dice que ese par no es una transferencia. */
+  async dismissTransferSuggestion(userId: string, incomeId: string, expenseId: string) {
+    const [income, expense] = await Promise.all([
+      this.repo.find(userId, incomeId),
+      this.repo.find(userId, expenseId),
+    ]);
+    if (!income || !expense) throw notFound();
+    await this.repo.dismissTransferPair(userId, incomeId, expenseId);
   }
 
   /**

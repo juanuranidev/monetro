@@ -294,6 +294,58 @@ describe('vínculo automático de transferencias al importar', () => {
       expect(await t.linked(entrada.id)).toBe(true);
     });
 
+    it('sugiere los pares, marca los ambiguos y no vuelve a proponer los descartados', async () => {
+      const t = await setup('autolink-sugerencias', { transferMatchMode: 'suggest' });
+      const a = await t.account('A');
+      const b = await t.account('B');
+      const salida = await t.create(
+        a,
+        'expense',
+        'Debito debin x',
+        '2026-11-02T12:00:00-03:00',
+        '100',
+      );
+      const entrada = await t.create(
+        b,
+        'income',
+        'Transferencia bancaria',
+        '2026-11-02T05:00:00-03:00',
+        '100',
+      );
+      // Un par claro y uno ambiguo (dos entradas de 300 para una salida).
+      const salida2 = await t.create(
+        a,
+        'expense',
+        'Transferencia',
+        '2026-11-03T12:00:00-03:00',
+        '300',
+      );
+      await t.create(b, 'income', 'Transferencia', '2026-11-03T09:00:00-03:00', '300');
+      await t.create(b, 'income', 'Transferencia', '2026-11-03T10:00:00-03:00', '300');
+      const list = async () =>
+        (
+          await request(app.getHttpServer())
+            .get('/api/transactions/transfer-suggestions')
+            .set(t.headers)
+            .expect(200)
+        ).body as { income: { id: string }; expense: { id: string }; ambiguous: boolean }[];
+
+      const first = await list();
+      expect(first).toHaveLength(3);
+      expect(first.filter((p) => p.ambiguous)).toHaveLength(2);
+      expect(first.filter((p) => p.expense.id === salida2.id).every((p) => p.ambiguous)).toBe(true);
+
+      await request(app.getHttpServer())
+        .post('/api/transactions/transfer-suggestions/dismiss')
+        .set(t.headers)
+        .send({ incomeId: entrada.id, expenseId: salida.id })
+        .expect(204);
+      expect(await list()).toHaveLength(2);
+
+      await setSettings(t.headers, { transferMatchMode: 'off' });
+      expect(await list()).toEqual([]);
+    });
+
     it('no vincula solo cuando las patas se cruzan (2 y 2 del mismo monto)', async () => {
       const t = await setup('autolink-cruzado', { transferMatchMode: 'auto' });
       const a = await t.account('A');
