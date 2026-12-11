@@ -1,4 +1,5 @@
 import type {
+  TransferSuggestion,
   Account,
   AccountBalance,
   Bank,
@@ -151,6 +152,12 @@ export function useApiMutation<V, R = unknown>(
     },
   });
 }
+
+/** Pares de movimientos que parecen una transferencia entre cuentas propias (vacío si está apagado). */
+export const transferSuggestionsQuery = queryOptions({
+  queryKey: ['transfer-suggestions'],
+  queryFn: () => api<TransferSuggestion[]>('/transactions/transfer-suggestions'),
+});
 
 export const settingsQuery = queryOptions({
   queryKey: ['settings'],

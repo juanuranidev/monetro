@@ -101,9 +101,7 @@ export function TransactionDetailDialog({
 
             <div className="grid gap-6 border-t bg-muted/20 px-6 py-5 text-sm">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-                <Field label="Categoría">
-                  {category ? category.name : 'Sin categoría'}
-                </Field>
+                <Field label="Categoría">{category ? category.name : 'Sin categoría'}</Field>
                 <Field label="Cuenta">{account?.name ?? '—'}</Field>
                 {card && <Field label="Tarjeta">{card.name}</Field>}
                 <Field label="Estado">
@@ -128,7 +126,9 @@ export function TransactionDetailDialog({
                     <Field label="Cuenta">
                       {accounts.find((a) => a.id === data.linkedLeg?.accountId)?.name ?? '—'}
                     </Field>
-                    <Field label="Fecha">{formatDate(toDateInput(data.linkedLeg.occurredAt))}</Field>
+                    <Field label="Fecha">
+                      {formatDate(toDateInput(data.linkedLeg.occurredAt))}
+                    </Field>
                     <Field label="Monto">
                       {data.linkedLeg.type === 'income' ? '+' : '−'}
                       {formatMoney(data.linkedLeg.amount, data.linkedLeg.currency)}
@@ -139,7 +139,9 @@ export function TransactionDetailDialog({
                     variant="outline"
                     size="sm"
                     className="justify-self-start"
-                    onClick={() => setHop({ from: transactionId ?? '', to: data.linkedLeg?.id ?? '' })}
+                    onClick={() =>
+                      setHop({ from: transactionId ?? '', to: data.linkedLeg?.id ?? '' })
+                    }
                   >
                     Ver el otro movimiento
                   </Button>
