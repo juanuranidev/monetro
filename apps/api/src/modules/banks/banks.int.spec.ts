@@ -73,15 +73,15 @@ describe('bancos', () => {
   });
 
   it('no se importa de un banco sin plantilla aunque la cuenta sea de ese banco', async () => {
-    const galicia = (await get(auth, '/api/banks')).body.find(
-      (b: { slug: string }) => b.slug === 'galicia',
+    const sinPlantilla = (await get(auth, '/api/banks')).body.find(
+      (b: { slug: string }) => b.slug === 'mercadopago',
     );
     const account = (
       await post(auth, '/api/accounts', {
-        name: 'Galicia',
+        name: 'Mercado Pago',
         currency: 'ARS',
         initialBalance: '0',
-        bankId: galicia.id,
+        bankId: sinPlantilla.id,
       }).expect(201)
     ).body;
     const res = await request(app.getHttpServer())
@@ -95,11 +95,26 @@ describe('bancos', () => {
     );
   });
 
+  it('no deja crear una cuenta en un banco que todavía no está disponible', async () => {
+    const galicia = (await get(auth, '/api/banks')).body.find(
+      (b: { slug: string }) => b.slug === 'galicia',
+    );
+    const res = await post(auth, '/api/accounts', {
+      name: 'Galicia',
+      currency: 'ARS',
+      initialBalance: '0',
+      bankId: galicia.id,
+    }).expect(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('una cuenta sin banco no se importa: el banco sale de la cuenta', async () => {
     const sinBanco = (
-      await post(auth, '/api/accounts', { name: 'Efectivo', currency: 'ARS', initialBalance: '0' }).expect(
-        201,
-      )
+      await post(auth, '/api/accounts', {
+        name: 'Efectivo',
+        currency: 'ARS',
+        initialBalance: '0',
+      }).expect(201)
     ).body;
     const res = await request(app.getHttpServer())
       .post('/api/fixed-deposits/import/preview')

@@ -1,3 +1,4 @@
+import type { Currency } from '@monetro/shared';
 import { Decimal } from 'decimal.js';
 import { DomainError } from '../../../common/domain-error.js';
 
@@ -18,6 +19,8 @@ export interface MovementRow {
 export interface ReadMovements {
   /** Número de cuenta tal cual viene en el encabezado ("999-999999/9"), para cruzarlo con el resumen. */
   accountNumber: string | null;
+  /** Moneda del encabezado "Moneda" (sin encabezado, pesos). */
+  currency: Currency;
   movements: MovementRow[];
 }
 
@@ -82,15 +85,21 @@ export function readSantanderMovements(rows: Cell[][]): ReadMovements {
       .map((line) => /Cuenta\s+[úu]nica\s+(\d{3}-\d{6}\/\d)/i.exec(line)?.[1])
       .find((x) => x) ?? null;
 
-  // Encabezado "Moneda | Pesos": por ahora solo se importan cuentas en pesos.
+  // Encabezado "Moneda | Pesos" o "Moneda | Dólares". La cuenta donde se carga tiene que tener la misma.
   const head = rows
     .slice(0, header)
     .flatMap((r) => (r ?? []).map((c, i, all) => [fold(c), fold(all[i + 1])]));
-  const currency = head.find(([label]) => label === 'moneda')?.[1];
-  if (currency !== undefined && currency !== 'pesos') {
+  const rawCurrency = head.find(([label]) => label === 'moneda')?.[1];
+  const currency: Currency | null =
+    rawCurrency === undefined || rawCurrency === 'pesos'
+      ? 'ARS'
+      : rawCurrency === 'dolares'
+        ? 'USD'
+        : null;
+  if (!currency) {
     throw new DomainError(
       'VALIDATION_ERROR',
-      'Por ahora solo se importan cuentas en pesos. No se creó nada.',
+      'Solo se importan cuentas en pesos o en dólares. No se creó nada.',
     );
   }
 
@@ -113,7 +122,7 @@ export function readSantanderMovements(rows: Cell[][]): ReadMovements {
       amount: raw.abs().toFixed(4),
     });
   }
-  return { accountNumber, movements };
+  return { accountNumber, currency, movements };
 }
 
 /**

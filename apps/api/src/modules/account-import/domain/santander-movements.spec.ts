@@ -107,11 +107,14 @@ describe('readSantanderMovements', () => {
     expect(() => readSantanderMovements([[null, 'Hola']])).toThrow(DomainError);
   });
 
-  it('rechaza cuentas que no son en pesos', () => {
-    const dollars = SHEET.map((r) =>
-      r[2] === 'Pesos' ? [null, 'Moneda', 'Dólares', null, null, null, null, null] : r,
-    );
-    expect(() => readSantanderMovements(dollars)).toThrow(DomainError);
+  it('lee la moneda del encabezado: pesos, dólares, y rechaza otra', () => {
+    const withCurrency = (value: string) =>
+      SHEET.map((r) =>
+        r[2] === 'Pesos' ? [null, 'Moneda', value, null, null, null, null, null] : r,
+      );
+    expect(readSantanderMovements(SHEET).currency).toBe('ARS');
+    expect(readSantanderMovements(withCurrency('Dólares')).currency).toBe('USD');
+    expect(() => readSantanderMovements(withCurrency('Euros'))).toThrow(DomainError);
   });
 
   it('rechaza una fila con monto vacío', () => {
@@ -126,12 +129,20 @@ describe('readSantanderMovements', () => {
 
 describe('isOwnTransfer', () => {
   it('reconoce los envíos a una cuenta de Mercado Pago propia y las entradas de mismo titular', () => {
-    expect(isOwnTransfer('Envio de dinero A su cta. mercado pago 0000000000000000000000 00000000000')).toBe(true);
-    expect(isOwnTransfer('Transf recibida cvu mismo titular De titular ejemplo / mercado pago /00000000000')).toBe(true);
+    expect(
+      isOwnTransfer('Envio de dinero A su cta. mercado pago 0000000000000000000000 00000000000'),
+    ).toBe(true);
+    expect(
+      isOwnTransfer(
+        'Transf recibida cvu mismo titular De titular ejemplo / mercado pago /00000000000',
+      ),
+    ).toBe(true);
   });
 
   it('no marca transferencias a terceros ni otros movimientos', () => {
-    expect(isOwnTransfer('Transferencia no gravada A tercero ejemplo / - var / 00000000000')).toBe(false);
+    expect(isOwnTransfer('Transferencia no gravada A tercero ejemplo / - var / 00000000000')).toBe(
+      false,
+    );
     expect(isOwnTransfer('Alquiler')).toBe(false);
     expect(isOwnTransfer('Transferencia enviada')).toBe(false);
   });
@@ -140,7 +151,9 @@ describe('isOwnTransfer', () => {
 describe('isFundMovement', () => {
   it('reconoce rescates y suscripciones de fondos comunes, sin importar mayúsculas ni tildes', () => {
     expect(isFundMovement('Rescate fondos comunes inversion')).toBe(true);
-    expect(isFundMovement('Suscripcion fondos comunes invers Inversion en super ahorro plus')).toBe(true);
+    expect(isFundMovement('Suscripcion fondos comunes invers Inversion en super ahorro plus')).toBe(
+      true,
+    );
     expect(isFundMovement('Fondos Comunes de Inversión')).toBe(true);
   });
 

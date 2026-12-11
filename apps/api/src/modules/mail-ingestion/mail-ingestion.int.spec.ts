@@ -19,6 +19,16 @@ const fakeParser: BankParser = {
   senders: ['avisos@banco.test'],
   canParse: (m) => m.from === 'avisos@banco.test',
   parse: (m) => {
+    const usd = /Débito USD ([\d.]+,\d{2})/.exec(m.text);
+    if (usd)
+      return {
+        type: 'expense',
+        amount: usd[1]!.replace(/\./g, '').replace(',', '.'),
+        currency: 'USD',
+        description: m.subject,
+        occurredAt: m.date,
+        cardLastFour: null,
+      };
     const match = /Compra \$ ([\d.]+,\d{2}) tarjeta (\d{4})/.exec(m.text);
     if (!match) return null;
     return {
@@ -218,6 +228,51 @@ describe('importación por mail', () => {
     const boxes = (await http().get('/api/mail/mailboxes').set(auth).expect(200)).body;
     expect(JSON.stringify(boxes)).not.toContain('abcdabcd');
     expect(boxes[0]).not.toHaveProperty('passwordSealed');
+  });
+
+  it('un aviso de débito en dólares va a la cuenta en dólares del mismo banco', async () => {
+    const reg = await http()
+      .post('/api/auth/register')
+      .send({ name: 'Usd', email: `usd-${Date.now()}@monetro.test`, password: 'clave-segura-123' })
+      .expect(201);
+    const me = { Authorization: `Bearer ${reg.body.accessToken}` };
+    const banks = (await http().get('/api/banks').set(me).expect(200)).body as {
+      id: string;
+      slug: string | null;
+    }[];
+    const bankId = banks.find((b) => b.slug === 'santander')!.id;
+    const create = async (name: string, currency: 'ARS' | 'USD') =>
+      (await http().post('/api/accounts').set(me).send({ name, currency, bankId }).expect(201))
+        .body as { id: string };
+    const pesos = await create('Caja de ahorro', 'ARS');
+    const dolares = await create('Cuenta en dólares', 'USD');
+    const userId = (await http().get('/api/users/me').set(me)).body.id as string;
+    const db = app.get<Db>(DB);
+    const [mailbox] = await db
+      .insert(mailboxes)
+      .values({
+        id: uuidv7(),
+        userId,
+        email: 'casilla-usd@example.com',
+        enabled: false,
+        passwordSealed: encrypt('abcdabcdabcdabcd'),
+        defaultAccountId: pesos.id,
+      })
+      .returning();
+    const service = app.get(MailIngestionService);
+
+    await service.ingest(mailbox!, mail({ text: 'Débito USD 25,00' }));
+    const txs = (await http().get(`/api/transactions?accountId=${dolares.id}`).set(me).expect(200))
+      .body.items;
+    expect(txs).toHaveLength(1);
+    expect(txs[0]).toMatchObject({ amount: '25.0000', currency: 'USD', accountId: dolares.id });
+
+    // Con dos cuentas en dólares del banco no se adivina: queda para asignar a mano.
+    await create('Otra en dólares', 'USD');
+    await service.ingest(mailbox!, mail({ text: 'Débito USD 30,00' }));
+    const after = (await http().get(`/api/transactions?accountId=${dolares.id}`).set(me)).body
+      .items;
+    expect(after).toHaveLength(1);
   });
 
   it('no procesa avisos de un banco que no importa mails', async () => {

@@ -64,6 +64,8 @@ describe('importación de cuenta desde archivos de Santander', () => {
     const res = await upload(auth, '/api/account-import/preview', { statement, movements }).expect(
       200,
     );
+    // El resumen de prueba tiene U$S 0,00: no ofrece crear una cuenta en dólares.
+    expect(res.body.usdAccount).toBeNull();
     expect(res.body.account).toMatchObject({
       name: 'Santander',
       existingId: null,
