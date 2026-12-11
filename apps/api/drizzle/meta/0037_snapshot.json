@@ -1,6 +1,6 @@
 {
-  "id": "5b8491bb-8cbb-43cf-a20e-dc5260393698",
-  "prevId": "98bc5f0c-bcb4-463a-9717-060e85d4f3c0",
+  "id": "98bc5f0c-bcb4-463a-9717-060e85d4f3c0",
+  "prevId": "b0c194b9-0ed7-4659-8c96-07649a54232c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1799,52 +1799,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.transfer_match_dismissals": {
-      "name": "transfer_match_dismissals",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "income_id": {
-          "name": "income_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expense_id": {
-          "name": "expense_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "transfer_match_dismissals_income_id_expense_id_pk": {
-          "name": "transfer_match_dismissals_income_id_expense_id_pk",
-          "columns": [
-            "income_id",
-            "expense_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.users": {
       "name": "users",
       "schema": "",
@@ -1927,33 +1881,11 @@
           "notNull": true,
           "default": true
         },
-        "transfer_match_mode": {
-          "name": "transfer_match_mode",
+        "equivalent_currency": {
+          "name": "equivalent_currency",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'suggest'"
-        },
-        "transfer_match_days": {
-          "name": "transfer_match_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "transfer_match_description": {
-          "name": "transfer_match_description",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "transfer_match_keywords": {
-          "name": "transfer_match_keywords",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[\"transferencia\",\"envio de dinero\",\"transf recibida\",\"debin\"]'::jsonb"
+          "notNull": false
         },
         "dashboard_layout": {
           "name": "dashboard_layout",
@@ -1987,6 +1919,34 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "transfer_match_mode": {
+          "name": "transfer_match_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'suggest'"
+        },
+        "transfer_match_days": {
+          "name": "transfer_match_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "transfer_match_description": {
+          "name": "transfer_match_description",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "transfer_match_keywords": {
+          "name": "transfer_match_keywords",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[\"transferencia\",\"envio de dinero\",\"transf recibida\",\"debin\"]'::jsonb"
         }
       },
       "indexes": {
