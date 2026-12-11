@@ -17,6 +17,13 @@ describe('vínculo automático de transferencias al importar', () => {
     return { Authorization: `Bearer ${res.body.accessToken}` };
   };
 
+  const setSettings = (headers: { Authorization: string }, body: Record<string, unknown>) =>
+    request(app.getHttpServer())
+      .patch('/api/users/me/settings')
+      .set(headers)
+      .send(body)
+      .expect(200);
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -27,6 +34,7 @@ describe('vínculo automático de transferencias al importar', () => {
 
   it('vincula solo cuando hay exactamente una pata de igual monto y día en otra cuenta', async () => {
     const headers = await signUp('autolink');
+    await setSettings(headers, { transferMatchMode: 'auto' });
     const me = await request(app.getHttpServer()).get('/api/users/me').set(headers).expect(200);
     const userId: string = me.body.id;
 
@@ -84,7 +92,7 @@ describe('vínculo automático de transferencias al importar', () => {
     );
 
     const api = app.get(TransactionsApi);
-    await api.autoLinkTransfers(userId, [salida.id]);
+    await api.matchTransfers(userId, [salida.id]);
     const sinVinculo = await request(app.getHttpServer())
       .get(`/api/transactions?accountId=${origen.id}`)
       .set(headers)
@@ -96,7 +104,7 @@ describe('vínculo automático de transferencias al importar', () => {
       .delete(`/api/transactions/${segunda.id}`)
       .set(headers)
       .expect(204);
-    await api.autoLinkTransfers(userId, [salida.id]);
+    await api.matchTransfers(userId, [salida.id]);
 
     const list = await request(app.getHttpServer())
       .get(`/api/transactions?accountId=${destino.id}`)
@@ -137,7 +145,7 @@ describe('vínculo automático de transferencias al importar', () => {
     const salida = await create(origen.id, 'expense', 'Transferencia enviada');
     const entrada = await create(destino.id, 'income', 'Transferencia recibida');
     const me = await request(app.getHttpServer()).get('/api/users/me').set(headers).expect(200);
-    await app.get(TransactionsApi).autoLinkTransfers(me.body.id, [salida.id]);
+    await app.get(TransactionsApi).matchTransfers(me.body.id, [salida.id]);
 
     await request(app.getHttpServer())
       .delete(`/api/accounts/${origen.id}`)
@@ -159,6 +167,7 @@ describe('vínculo automático de transferencias al importar', () => {
 
   it('ignora candidatos que no son transferencia y los de cuentas borradas', async () => {
     const headers = await signUp('autolink-candidatos');
+    await setSettings(headers, { transferMatchMode: 'auto' });
     const me = await request(app.getHttpServer()).get('/api/users/me').set(headers).expect(200);
     const newAccount = async (name: string) =>
       (
@@ -196,7 +205,7 @@ describe('vínculo automático de transferencias al importar', () => {
       .set(headers)
       .expect(204);
 
-    await app.get(TransactionsApi).autoLinkTransfers(me.body.id, [salida.id]);
+    await app.get(TransactionsApi).matchTransfers(me.body.id, [salida.id]);
 
     const list = await request(app.getHttpServer())
       .get(`/api/transactions?accountId=${otra.id}`)
@@ -209,5 +218,112 @@ describe('vínculo automático de transferencias al importar', () => {
       .set(headers)
       .expect(200);
     expect(origenList.body.items[0].transferLinkId).toBeNull();
+  });
+
+  describe('según las preferencias', () => {
+    const setup = async (tag: string, settings: Record<string, unknown>) => {
+      const headers = await signUp(tag);
+      await setSettings(headers, settings);
+      const me = await request(app.getHttpServer()).get('/api/users/me').set(headers).expect(200);
+      const account = async (name: string) =>
+        (
+          await request(app.getHttpServer())
+            .post('/api/accounts')
+            .set(headers)
+            .send({ name, currency: 'ARS', initialBalance: '0' })
+            .expect(201)
+        ).body.id as string;
+      const create = async (
+        accountId: string,
+        type: 'income' | 'expense',
+        description: string,
+        occurredAt: string,
+        amount = '900',
+      ) =>
+        (
+          await request(app.getHttpServer())
+            .post('/api/transactions')
+            .set(headers)
+            .send({ type, amount, currency: 'ARS', description, occurredAt, accountId })
+            .expect(201)
+        ).body as { id: string };
+      const linked = async (id: string) => {
+        const res = await request(app.getHttpServer())
+          .get('/api/transactions?limit=100')
+          .set(headers)
+          .expect(200);
+        return res.body.items.find((t: { id: string }) => t.id === id).transferLinkId !== null;
+      };
+      return { headers, userId: me.body.id as string, account, create, linked };
+    };
+
+    it('reconoce un DEBIN de Santander contra una transferencia de Mercado Pago', async () => {
+      const t = await setup('autolink-debin', { transferMatchMode: 'auto' });
+      const santander = await t.account('Santander');
+      const mp = await t.account('Mercado Pago');
+      const debito = await t.create(
+        santander,
+        'expense',
+        'Debito debin id debin abc',
+        '2026-11-02T12:00:00-03:00',
+      );
+      const cobro = await t.create(
+        mp,
+        'income',
+        'Movimiento por transferencia bancaria',
+        '2026-11-02T05:47:14-03:00',
+      );
+      await app.get(TransactionsApi).matchTransfers(t.userId, [cobro.id]);
+      expect(await t.linked(debito.id)).toBe(true);
+      expect(await t.linked(cobro.id)).toBe(true);
+    });
+
+    it('no vincula solo cuando las patas se cruzan (2 y 2 del mismo monto)', async () => {
+      const t = await setup('autolink-cruzado', { transferMatchMode: 'auto' });
+      const a = await t.account('A');
+      const b = await t.account('B');
+      const salidas = [
+        await t.create(a, 'expense', 'Transferencia enviada', '2026-11-30T12:00:00-03:00', '50000'),
+        await t.create(a, 'expense', 'Envio de dinero', '2026-11-30T12:00:00-03:00', '50000'),
+      ];
+      const entradas = [
+        await t.create(b, 'income', 'Transferencia recibida', '2026-11-30T01:07:00-03:00', '50000'),
+        await t.create(b, 'income', 'Transferencia recibida', '2026-11-30T01:13:00-03:00', '50000'),
+      ];
+      await app.get(TransactionsApi).matchTransfers(
+        t.userId,
+        [...salidas, ...entradas].map((x) => x.id),
+      );
+      for (const x of [...salidas, ...entradas]) expect(await t.linked(x.id)).toBe(false);
+    });
+
+    it('en modo sugerir o apagado no vincula nada', async () => {
+      for (const mode of ['suggest', 'off']) {
+        const t = await setup(`autolink-${mode}`, { transferMatchMode: mode });
+        const a = await t.account('A');
+        const b = await t.account('B');
+        const salida = await t.create(a, 'expense', 'Transferencia', '2026-11-05T12:00:00-03:00');
+        await t.create(b, 'income', 'Transferencia', '2026-11-05T12:00:00-03:00');
+        await app.get(TransactionsApi).matchTransfers(t.userId, [salida.id]);
+        expect(await t.linked(salida.id)).toBe(false);
+      }
+    });
+
+    it('respeta los días de diferencia y la opción de exigir descripción', async () => {
+      const t = await setup('autolink-dias', { transferMatchMode: 'auto', transferMatchDays: 1 });
+      const a = await t.account('A');
+      const b = await t.account('B');
+      const salida = await t.create(a, 'expense', 'Pago alquiler', '2026-11-05T12:00:00-03:00');
+      const entrada = await t.create(b, 'income', 'Cobro', '2026-11-06T12:00:00-03:00');
+      const api = app.get(TransactionsApi);
+      // Con descripción exigida, "Pago alquiler" no es transferencia.
+      await api.matchTransfers(t.userId, [salida.id]);
+      expect(await t.linked(salida.id)).toBe(false);
+      // Sin exigirla, un día de diferencia entra en la ventana.
+      await setSettings(t.headers, { transferMatchDescription: false });
+      await api.matchTransfers(t.userId, [salida.id]);
+      expect(await t.linked(salida.id)).toBe(true);
+      expect(await t.linked(entrada.id)).toBe(true);
+    });
   });
 });
