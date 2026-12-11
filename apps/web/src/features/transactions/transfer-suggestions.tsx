@@ -102,6 +102,8 @@ export function TransferSuggestionsDialog({
     REFRESH,
   );
   const [confirming, setConfirming] = useState(false);
+  // Se fija al abrir la confirmación: al vincular, la lista cambia mientras el diálogo se cierra.
+  const [toLink, setToLink] = useState(0);
   const clear = suggestions.filter((s) => !s.ambiguous).length;
   const busy = link.isPending || dismiss.isPending || linkClear.isPending;
 
@@ -122,7 +124,14 @@ export function TransferSuggestionsDialog({
               {suggestions.length > clear &&
                 `, ${suggestions.length - clear} dudosos para revisar a mano`}
             </p>
-            <Button size="sm" disabled={busy} onClick={() => setConfirming(true)}>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                setToLink(clear);
+                setConfirming(true);
+              }}
+            >
               {clear === 1 ? 'Vincular el claro' : `Vincular los ${clear} claros`}
             </Button>
           </div>
@@ -160,7 +169,7 @@ export function TransferSuggestionsDialog({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {clear === 1 ? '¿Vincular 1 transferencia?' : `¿Vincular ${clear} transferencias?`}
+              {toLink === 1 ? '¿Vincular 1 transferencia?' : `¿Vincular ${toLink} transferencias?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               Los movimientos de cada par quedan fuera de las estadísticas. Los pares dudosos no se
