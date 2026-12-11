@@ -20,6 +20,8 @@ export interface ReadAccountStatement {
   accountNumber: string;
   /** Saldo total en pesos al corte, con signo, 4 decimales. */
   balance: string;
+  /** Saldo total en dólares ("U$S") al corte, con signo. Cero si el resumen no lo trae. */
+  balanceUsd: string;
   /** Fecha de corte del saldo ("AAAA-MM-DD"). Lo que pasó después no está en el saldo. */
   cutDate: string;
   fixedDeposits: StatementFixedDeposit[];
@@ -60,6 +62,11 @@ export function readSantanderStatement(text: string): ReadAccountStatement {
   }
   const balance = money(`${balanceRaw[2]}${balanceRaw[3]}`);
   const cutDate = shortDate(balanceRaw[1]!);
+  // "Total en pesos  Total en dólares" / "$ 1.234,00  U$S 56,00": el saldo en dólares va después del de pesos.
+  const usdRaw = /Total en d[óo]lares\s*-?\$\s*[\d.]+,\d{2}\s+(-?)U\$S\s*(-?)([\d.]+,\d{2})/.exec(
+    text,
+  );
+  const balanceUsd = (usdRaw && money(`${usdRaw[1] || usdRaw[2]}${usdRaw[3]}`)) ?? '0.0000';
   if (balance === null || cutDate === null)
     throw new DomainError('VALIDATION_ERROR', NOT_A_STATEMENT);
 
@@ -90,5 +97,5 @@ export function readSantanderStatement(text: string): ReadAccountStatement {
       number,
     });
   }
-  return { cbu, accountNumber, balance, cutDate, fixedDeposits };
+  return { cbu, accountNumber, balance, balanceUsd, cutDate, fixedDeposits };
 }

@@ -57,7 +57,7 @@ export class AccountMovementsImportApi {
     file: Buffer,
     options: { createMissing: boolean; replaceModified: boolean; applyRules: boolean },
   ): Promise<AccountMovementsImportResult> {
-    const { matched } = await this.plan(userId, accountId, file);
+    const { account, matched } = await this.plan(userId, accountId, file);
     const toCreate = options.createMissing ? matched.filter((m) => m.status === 'create') : [];
     const toReplace = options.replaceModified ? matched.filter((m) => m.status === 'modified') : [];
 
@@ -70,7 +70,7 @@ export class AccountMovementsImportApi {
           {
             type: m.row.type,
             amount: m.row.amount,
-            currency: 'ARS',
+            currency: account.currency,
             description: m.row.description,
             occurredAt: new Date(atNoon(m.row.date)),
             accountId,
@@ -121,14 +121,22 @@ export class AccountMovementsImportApi {
     const account = (await this.accounts.listAccounts(userId)).find((a) => a.id === accountId);
     if (!account) throw new DomainError('NOT_FOUND', 'No encontramos esa cuenta.');
     const bank = (await this.banks.list(userId)).find((b) => b.id === account.bankId);
-    if (bank?.slug !== 'santander' || account.currency !== 'ARS') {
+    if (bank?.slug !== 'santander') {
       throw new DomainError(
         'VALIDATION_ERROR',
-        'Esta importación es solo para cuentas de Santander en pesos.',
+        'Esta importación es solo para cuentas de Santander.',
       );
     }
 
     const excel = readSantanderMovements(await readExcelRows(file));
+    // Pesos y dólares no se mezclan: la moneda del Excel tiene que ser la de la cuenta.
+    if (excel.currency !== account.currency) {
+      const name = (c: string) => (c === 'USD' ? 'dólares' : 'pesos');
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        `Este Excel es de una cuenta en ${name(excel.currency)} y la cuenta elegida está en ${name(account.currency)}. Elegí la cuenta en ${name(excel.currency)}.`,
+      );
+    }
     const days = excel.movements.map((m) => m.date).sort();
     const existing: ExistingMovement[] = [];
     if (days.length > 0) {
@@ -149,7 +157,7 @@ export class AccountMovementsImportApi {
       }
     }
 
-    return { matched: matchMovements(excel.movements, existing) };
+    return { account, matched: matchMovements(excel.movements, existing) };
   }
 }
 

@@ -73,7 +73,11 @@ export class AccountsApi {
   async createAccount(userId: string, input: CreateAccountInput) {
     const data = createAccountSchema.parse(input);
     await this.assertCbuFree(userId, data.cbu);
-    if (data.bankId) await this.banks.assertAccessible(userId, data.bankId);
+    if (data.bankId) {
+      const bank = await this.banks.assertAccessible(userId, data.bankId);
+      if (bank.status === 'proximamente')
+        throw new DomainError('VALIDATION_ERROR', `${bank.name} todavía no está disponible.`);
+    }
     const [row] = await this.db
       .insert(accounts)
       .values({ id: uuidv7(), userId, ...data })
@@ -159,12 +163,20 @@ export class AccountsApi {
 
   /** Tarjeta del usuario con esos últimos 4 números, para asignar avisos importados. */
   /** Días de cierre y vencimiento que deja el último resumen cargado. */
-  async setStatementDays(userId: string, cardId: string, days: { closingDay: number; dueDay: number }) {
+  async setStatementDays(
+    userId: string,
+    cardId: string,
+    days: { closingDay: number; dueDay: number },
+  ) {
     const rows = await this.db
       .update(creditCards)
       .set({ ...days, updatedAt: new Date() })
       .where(
-        and(eq(creditCards.id, cardId), eq(creditCards.userId, userId), isNull(creditCards.deletedAt)),
+        and(
+          eq(creditCards.id, cardId),
+          eq(creditCards.userId, userId),
+          isNull(creditCards.deletedAt),
+        ),
       )
       .returning({ id: creditCards.id });
     if (rows.length === 0) throw cardNotFound();
@@ -189,9 +201,7 @@ export class AccountsApi {
     const [row] = await this.db
       .select({ id: accounts.id, currency: accounts.currency })
       .from(accounts)
-      .where(
-        and(eq(accounts.userId, userId), eq(accounts.cbu, cbu), isNull(accounts.deletedAt)),
-      );
+      .where(and(eq(accounts.userId, userId), eq(accounts.cbu, cbu), isNull(accounts.deletedAt)));
     return row ? { accountId: row.id, currency: row.currency, creditCardId: null } : null;
   }
 
@@ -218,6 +228,29 @@ export class AccountsApi {
       }
     }
     return { accountId: account.id, currency: account.currency, creditCardId: ref.creditCardId };
+  }
+
+  /**
+   * Cuentas del mismo banco que `accountId` y en `currency` (la propia incluida si ya tiene esa
+   * moneda). Sirve para mandar un aviso en dólares a la cuenta en dólares del mismo banco.
+   */
+  async sameBankAccountsInCurrency(userId: string, accountId: string, currency: Currency) {
+    const own = await this.findAccount(userId, accountId);
+    if (own.currency === currency) return [own.id];
+    if (!own.bankId) return [];
+    const rows = await this.db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.userId, userId),
+          eq(accounts.bankId, own.bankId),
+          eq(accounts.currency, currency),
+          isNull(accounts.deletedAt),
+        ),
+      )
+      .orderBy(asc(accounts.createdAt));
+    return rows.map((r) => r.id);
   }
 
   /** Saldo inicial de la cuenta, para calcular su saldo real al nivelarla. */

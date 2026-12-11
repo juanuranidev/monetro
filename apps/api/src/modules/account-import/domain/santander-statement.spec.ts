@@ -24,6 +24,7 @@ describe('readSantanderStatement', () => {
     expect(st.cbu).toBe('0720000000000000000001');
     expect(st.accountNumber).toBe('000-123456/7');
     expect(st.balance).toBe('1234567.8900');
+    expect(st.balanceUsd).toBe('0.0000');
     expect(st.cutDate).toBe('2026-11-26');
     expect(st.fixedDeposits).toEqual([
       {
@@ -34,6 +35,12 @@ describe('readSantanderStatement', () => {
         number: '12345-678',
       },
     ]);
+  });
+
+  it('lee el saldo en dólares', () => {
+    const st = readSantanderStatement(STATEMENT.replace('U$S 0,00', 'U$S 1.250,50'));
+    expect(st.balanceUsd).toBe('1250.5000');
+    expect(st.balance).toBe('1234567.8900');
   });
 
   it('acepta saldo negativo', () => {

@@ -201,7 +201,7 @@ describe('importación de movimientos desde Excel a una cuenta de Santander', ()
     const auth = await signUp('mov-otro-banco');
     const banks = (await request(app.getHttpServer()).get('/api/banks').set(auth).expect(200))
       .body as { id: string; slug: string | null }[];
-    const other = banks.find((b) => b.slug !== 'santander')!;
+    const other = banks.find((b) => b.slug === 'mercadopago')!;
     const accountId = (await createAccount(auth, other.id)).id;
     const res = await request(app.getHttpServer())
       .post(movementsUrl(accountId, 'preview'))
@@ -211,6 +211,28 @@ describe('importación de movimientos desde Excel a una cuenta de Santander', ()
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('no mezcla monedas: el Excel en pesos no entra en una cuenta en dólares', async () => {
+    const auth = await signUp('mov-dolares');
+    const usd = (
+      await request(app.getHttpServer())
+        .post('/api/accounts')
+        .set(auth)
+        .send({
+          name: 'Cuenta en dólares',
+          currency: 'USD',
+          initialBalance: '0',
+          bankId: await bankId(auth, 'santander'),
+        })
+        .expect(201)
+    ).body as { id: string };
+    const res = await request(app.getHttpServer())
+      .post(movementsUrl(usd.id, 'preview'))
+      .set(auth)
+      .attach('movements', EXCEL, { filename: 'movimientos.xlsx', contentType: XLSX })
+      .expect(400);
+    expect(res.body.error.message).toContain('pesos');
+    expect(res.body.error.message).toContain('dólares');
+  });
   it('exige un Excel (.xlsx)', async () => {
     const auth = await signUp('mov-sin-archivo');
     const accountId = (await createAccount(auth, await bankId(auth, 'santander'))).id;

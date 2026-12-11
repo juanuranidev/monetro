@@ -80,6 +80,11 @@ export interface AccountImportPreview {
     /** Saldo que va a dar Monetro con los movimientos seleccionados (null si la cuenta ya existe). */
     finalBalance: string | null;
   };
+  /**
+   * Saldo en dólares del resumen (la cuenta de Santander tiene pesos y dólares). Null si es cero.
+   * Si no hay una cuenta de Santander en dólares, se crea con ese saldo inicial.
+   */
+  usdAccount: { balance: string; existingId: string | null } | null;
   movements: AccountImportMovement[];
   fixedDeposits: AccountImportFixedDeposit[];
   cards: AccountImportCard[];
@@ -97,6 +102,8 @@ export type AccountImportStatus = (typeof ACCOUNT_IMPORT_STATUSES)[number];
 export interface AccountImportResult {
   accountId: string;
   accountCreated: boolean;
+  /** Se creó también la cuenta en dólares. */
+  usdAccountCreated: boolean;
   movementsCreated: number;
   fixedDepositsCreated: number;
   cardsCreated: number;

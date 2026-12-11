@@ -495,11 +495,24 @@ export class MailIngestionService implements OnApplicationBootstrap {
         });
         return record('imported', null, tx.id);
       }
-      // Débito: va a la cuenta de la casilla. Sin cuenta, queda pendiente hasta que el usuario la asigne.
+      // Débito: va a la cuenta de la casilla; si el aviso viene en otra moneda, a la cuenta del mismo
+      // banco en esa moneda. Sin cuenta (o con más de una candidata), queda pendiente hasta que el usuario la asigne.
       if (!mailbox.defaultAccountId)
         return record('pending_assignment', 'Falta asignar la cuenta', null, movement);
+      const candidates = await this.accounts.sameBankAccountsInCurrency(
+        mailbox.userId,
+        mailbox.defaultAccountId,
+        movement.currency,
+      );
+      if (candidates.length > 1)
+        return record(
+          'pending_assignment',
+          `Hay más de una cuenta en ${movement.currency} del banco: asignala a mano`,
+          null,
+          movement,
+        );
       const tx = await this.createMovement(mailbox.userId, movement, {
-        accountId: mailbox.defaultAccountId,
+        accountId: candidates[0] ?? mailbox.defaultAccountId,
         creditCardId: null,
       });
       return record('imported', null, tx.id);

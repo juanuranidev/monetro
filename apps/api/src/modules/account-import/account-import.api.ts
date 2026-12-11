@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Decimal } from 'decimal.js';
 import { extractText, getDocumentProxy } from 'unpdf';
+import { readHeaderTotals } from './domain/statement-header.js';
 import {
   ACCOUNT_IMPORT_STATUSES,
   type AccountImportCandidate,
@@ -48,7 +49,18 @@ async function readPdfText(file: Buffer): Promise<string> {
   try {
     const pdf = await getDocumentProxy(new Uint8Array(file));
     const { text } = await extractText(pdf, { mergePages: true });
-    return text;
+    // Los dos totales del encabezado salen mezclados en el texto plano: se rearman por posición.
+    const page = await pdf.getPage(1);
+    const { items } = await page.getTextContent();
+    const totals = readHeaderTotals(
+      items.flatMap((i) =>
+        'str' in i
+          ? [{ str: i.str, x: i.transform[4] as number, y: i.transform[5] as number }]
+          : [],
+      ),
+    );
+    if (!totals) return text;
+    return text.replace(/(Total en pesos Total en d[óo]lares\n)[^\n]*/, `$1${totals}`);
   } catch {
     throw new DomainError(
       'VALIDATION_ERROR',
@@ -72,6 +84,8 @@ interface Plan {
   fixedDeposits: StatementFixedDeposit[];
   /** Tarjetas nuevas con sus consumos (las que ya existen no entran). */
   cards: StatementCard[];
+  /** Saldo en dólares y cuenta existente en esa moneda (null: no hay saldo en dólares). */
+  usdAccount: { balance: string; existingId: string | null } | null;
   initialBalance: string | null;
 }
 
@@ -110,6 +124,7 @@ export class AccountImportApi {
 
     const created = {
       accountId: null as string | null,
+      usdAccountId: null as string | null,
       fixedDeposits: [] as string[],
       cards: [] as string[],
       transactions: [] as string[],
@@ -126,6 +141,16 @@ export class AccountImportApi {
         });
         accountId = account.id;
         created.accountId = account.id;
+      }
+
+      if (plan.usdAccount && !plan.usdAccount.existingId) {
+        const usd = await this.accounts.createAccount(userId, {
+          name: 'Santander dólares',
+          currency: 'USD',
+          initialBalance: plan.usdAccount.balance,
+          bankId: plan.bankId,
+        });
+        created.usdAccountId = usd.id;
       }
 
       for (const fd of plan.fixedDeposits) {
@@ -196,6 +221,7 @@ export class AccountImportApi {
       return {
         accountId,
         accountCreated: created.accountId !== null,
+        usdAccountCreated: created.usdAccountId !== null,
         movementsCreated: plan.movements.length,
         fixedDepositsCreated: created.fixedDeposits.length,
         cardsCreated: created.cards.length,
@@ -210,6 +236,8 @@ export class AccountImportApi {
       for (const id of created.cards.reverse()) {
         await this.accounts.deleteCard(userId, id).catch(() => undefined);
       }
+      if (created.usdAccountId)
+        await this.accounts.deleteAccount(userId, created.usdAccountId).catch(() => undefined);
       if (created.accountId)
         await this.accounts.deleteAccount(userId, created.accountId).catch(() => undefined);
       throw error;
@@ -226,6 +254,12 @@ export class AccountImportApi {
     const statement = readSantanderStatement(pdfText);
     const statementCards = readSantanderCards(pdfText);
     const excel = movementsFile ? readSantanderMovements(await readExcelRows(movementsFile)) : null;
+    if (excel && excel.currency !== 'ARS') {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        'El resumen en PDF es solo de cuentas en pesos. El Excel de una cuenta en dólares se carga desde la cuenta. No se creó nada.',
+      );
+    }
     if (excel?.accountNumber && excel.accountNumber !== statement.accountNumber) {
       throw new DomainError(
         'VALIDATION_ERROR',
@@ -370,6 +404,14 @@ export class AccountImportApi {
       initialBalance = initial.toFixed(4);
     }
 
+    // La cuenta de Santander tiene pesos y dólares: si el resumen trae saldo en dólares y todavía no
+    // hay una cuenta de Santander en dólares, se crea con ese saldo inicial (sin CBU: es el mismo número).
+    const usdBalance = new Decimal(statement.balanceUsd);
+    const existingUsd = all.find((a) => a.bankId === bank.id && a.currency === 'USD') ?? null;
+    const usdAccount = usdBalance.gt(0)
+      ? { balance: usdBalance.toFixed(4), existingId: existingUsd?.id ?? null }
+      : null;
+
     return {
       bankId: bank.id,
       targetId: target?.id ?? null,
@@ -381,6 +423,7 @@ export class AccountImportApi {
       })),
       fixedDeposits: toCreateFd,
       cards: newCards,
+      usdAccount,
       initialBalance,
       preview: {
         bank: { id: bank.id, name: bank.name },
@@ -395,6 +438,7 @@ export class AccountImportApi {
           initialBalance,
           finalBalance: target ? null : finalBalance,
         },
+        usdAccount,
         movements: movementRows,
         fixedDeposits: fdRows,
         cards: cardRows,
