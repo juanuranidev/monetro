@@ -14,6 +14,7 @@ import {
   useStoredFilters,
 } from './movement-filters';
 import { MovementsPanel } from './movements-panel';
+import { TransferSuggestionsBanner } from './transfer-suggestions';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
 
 /** Todos los movimientos sin tarjeta: los consumos con tarjeta viven en la pestaña de cada tarjeta. */
@@ -46,6 +47,8 @@ export function TransactionsPage() {
           </Button>
         }
       />
+
+      <TransferSuggestionsBanner />
 
       <div data-tutorial="tx-list">
         <MovementsPanel
