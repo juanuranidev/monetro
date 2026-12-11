@@ -48,9 +48,9 @@ export function TransferMatchPreference() {
   const off = mode === 'off';
 
   return (
-    <section className="grid gap-6 border-t pt-6">
+    <div className="grid gap-8">
       <div className="grid gap-1.5">
-        <h4 className="text-sm font-medium">Detectar transferencias entre mis cuentas</h4>
+        <h3 className="text-base font-semibold">Detectar transferencias</h3>
         <p className="text-sm text-muted-foreground">
           Cuando entra un movimiento (por mail, Excel, resumen, Mercado Pago o a mano) se busca en
           tus otras cuentas el que sea su otra pata. Siempre tienen que coincidir el monto y la
@@ -130,6 +130,6 @@ export function TransferMatchPreference() {
           Sin importar mayúsculas ni tildes. Ejemplo: debin, transferencia, envio de dinero.
         </p>
       </div>
-    </section>
+    </div>
   );
 }
