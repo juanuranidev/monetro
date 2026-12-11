@@ -34,7 +34,6 @@ describe('vínculo automático de transferencias al importar', () => {
 
   it('vincula solo cuando hay exactamente una pata de igual monto y día en otra cuenta', async () => {
     const headers = await signUp('autolink');
-    await setSettings(headers, { transferMatchMode: 'auto' });
     const me = await request(app.getHttpServer()).get('/api/users/me').set(headers).expect(200);
     const userId: string = me.body.id;
 
@@ -91,6 +90,8 @@ describe('vínculo automático de transferencias al importar', () => {
       '2026-11-20T18:00:00-03:00',
     );
 
+    // Las tres ya están cargadas; recién ahora se prende el modo automático.
+    await setSettings(headers, { transferMatchMode: 'auto' });
     const api = app.get(TransactionsApi);
     await api.matchTransfers(userId, [salida.id]);
     const sinVinculo = await request(app.getHttpServer())
@@ -276,6 +277,21 @@ describe('vínculo automático de transferencias al importar', () => {
       await app.get(TransactionsApi).matchTransfers(t.userId, [cobro.id]);
       expect(await t.linked(debito.id)).toBe(true);
       expect(await t.linked(cobro.id)).toBe(true);
+    });
+
+    it('al crear a mano un movimiento sin cuenta destino, busca su otra pata', async () => {
+      const t = await setup('autolink-manual', { transferMatchMode: 'auto' });
+      const a = await t.account('A');
+      const b = await t.account('B');
+      const salida = await t.create(a, 'expense', 'Transferencia a B', '2026-11-08T12:00:00-03:00');
+      const entrada = await t.create(
+        b,
+        'income',
+        'Transferencia de A',
+        '2026-11-08T12:00:00-03:00',
+      );
+      expect(await t.linked(salida.id)).toBe(true);
+      expect(await t.linked(entrada.id)).toBe(true);
     });
 
     it('no vincula solo cuando las patas se cruzan (2 y 2 del mismo monto)', async () => {

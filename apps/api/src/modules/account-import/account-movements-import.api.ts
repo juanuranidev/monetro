@@ -107,6 +107,8 @@ export class AccountMovementsImportApi {
       }
       throw error;
     }
+    // Si alguno es la otra pata de una transferencia ya cargada en otra cuenta (modo automático).
+    await this.transactions.matchTransfers(userId, createdIds).catch(() => undefined);
 
     return {
       created: createdIds.length,
