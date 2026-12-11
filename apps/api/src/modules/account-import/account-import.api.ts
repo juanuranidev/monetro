@@ -191,7 +191,7 @@ export class AccountImportApi {
         movementIds.push(tx.id);
       }
       // Transferencias con su otra pata en otra cuenta propia del mismo día (solo si hay una).
-      await this.transactions.autoLinkTransfers(userId, movementIds);
+      await this.transactions.matchTransfers(userId, movementIds);
 
       return {
         accountId,

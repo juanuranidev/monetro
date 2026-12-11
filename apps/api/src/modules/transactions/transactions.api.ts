@@ -17,6 +17,7 @@ import type {
   TransactionPage,
   TransactionSource,
   UpdateTransactionInput,
+  UserSettings,
 } from '@monetro/shared';
 import { adjustBalanceSchema, createTransactionSchema, todayInBuenosAires } from '@monetro/shared';
 import { ExchangeRatesApi } from '../currencies/index.js';
@@ -27,6 +28,7 @@ import { UsersApi } from '../users/index.js';
 import { RulesApi } from '../rules/index.js';
 import { v7 as uuidv7 } from 'uuid';
 import { Transaction } from './domain/transaction.js';
+import { flagAmbiguous, hasTransferKeyword } from './domain/transfer-match.js';
 import { TransactionsRepository } from './infrastructure/transactions.repository.js';
 
 const notFound = () => new DomainError('NOT_FOUND', 'Movimiento no encontrado');
@@ -65,9 +67,6 @@ const toDto = (tx: Transaction): TransactionDto => {
 };
 
 /** Dólar con el que se pasan los movimientos a USD: oficial, venta. */
-/** Descripción de un movimiento que es transferencia (Santander y Mercado Pago). */
-const TRANSFER_DESCRIPTION = /transferencia|envio de dinero|transf\.? recibida/i;
-
 const USD_CASA = 'oficial';
 
 /** Fecha del movimiento en Buenos Aires, AAAA-MM-DD. */
@@ -553,28 +552,35 @@ export class TransactionsApi {
   }
 
   /**
-   * Después de importar: cada movimiento con descripción de transferencia busca otro de igual monto y
-   * moneda, en otra cuenta propia y el mismo día (en Argentina). Solo vincula si hay exactamente uno.
+   * Los pares ingreso/gasto que parecen una transferencia entre cuentas propias, según las preferencias
+   * del usuario (días de diferencia y palabras clave en las dos descripciones). Monto, moneda y tipo
+   * opuesto siempre cuentan. `ambiguous`: una pata entra en más de un par.
    */
-  async autoLinkTransfers(userId: string, ids: string[]) {
-    for (const id of ids) {
-      const tx = await this.repo.find(userId, id);
-      if (!tx) continue;
-      const s = tx.snapshot;
-      if (s.transferLinkId || s.creditCardId || !TRANSFER_DESCRIPTION.test(s.description)) continue;
-      const day = todayInBuenosAires(s.occurredAt);
-      const candidates = await this.repo.findLinkCandidates(userId, {
-        accountId: s.accountId,
-        type: s.type,
-        amount: s.money.toString(),
-        currency: s.money.currency,
-        from: new Date(`${day}T00:00:00-03:00`),
-        to: new Date(`${day}T23:59:59.999-03:00`),
-      });
-      // Solo cuentan los candidatos que también son transferencia: un alquiler del mismo monto no.
-      const flagged = candidates.filter((c) => TRANSFER_DESCRIPTION.test(c.snapshot.description));
-      if (flagged.length !== 1) continue;
-      await this.linkTransfer(userId, id, flagged[0].snapshot.id);
+  private async transferPairs(userId: string, s: UserSettings) {
+    const pairs = await this.repo.findTransferPairs(userId, s.transferMatchDays);
+    const wanted = s.transferMatchDescription
+      ? pairs.filter(
+          (p) =>
+            hasTransferKeyword(p.income.snapshot.description, s.transferMatchKeywords) &&
+            hasTransferKeyword(p.expense.snapshot.description, s.transferMatchKeywords),
+        )
+      : pairs;
+    return flagAmbiguous(wanted, (leg) => leg.snapshot.id);
+  }
+
+  /**
+   * Después de agregar movimientos: con el modo "auto", vincula los pares claros (sin ambigüedad) donde
+   * participa alguno de `ids`. Con "suggest" o "off" no hace nada: las sugerencias se calculan al pedirlas.
+   */
+  async matchTransfers(userId: string, ids: string[]) {
+    const settings = await this.users.getSettings(userId);
+    if (settings.transferMatchMode !== 'auto' || ids.length === 0) return;
+    const touched = new Set(ids);
+    for (const p of await this.transferPairs(userId, settings)) {
+      const { income, expense } = p;
+      if (p.ambiguous || !(touched.has(income.snapshot.id) || touched.has(expense.snapshot.id)))
+        continue;
+      await this.linkTransfer(userId, income.snapshot.id, expense.snapshot.id);
     }
   }
 

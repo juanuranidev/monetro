@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AppliedRule, Currency, ListTransactionsQuery } from '@monetro/shared';
 import {
+  type AnyColumn,
   and,
   desc,
   eq,
@@ -16,6 +17,7 @@ import {
   not,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { type Db, InjectDb } from '../../../database/database.module.js';
 import { Money } from '../domain/money.js';
 import { Transaction } from '../domain/transaction.js';
@@ -276,39 +278,43 @@ export class TransactionsRepository {
   }
 
   /**
-   * Movimientos sin vínculo de otra cuenta que podrían ser la otra pata: mismo tipo opuesto, monto,
-   * moneda y rango de fechas (el día), sin tarjeta.
+   * Pares ingreso/gasto que podrían ser las dos patas de una transferencia: cuentas propias distintas
+   * y vigentes, mismo monto y moneda, sin tarjeta, sin vínculo y a lo sumo `days` días de diferencia
+   * (en Argentina). Los descartados por el usuario no vuelven.
    */
-  async findLinkCandidates(
-    userId: string,
-    tx: {
-      accountId: string;
-      type: 'income' | 'expense';
-      amount: string;
-      currency: Currency;
-      from: Date;
-      to: Date;
-    },
-  ) {
-    const rows = await this.db
-      .select()
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          ne(transactions.accountId, tx.accountId),
-          eq(transactions.type, tx.type === 'income' ? 'expense' : 'income'),
-          eq(transactions.amount, tx.amount),
-          eq(transactions.currency, tx.currency),
-          gte(transactions.occurredAt, tx.from),
-          lte(transactions.occurredAt, tx.to),
-          isNull(transactions.creditCardId),
-          isNull(transactions.transferLinkId),
-          isNull(transactions.deletedAt),
-          this.accountActive,
-        ),
+  async findTransferPairs(userId: string, days: number, limit = 500) {
+    const i = alias(transactions, 'i');
+    const e = alias(transactions, 'e');
+    const day = (col: AnyColumn) => sql`(timezone('America/Argentina/Buenos_Aires', ${col}))::date`;
+    const live = (
+      t: Record<
+        'userId' | 'deletedAt' | 'creditCardId' | 'transferLinkId' | 'accountId',
+        AnyColumn
+      >,
+    ) =>
+      and(
+        eq(t.userId, userId),
+        isNull(t.deletedAt),
+        isNull(t.creditCardId),
+        isNull(t.transferLinkId),
+        sql`exists (select 1 from accounts a where a.id = ${t.accountId} and a.deleted_at is null)`,
       );
-    return rows.map(toEntity);
+    const rows = await this.db
+      .select({ income: i, expense: e })
+      .from(i)
+      .innerJoin(
+        e,
+        and(
+          eq(e.amount, i.amount),
+          eq(e.currency, i.currency),
+          ne(e.accountId, i.accountId),
+          sql`abs(${day(i.occurredAt)} - ${day(e.occurredAt)}) <= ${days}::int`,
+        ),
+      )
+      .where(and(eq(i.type, 'income'), eq(e.type, 'expense'), live(i), live(e)))
+      .orderBy(desc(i.occurredAt), i.id, e.id)
+      .limit(limit);
+    return rows.map((r) => ({ income: toEntity(r.income), expense: toEntity(r.expense) }));
   }
 
   async insert(tx: Transaction) {
