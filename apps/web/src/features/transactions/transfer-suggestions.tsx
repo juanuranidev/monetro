@@ -122,7 +122,7 @@ export function TransferSuggestionsDialog({
             <p className="text-sm text-muted-foreground">
               {clear === 1 ? '1 par claro' : `${clear} pares claros`}
               {suggestions.length > clear &&
-                `, ${suggestions.length - clear} dudosos para revisar a mano`}
+                `, ${suggestions.length - clear} probables para revisar a mano`}
             </p>
             <Button
               size="sm"
@@ -151,7 +151,7 @@ export function TransferSuggestionsDialog({
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {s.ambiguous && (
                   <Badge variant="outline" title="Una de las patas encaja con más de un movimiento">
-                    Dudoso
+                    Probable
                   </Badge>
                 )}
                 <Button size="sm" disabled={busy} onClick={() => link.mutate(s)}>
@@ -172,8 +172,9 @@ export function TransferSuggestionsDialog({
               {toLink === 1 ? '¿Vincular 1 transferencia?' : `¿Vincular ${toLink} transferencias?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Los movimientos de cada par quedan fuera de las estadísticas. Los pares dudosos no se
-              tocan. Podés desvincularlos después, pero seguirán excluidos hasta que los incluyas.
+              Los movimientos de cada par quedan fuera de las estadísticas. Los pares probables no
+              se tocan. Podés desvincularlos después, pero seguirán excluidos hasta que los
+              incluyas.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

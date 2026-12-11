@@ -346,7 +346,7 @@ describe('vínculo automático de transferencias al importar', () => {
       expect(await list()).toEqual([]);
     });
 
-    it('vincula de una vez los pares claros y deja los dudosos', async () => {
+    it('vincula de una vez los pares claros y deja los probables', async () => {
       const t = await setup('autolink-masivo', { transferMatchMode: 'suggest' });
       const a = await t.account('A');
       const b = await t.account('B');
@@ -364,7 +364,7 @@ describe('vínculo automático de transferencias al importar', () => {
         '2026-11-02T05:00:00-03:00',
         '100',
       );
-      const dudoso = await t.create(
+      const probable = await t.create(
         a,
         'expense',
         'Transferencia',
@@ -380,7 +380,7 @@ describe('vínculo automático de transferencias al importar', () => {
       expect(res.body).toEqual({ linked: 1 });
       expect(await t.linked(claro1.id)).toBe(true);
       expect(await t.linked(claro2.id)).toBe(true);
-      expect(await t.linked(dudoso.id)).toBe(false);
+      expect(await t.linked(probable.id)).toBe(false);
       await setSettings(t.headers, { transferMatchMode: 'off' });
       await request(app.getHttpServer())
         .post('/api/transactions/transfer-suggestions/link-clear')
