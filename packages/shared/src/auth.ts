@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EQUIVALENT_CURRENCIES } from './catalogs.js';
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email('Ingresá un email válido'));
 
@@ -104,6 +105,8 @@ export const userSettingsSchema = z.object({
    * y todavía no cobrado. Apagada, cada plazo vale su capital colocado.
    */
   includeAccruedInterest: z.boolean(),
+  /** Moneda del equivalente en las cards de totales de Cuentas. Null: sin equivalente. No confundir con `showUsdEquivalent` (debajo de cada movimiento). */
+  equivalentCurrency: z.enum(EQUIVALENT_CURRENCIES).nullable(),
   /**
    * Emparejado de transferencias: "off" no hace nada, "suggest" propone los pares para confirmar y
    * "auto" vincula solo cuando hay un único par posible. Monto, moneda y tipo opuesto siempre cuentan.

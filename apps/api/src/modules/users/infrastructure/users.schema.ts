@@ -1,5 +1,6 @@
 import {
   DATE_FORMATS,
+  EQUIVALENT_CURRENCIES,
   DEFAULT_TRANSFER_KEYWORDS,
   type DashboardLayout,
   IMPORT_MODES,
@@ -37,6 +38,8 @@ export const users = pgTable(
     propagateTransferCategory: boolean().notNull().default(true),
     // Los plazos fijos valen capital + interés devengado sin cobrar; apagada, solo el capital.
     includeAccruedInterest: boolean().notNull().default(true),
+    // Moneda del equivalente en los totales de Cuentas; null: sin equivalente.
+    equivalentCurrency: text({ enum: EQUIVALENT_CURRENCIES }),
     // Emparejado de transferencias entre cuentas propias (ver userSettingsSchema).
     transferMatchMode: text({ enum: TRANSFER_MATCH_MODES }).notNull().default('suggest'),
     transferMatchDays: integer().notNull().default(0),

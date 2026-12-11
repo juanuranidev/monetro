@@ -23,7 +23,9 @@ export function MontosPreference() {
     <div className="grid gap-8">
       <div className="grid gap-1.5">
         <h3 className="text-base font-semibold">Montos</h3>
-        <p className="text-sm text-muted-foreground">Cómo se muestran los montos en pesos.</p>
+        <p className="text-sm text-muted-foreground">
+          Cómo se muestra cada monto en pesos en las listas de movimientos.
+        </p>
       </div>
 
       <div className="flex items-start justify-between gap-6">

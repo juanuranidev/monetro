@@ -5,6 +5,10 @@ export const CURRENCIES = ['ARS', 'USD'] as const;
 export const currencySchema = z.enum(CURRENCIES, 'Elegí una moneda');
 export type Currency = z.infer<typeof currencySchema>;
 
+/** Monedas en las que se puede ver el equivalente de los totales. Hoy solo dólares; para sumar otra, agregarla acá y darle cotización. */
+export const EQUIVALENT_CURRENCIES = ['USD'] as const;
+export type EquivalentCurrency = (typeof EQUIVALENT_CURRENCIES)[number];
+
 export const CARD_BRANDS = ['visa', 'mastercard', 'amex', 'cabal', 'naranja'] as const;
 export const cardBrandSchema = z.enum(CARD_BRANDS, 'Elegí una marca');
 export type CardBrand = z.infer<typeof cardBrandSchema>;

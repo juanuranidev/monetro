@@ -8,6 +8,7 @@ import { DatePreference } from './preferences/dates';
 import { DescriptionPreference } from './preferences/descriptions';
 import { FixedDepositsPreference } from './preferences/fixed-deposits';
 import { TransferMatchPreference } from './preferences/transfer-matching';
+import { TotalsPreference } from './preferences/totals';
 import { TransferPreference } from './preferences/transfers';
 
 /**
@@ -28,7 +29,10 @@ const GROUPS = [
   {
     label: 'Montos y cuentas',
     icon: Coins,
-    items: [{ key: 'montos', label: 'Montos' }],
+    items: [
+      { key: 'montos', label: 'Montos' },
+      { key: 'totales', label: 'Totales de cuentas' },
+    ],
   },
   {
     label: 'Inversiones',
@@ -50,6 +54,7 @@ const PANELS: Record<SectionKey, () => React.JSX.Element> = {
   transferencias: TransferPreference,
   deteccion: TransferMatchPreference,
   montos: MontosPreference,
+  totales: TotalsPreference,
   plazos: FixedDepositsPreference,
   tutoriales: TutorialsPreference,
 };
