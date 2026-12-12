@@ -1,6 +1,8 @@
 services:
   db:
     image: postgres:17-alpine
+    # Vuelve a arrancar solo cuando Docker se reinicia (la app ya lo hace y depende de la base).
+    restart: unless-stopped
     environment:
       POSTGRES_USER: monetro
       POSTGRES_PASSWORD: monetro
