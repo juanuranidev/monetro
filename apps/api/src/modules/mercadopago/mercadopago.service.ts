@@ -43,7 +43,7 @@ const HOUR_MS = 3_600_000;
  * (HTTP 400 "Error creating Statement"); 80 días sí se aceptan.
  */
 const FIRST_SYNC_DAYS = 80;
-/** Un reporte manual nuevo como máximo cada 6 horas mientras la primera sincronización espera. */
+/** Un reporte manual nuevo como máximo cada 6 horas. */
 const REQUEST_COOLDOWN_MS = 6 * HOUR_MS;
 const SITE_ARGENTINA = 'MLA';
 const REJECTED_TOKEN =
@@ -92,8 +92,8 @@ export class MercadoPagoService implements OnApplicationBootstrap {
       for (const { id } of rows)
         await boss.send(POLL_ONE, { connectionId: id }, { singletonKey: id });
     });
-    await boss.work<{ connectionId: string }>(POLL_ONE, async (jobs) => {
-      for (const job of jobs) await this.poll(job.data.connectionId);
+    await boss.work<{ connectionId: string; manual?: boolean }>(POLL_ONE, async (jobs) => {
+      for (const job of jobs) await this.poll(job.data.connectionId, job.data.manual);
     });
   }
 
@@ -195,13 +195,20 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     }
   }
 
-  /** Encola una sincronización ya (o la corre en el momento si la cola está apagada). */
+  /**
+   * Encola una sincronización ya (o la corre en el momento si la cola está apagada). También pide un
+   * reporte nuevo, porque el programado de Mercado Pago sale una sola vez por día.
+   */
   async requestSync(userId: string) {
     const row = await this.active(userId);
     if (!row) throw new DomainError('NOT_FOUND', 'Mercado Pago no está conectado');
     if (this.jobs.started)
-      await this.jobs.boss.send(POLL_ONE, { connectionId: row.id }, { singletonKey: row.id });
-    else await this.poll(row.id);
+      await this.jobs.boss.send(
+        POLL_ONE,
+        { connectionId: row.id, manual: true },
+        { singletonKey: row.id },
+      );
+    else await this.poll(row.id, true);
   }
 
   /**
@@ -210,7 +217,7 @@ export class MercadoPagoService implements OnApplicationBootstrap {
    * y, cuando está listo, nivela el saldo. Después toma los reportes nuevos que genera Mercado Pago
    * (el programado diario). Cada línea se reserva antes de crear el movimiento: no hay duplicados.
    */
-  async poll(connectionId: string) {
+  async poll(connectionId: string, manual = false) {
     const [conn] = await this.db
       .select()
       .from(mercadopagoConnections)
@@ -228,8 +235,10 @@ export class MercadoPagoService implements OnApplicationBootstrap {
     try {
       const reports = await this.client.reports(token);
       if (
-        firstSync &&
-        !reports.some((r) => r.createdAt.getTime() > startedAt.getTime() - REQUEST_COOLDOWN_MS)
+        (firstSync || manual) &&
+        !reports.some(
+          (r) => r.manual && r.createdAt.getTime() > startedAt.getTime() - REQUEST_COOLDOWN_MS,
+        )
       ) {
         await this.client.requestReport(token, since, startedAt);
       }

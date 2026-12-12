@@ -21,6 +21,8 @@ export interface MercadoPagoReport {
   status: string;
   beginDate: Date;
   createdAt: Date;
+  /** Pedido por Monetro (true) o generado por el programado diario de Mercado Pago (false). */
+  manual: boolean;
 }
 
 export interface MercadoPagoClient {
@@ -80,6 +82,7 @@ export const mercadoPagoHttpClient: MercadoPagoClient = {
       status: typeof r.status === 'string' ? r.status : '',
       beginDate: new Date(typeof r.begin_date === 'string' ? r.begin_date : 0),
       createdAt: new Date(typeof r.date_created === 'string' ? r.date_created : 0),
+      manual: r.created_from === 'manual',
     }));
   },
 

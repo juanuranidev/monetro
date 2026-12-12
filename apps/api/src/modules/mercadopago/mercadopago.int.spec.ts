@@ -46,6 +46,7 @@ const fakeClient: MercadoPagoClient = {
       status: 'processed',
       beginDate: begin,
       createdAt: new Date(),
+      manual: true,
     });
   },
   reports: async () => {
@@ -121,7 +122,11 @@ describe('integración Mercado Pago', () => {
 
   it('una segunda sincronización no duplica movimientos', async () => {
     const before = (await http().get('/api/transactions').set(auth)).body.items.length;
+    // Pasó el intervalo desde el último reporte manual: «Revisar ahora» pide uno nuevo.
+    const reportsBefore = reports.length;
+    for (const r of reports) r.createdAt = new Date(Date.now() - 7 * 3_600_000);
     await http().post('/api/mercadopago/connection/sync').set(auth).expect(202);
+    expect(reports).toHaveLength(reportsBefore + 1);
     const after = (await http().get('/api/transactions').set(auth)).body.items.length;
     expect(after).toBe(before);
   });
