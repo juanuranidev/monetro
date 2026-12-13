@@ -233,7 +233,7 @@ export function TransactionForm({
 
       <FormField
         label="Descripción"
-        placeholder={income ? 'Sueldo de noviembre' : 'Supermercado Coto'}
+        placeholder={income ? 'Salario de noviembre' : 'Supermercado Coto'}
         error={errors.description?.message}
         {...form.register('description')}
       />

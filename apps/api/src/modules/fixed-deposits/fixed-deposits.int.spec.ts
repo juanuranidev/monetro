@@ -353,7 +353,7 @@ describe('plazos fijos', () => {
     const { body: withDeposit } = await as(cuenta)
       .post('/api/fixed-deposits/with-account', {
         name: 'Santander ahorro',
-        alias: '  La del sueldo ',
+        alias: '  La del salario ',
         currency: 'ARS',
         initialBalance: '1000000',
         bankId: santanderId,
@@ -365,7 +365,7 @@ describe('plazos fijos', () => {
         },
       })
       .expect(201);
-    expect(withDeposit.alias).toBe('La del sueldo');
+    expect(withDeposit.alias).toBe('La del salario');
 
     await as(cuenta)
       .post('/api/fixed-deposits/with-account', {

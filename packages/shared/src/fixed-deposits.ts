@@ -129,3 +129,12 @@ export const todayInBuenosAires = (now: Date = new Date()) =>
     month: '2-digit',
     day: '2-digit',
   }).format(now);
+
+/** Lo que vuelve a la cuenta cuando vence un plazo fijo vigente: capital más todo el interés. */
+export interface FixedDepositMaturity {
+  label: string | null;
+  accountId: string;
+  currency: Currency;
+  maturityDate: string;
+  amount: string;
+}

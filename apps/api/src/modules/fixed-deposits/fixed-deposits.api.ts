@@ -8,12 +8,13 @@ import {
   createFixedDepositSchema,
   type FixedDeposit,
   type FixedDepositImportPreview,
+  type FixedDepositMaturity,
   type FixedDepositImportRow,
   fixedDepositImportFieldsSchema,
   type SettleFixedDepositInput,
   settleFixedDepositSchema,
 } from '@monetro/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, gte, isNull, lte } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import readXlsxFile from 'read-excel-file/node';
 import { v7 as uuidv7 } from 'uuid';
@@ -121,6 +122,35 @@ export class FixedDepositsApi {
           value: valueAt({ ...row, asOf }, ctx.includeAccruedInterest).toFixed(4),
         })),
     );
+  }
+
+  /** Plazos sin cobrar que vencen entre dos fechas (AAAA-MM-DD), con capital más interés total. */
+  async maturities(userId: string, from: string, to: string): Promise<FixedDepositMaturity[]> {
+    const [rows, ctx] = await Promise.all([
+      this.db
+        .select()
+        .from(fixedDeposits)
+        .where(
+          and(
+            eq(fixedDeposits.userId, userId),
+            isNull(fixedDeposits.deletedAt),
+            isNull(fixedDeposits.settledAt),
+            gte(fixedDeposits.maturityDate, from),
+            lte(fixedDeposits.maturityDate, to),
+          ),
+        )
+        .orderBy(fixedDeposits.maturityDate),
+      this.context(userId),
+    ]);
+    return rows
+      .filter((row) => ctx.accounts.has(row.accountId))
+      .map((row) => ({
+        label: row.label,
+        accountId: row.accountId,
+        currency: row.currency,
+        maturityDate: row.maturityDate,
+        amount: valueAt({ ...row, asOf: row.maturityDate }, true).toFixed(4),
+      }));
   }
 
   async create(userId: string, input: CreateFixedDepositInput): Promise<FixedDeposit> {

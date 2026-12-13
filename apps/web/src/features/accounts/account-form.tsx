@@ -145,7 +145,7 @@ export function AccountForm({
         <div className="grid grid-cols-2 items-start gap-4">
           <FormField
             label="Alias (opcional)"
-            placeholder="La del sueldo"
+            placeholder="La del salario"
             error={errors.alias?.message}
             {...form.register('alias', {
               setValueAs: (v: string | null | undefined) => v?.trim() || null,
