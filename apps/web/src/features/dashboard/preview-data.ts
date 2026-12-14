@@ -6,6 +6,7 @@ import type {
   TransactionListItem,
   TransactionPage,
   CategoryInflationData,
+  RealSalaryData,
   YearlyData,
 } from '@monetro/shared';
 import { QueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import {
   categoriesQuery,
   transactionsQuery,
   categoryInflationQuery,
+  realSalaryQuery,
   yearlyDataQuery,
 } from '@/lib/queries';
 import type { CardContext } from './cards';
@@ -221,6 +223,40 @@ function sampleYear(currency: CardContext['currency'], year: number): YearlyData
   };
 }
 
+function sampleSalary(year: number): RealSalaryData {
+  let factor = 1;
+  let dollar = 1000;
+  const months = Array.from({ length: 12 }, (_, i) => {
+    if (i > 0) {
+      factor *= 1.02;
+      dollar *= 1.015;
+    }
+    const ars = 2000000 * (1 + wave(i, 5) * 0.08) * (1 + i * 0.025);
+    return {
+      month: `${year}-${String(i + 1).padStart(2, '0')}`,
+      ars: money(ars),
+      usd: money(ars / dollar),
+      withInflation: money(2000000 * factor),
+    };
+  });
+  return {
+    year,
+    firstYear: year - 1,
+    categoryId: 'sample-cat-0',
+    lastIpcMonth: `${year}-12`,
+    months,
+    totalArs: money(months.reduce((s, m) => s + Number(m.ars), 0)),
+    totalUsd: money(months.reduce((s, m) => s + Number(m.usd), 0)),
+    summary: {
+      from: `${year}-01`,
+      to: `${year}-12`,
+      arsPct: '33.0',
+      usdPct: '17.0',
+      inflationPct: '24.3',
+    },
+  };
+}
+
 function sampleInflation(currency: CardContext['currency'], year: number): CategoryInflationData {
   let factor = 1;
   const months = Array.from({ length: 12 }, (_, i) => {
@@ -279,6 +315,10 @@ export function samplePreviewClient(ctx: CardContext) {
   client.setQueryData(
     categoryInflationQuery({ currency: ctx.currency, year, categoryId: undefined }).queryKey,
     sampleInflation(ctx.currency, year),
+  );
+  client.setQueryData(
+    realSalaryQuery({ year, categoryId: undefined }).queryKey,
+    sampleSalary(year),
   );
   const range = cardSpendingRange(ctx);
   client.setQueryData(

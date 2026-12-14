@@ -1,5 +1,6 @@
 import {
   DASHBOARD_CARDS,
+  isDashboardCardEnabled,
   DASHBOARD_GROUPS,
   type DashboardCardKey,
   type DashboardGroup,
@@ -59,7 +60,7 @@ export function AddCardDialog({
   added: DashboardCardKey[];
   onAdd: (key: DashboardCardKey, bare: boolean) => void;
 }) {
-  const keys = Object.keys(DASHBOARD_CARDS) as DashboardCardKey[];
+  const keys = (Object.keys(DASHBOARD_CARDS) as DashboardCardKey[]).filter(isDashboardCardEnabled);
   const [selected, setSelected] = useState<DashboardCardKey>(keys[0]!);
   // Con o sin la card gris alrededor; se aplica a la card que se agrega.
   const [bare, setBare] = useState(false);

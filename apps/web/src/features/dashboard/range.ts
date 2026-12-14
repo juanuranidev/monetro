@@ -1,4 +1,4 @@
-import { shiftMonth, todayInput } from '@/lib/format';
+import { formatMonth, shiftMonth, todayInput } from '@/lib/format';
 
 export const RANGE_PRESETS = [
   { value: 'month', label: 'Este mes' },
@@ -15,7 +15,7 @@ export interface DateRange {
   to: string;
 }
 
-const lastDay = (month: string) => {
+export const lastDay = (month: string) => {
   const [y, m] = month.split('-').map(Number) as [number, number];
   return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
 };
@@ -66,4 +66,24 @@ export function cardSpendingRange({ from, to }: DateRange): { from: string; to: 
   const sixBack = shiftMonth(end, -5);
   const start = from.slice(0, 7);
   return { from: start < sixBack ? start : sixBack, to: end };
+}
+
+/** Si el rango son meses enteros, devuelve el primero y el último ("AAAA-MM"); si no, null. */
+export function wholeMonths({ from, to }: DateRange) {
+  const last = to.slice(0, 7);
+  return from.slice(8) === '01' && to === lastDay(last) ? { first: from.slice(0, 7), last } : null;
+}
+
+const shortMonth = (month: string) => formatMonth(month).split(' ')[0]!.slice(0, 3);
+
+/** Texto corto del período elegido: "Diciembre 2026", "Ene – Nov 2026" o las fechas sueltas. */
+export function rangeLabel(range: DateRange) {
+  const months = wholeMonths(range);
+  if (!months)
+    return `${range.from.split('-').reverse().join('/')} – ${range.to.split('-').reverse().join('/')}`;
+  if (months.first === months.last) return formatMonth(months.first);
+  const [y1, y2] = [months.first.slice(0, 4), months.last.slice(0, 4)];
+  return y1 === y2
+    ? `${shortMonth(months.first)} – ${shortMonth(months.last)} ${y1}`
+    : `${shortMonth(months.first)} ${y1} – ${shortMonth(months.last)} ${y2}`;
 }

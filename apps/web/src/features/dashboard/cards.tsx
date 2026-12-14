@@ -24,6 +24,7 @@ import {
   BarChart,
   Cell,
   CartesianGrid,
+  ComposedChart,
   Line,
   LineChart,
   Pie,
@@ -62,7 +63,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useOpenDialog } from '@/features/dialogs/dialogs';
-import { formatMoney, formatShortDate, shiftMonth } from '@/lib/format';
+import { formatMonth, formatMoney, formatShortDate, shiftMonth } from '@/lib/format';
 import { GrowBar, useChartEntrance } from '@/lib/chart-motion';
 import {
   cardSpendingQuery,
@@ -70,6 +71,7 @@ import {
   categoriesQuery,
   transactionsQuery,
   categoryInflationQuery,
+  realSalaryQuery,
   yearlyDataQuery,
   settingsQuery,
 } from '@/lib/queries';
@@ -191,8 +193,10 @@ function KpiTile({
     <div
       className={cn(
         'h-full rounded-lg px-4 py-3 transition-colors @max-lg:px-2',
-        selected && 'bg-raised ring-1 ring-border ring-inset',
-        onSelect && !selected && 'group-hover:bg-muted/60',
+        'relative',
+        selected &&
+          'bg-raised ring-1 ring-border ring-inset after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground/70',
+        onSelect && !selected && 'group-hover:bg-muted/60 group-hover:text-foreground',
       )}
     >
       <StatBlock
@@ -205,7 +209,7 @@ function KpiTile({
       />
     </div>
   );
-  const cell = 'group border-r p-2 text-left last:border-r-0';
+  const cell = 'group cursor-pointer border-r p-2 text-left last:border-r-0';
   return onSelect ? (
     <button
       type="button"
@@ -226,26 +230,36 @@ function KpiTile({
   );
 }
 
+type SummaryMetric = TransactionType | 'net';
+const METRIC_TITLE: Record<SummaryMetric, string> = {
+  income: 'Ingresos',
+  expense: 'Gastos',
+  net: 'Neto',
+};
+
 function Summary({ data, currency, vs }: CardContext) {
-  const [metric, setMetric] = useState<TransactionType>('expense');
+  const [metric, setMetric] = useState<SummaryMetric>('income');
   const chartMotion = useChartEntrance(!!data);
   if (!data) return <Loading />;
   const t = data.totals;
   const income = Number(t.income);
   const expense = Number(t.expense);
   const fmt = (n: number) => formatMoney(String(n), currency);
-  const series = data.days.reduce<{ date: string; actual: number; anterior: number }[]>(
-    (rows, d, i) => {
-      const last = rows.at(-1);
-      rows.push({
-        date: d.date,
-        actual: (last?.actual ?? 0) + Number(d[metric]),
-        anterior: (last?.anterior ?? 0) + Number(data.prevDays[i]?.[metric] ?? 0),
-      });
-      return rows;
-    },
-    [],
-  );
+  const value = (d?: { income: string; expense: string }) =>
+    d ? (metric === 'net' ? Number(d.income) - Number(d.expense) : Number(d[metric])) : 0;
+  const series = data.days.reduce<
+    { day: number; date: string; prevDate: string; actual: number; anterior: number }[]
+  >((rows, d, i) => {
+    const last = rows.at(-1);
+    rows.push({
+      day: i + 1,
+      date: d.date,
+      prevDate: data.prevDays[i]?.date ?? '',
+      actual: (last?.actual ?? 0) + value(d),
+      anterior: (last?.anterior ?? 0) + value(data.prevDays[i]),
+    });
+    return rows;
+  }, []);
   const config = {
     actual: {
       label: 'Este período',
@@ -253,10 +267,56 @@ function Summary({ data, currency, vs }: CardContext) {
     },
     anterior: { label: 'Período anterior', color: 'var(--chart-2)' },
   } satisfies ChartConfig;
+  // El período anterior puede caer en otro año: ahí la fecha lleva el año, para no confundirlo.
+  const yearOf = series[0]?.date.slice(0, 4);
+  const dayText = (d: string) =>
+    d.slice(0, 4) === yearOf ? dateLabel(d) : `${dateLabel(d)}/${d.slice(2, 4)}`;
+  const span = (first?: string, last?: string) =>
+    first && last ? `${dayText(first)} – ${dayText(last)}` : '';
+  const actualSpan = span(series[0]?.date, series.at(-1)?.date);
+  const prevSpan = span(series[0]?.prevDate, series.at(-1)?.prevDate);
+  // Cada fila del tooltip lleva el trazo de su línea (continuo o punteado) y la fecha que representa.
+  const tooltip = (
+    <ChartTooltipContent
+      hideIndicator
+      labelFormatter={(_, p) => `Día ${p?.[0]?.payload?.day ?? ''} del período`}
+      formatter={(v, name, item) => {
+        const key = name as 'actual' | 'anterior';
+        const date = key === 'actual' ? item.payload.date : item.payload.prevDate;
+        return (
+          <span className="flex w-full items-center gap-2">
+            <span
+              aria-hidden
+              className="w-4 shrink-0 border-t-2"
+              style={{
+                borderColor: config[key].color,
+                borderStyle: key === 'anterior' ? 'dashed' : 'solid',
+              }}
+            />
+            <span className="text-muted-foreground">
+              {config[key].label} · {date && dayText(date)}
+            </span>
+            <span className="ml-auto font-medium tabular-nums">
+              {formatMoney(String(v), currency)}
+            </span>
+          </span>
+        );
+      }}
+    />
+  );
 
   return (
     <Card className="@container size-full min-h-0 gap-0 py-0">
       <div className="grid grid-cols-3 border-b">
+        <KpiTile
+          label="Ingresos"
+          selected={metric === 'income'}
+          onSelect={() => setMetric('income')}
+          amount={income}
+          currency={currency}
+          delta={<Delta current={income} previous={Number(t.prevIncome)} vs={vs} format={fmt} />}
+          hint="Ingresos confirmados del período, contra el mismo tramo del período anterior. Tocá para ver su evolución."
+        />
         <KpiTile
           label="Gastos"
           selected={metric === 'expense'}
@@ -266,19 +326,12 @@ function Summary({ data, currency, vs }: CardContext) {
           delta={
             <Delta current={expense} previous={Number(t.prevExpense)} vs={vs} invert format={fmt} />
           }
-          hint="Gastos confirmados del período, contra el mismo tramo del período anterior."
-        />
-        <KpiTile
-          label="Ingresos"
-          selected={metric === 'income'}
-          onSelect={() => setMetric('income')}
-          amount={income}
-          currency={currency}
-          delta={<Delta current={income} previous={Number(t.prevIncome)} vs={vs} format={fmt} />}
-          hint="Ingresos confirmados del período, contra el mismo tramo del período anterior."
+          hint="Gastos confirmados del período, contra el mismo tramo del período anterior. Tocá para ver su evolución."
         />
         <KpiTile
           label="Neto"
+          selected={metric === 'net'}
+          onSelect={() => setMetric('net')}
           amount={income - expense}
           currency={currency}
           signed
@@ -290,10 +343,29 @@ function Summary({ data, currency, vs }: CardContext) {
               format={fmt}
             />
           }
-          hint="Ingresos menos gastos del período."
+          hint="Ingresos menos gastos del período. Tocá para ver su evolución."
         />
       </div>
-      <div className="min-h-0 flex-1 p-4 pt-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-3 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">{METRIC_TITLE[metric]} acumulados</span>
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="w-4 border-t-2"
+            style={{ borderColor: config.actual.color }}
+          />
+          Este período{actualSpan && ` (${actualSpan})`}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="w-4 border-t-2 border-dashed"
+            style={{ borderColor: config.anterior.color }}
+          />
+          Período anterior{prevSpan && ` (${prevSpan})`}
+        </span>
+      </div>
+      <div className="min-h-0 flex-1 p-4 pt-2">
         <ChartContainer config={config} className="aspect-auto h-full w-full">
           <AreaChart data={series} margin={{ left: 4, right: 4, top: 8 }}>
             <defs>
@@ -307,7 +379,8 @@ function Summary({ data, currency, vs }: CardContext) {
             <YAxis {...yAxisProps} />
             <ChartTooltip
               cursor={{ strokeDasharray: '3 3' }}
-              content={moneyTooltip(config, currency)}
+              content={tooltip}
+              itemSorter={(item) => (item.dataKey === 'actual' ? 0 : 1)}
             />
             <Line
               dataKey="anterior"
@@ -559,7 +632,6 @@ function BalanceHistory({ data, currency }: CardContext) {
         <Empty>—</Empty>
       </CardFrame>
     );
-  const first = points[0]!.balance;
   const last = points.at(-1)!.balance;
   const config = { balance: { label: 'Saldo', color: 'var(--chart-1)' } } satisfies ChartConfig;
   return (
@@ -568,12 +640,6 @@ function BalanceHistory({ data, currency }: CardContext) {
         <span className="text-figure">
           <Money amount={last} currency={currency} />
         </span>
-        <Delta
-          current={last}
-          previous={first}
-          vs="vs inicio"
-          format={(n) => formatMoney(String(n), currency)}
-        />
       </div>
       <ChartArea>
         <ChartContainer config={config} className="aspect-auto h-full w-full">
@@ -1048,7 +1114,7 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
   const rest = sum(rows.slice(5));
   if (rest > 0)
     slices.push({
-      name: 'Otras',
+      name: `Otras (${rows.length - 5})`,
       category: null,
       amount: rest,
       fill: 'var(--muted-foreground)',
@@ -1069,8 +1135,8 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
       {rows.length === 0 ? (
         <Empty>Sin {type === 'income' ? 'ingresos' : 'gastos'}</Empty>
       ) : (
-        <>
-          <ChartArea>
+        <div className="flex min-h-0 flex-1 flex-col gap-3 @md:flex-row">
+          <div className="min-h-32 flex-1 @md:basis-1/2">
             <ChartContainer config={config} className="aspect-auto h-full w-full">
               <PieChart>
                 <ChartTooltip
@@ -1079,7 +1145,9 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
                     <ChartTooltipContent
                       hideLabel
                       nameKey="name"
-                      formatter={(value) => formatMoney(String(value), currency)}
+                      formatter={(value) =>
+                        `${formatMoney(String(value), currency)} · ${Math.round((100 * Number(value)) / (total || 1))}%`
+                      }
                     />
                   }
                 />
@@ -1098,22 +1166,28 @@ function Donut({ type, ctx }: { type: TransactionType; ctx: CardContext }) {
                 </Pie>
               </PieChart>
             </ChartContainer>
-          </ChartArea>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {slices.map((s, i) => (
-              <span key={i} className="truncate">
-                {s.category ? (
-                  <CategoryIcon
-                    category={s.category}
-                    className="mr-1 inline size-3.5 align-[-2px]"
-                  />
-                ) : null}
-                {s.name}{' '}
-                <span className="tabular-nums">{Math.round((100 * s.amount) / (total || 1))}%</span>
-              </span>
-            ))}
           </div>
-        </>
+          {/* Leyenda: el color de cada porción, su categoría, el monto y el porcentaje. */}
+          <ul className="grid min-w-0 content-center gap-1.5 text-xs @md:basis-1/2 @md:self-center">
+            {slices.map((s, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-sm"
+                  style={{ background: s.fill, opacity: s.opacity }}
+                />
+                {s.category && <CategoryIcon category={s.category} className="size-3.5 shrink-0" />}
+                <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {formatMoney(String(s.amount), currency)}
+                </span>
+                <span className="w-9 text-right font-medium tabular-nums">
+                  {Math.round((100 * s.amount) / (total || 1))}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </CardFrame>
   );
@@ -1395,6 +1469,36 @@ function MonthlyTable({ ctx }: { ctx: CardContext }) {
   );
 }
 
+const monthName = (month: string) => formatMonth(month).split(' ')[0]!.toLowerCase();
+
+/** Cuánto creció (o cayó) un valor desde el primer mes del año: porcentaje claro y el detalle en el tooltip. */
+function GrowthSince({
+  from,
+  to,
+  currency,
+}: {
+  from: { month: string; amount: number };
+  to: { month: string; amount: number };
+  currency: Currency;
+}) {
+  if (!from.amount || from.month === to.month) return null;
+  const pct = Math.round(((to.amount - from.amount) / from.amount) * 100);
+  const sign = pct > 0 ? '+' : pct < 0 ? '−' : '';
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap tabular-nums"
+      title={`${monthName(from.month)}: ${formatMoney(String(from.amount), currency)} → ${monthName(to.month)}: ${formatMoney(String(to.amount), currency)}`}
+    >
+      <span className={cn('font-medium', pct >= 0 ? 'text-positive' : 'text-negative')}>
+        {`${sign}${Math.abs(pct)}%`}
+      </span>
+      <span className="text-muted-foreground">
+        {pct === 0 ? 'igual que' : 'respecto de'} {monthName(from.month)}
+      </span>
+    </span>
+  );
+}
+
 function CapitalEvolution({ ctx }: { ctx: CardContext }) {
   const { currency } = ctx;
   const { year, setYear, data } = useYear(ctx);
@@ -1428,11 +1532,10 @@ function CapitalEvolution({ ctx }: { ctx: CardContext }) {
         <span className="text-figure">
           <Money amount={last.balance} currency={currency} />
         </span>
-        <Delta
-          current={last.balance}
-          previous={first.balance}
-          vs={`vs ${first.label}`}
-          format={(n) => formatMoney(String(n), currency)}
+        <GrowthSince
+          from={{ month: data.months[0]!.month, amount: first.balance }}
+          to={{ month: data.months.at(-1)!.month, amount: last.balance }}
+          currency={currency}
         />
       </div>
       <ChartArea>
@@ -1731,16 +1834,52 @@ function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
   const { summary } = data;
   const pct = (v: string) => `${Number(v) > 0 ? '+' : ''}${v.replace('.', ',')} %`;
   const lastIpc = data.lastIpcMonth ? monthShort(data.lastIpcMonth) : null;
+  // Lo que pagaste el último mes comparado contra lo que habría costado siguiendo la inflación.
+  const end = summary ? data.months.find((m) => m.month === summary.to) : undefined;
+  const paidEnd = end?.paid == null ? null : Number(end.paid);
+  const inflationEnd = end?.withInflation == null ? null : Number(end.withInflation);
+  const gap = paidEnd !== null && inflationEnd ? (paidEnd / inflationEnd - 1) * 100 : null;
+  const gapRounded = gap === null ? 0 : Math.round(gap);
+  // Pagar más de lo que sube la inflación es malo (rosa); pagar menos, bueno (esmeralda).
+  const tone = gapRounded > 0 ? 'text-negative' : gapRounded < 0 ? 'text-positive' : '';
   return (
     <CardFrame title={title}>
       {action}
-      <div className="grid gap-1">
-        {summary ? (
+      <div className="grid gap-2">
+        {summary && gap !== null ? (
           <>
-            <span className="text-figure">{pct(summary.paidPct)}</span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className={cn('text-figure', tone)}>
+                {gapRounded > 0 ? '+' : gapRounded < 0 ? '−' : ''}
+                {Math.abs(gapRounded)} %
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {gapRounded === 0
+                  ? 'igual que lo que subió la inflación'
+                  : gapRounded > 0
+                    ? 'más que lo que subió la inflación'
+                    : 'menos que lo que subió la inflación'}
+              </span>
+            </div>
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="grid gap-0.5">
+                <dt className="text-xs text-muted-foreground">
+                  Pagaste en {monthLabel(summary.to)}
+                </dt>
+                <dd className="text-sm font-medium">
+                  <Money amount={paidEnd!} currency={currency} />
+                </dd>
+              </div>
+              <div className="grid gap-0.5">
+                <dt className="text-xs text-muted-foreground">Con la inflación pagarías</dt>
+                <dd className="text-sm font-medium">
+                  <Money amount={inflationEnd!} currency={currency} />
+                </dd>
+              </div>
+            </dl>
             <span className="text-xs text-muted-foreground">
-              {monthLabel(summary.from)} a {monthLabel(summary.to)}: con la inflación habría sido{' '}
-              {pct(summary.inflationPct)}
+              {monthLabel(summary.from)} a {monthLabel(summary.to)}: tu gasto {pct(summary.paidPct)}
+              , la inflación {pct(summary.inflationPct)}.
             </span>
           </>
         ) : (
@@ -1790,6 +1929,256 @@ function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
           </LineChart>
         </ChartContainer>
       </ChartArea>
+    </CardFrame>
+  );
+}
+
+// --- Salario real: pesos y dólares del día de cobro contra la inflación
+
+const SALARY_CATEGORY_KEY = 'monetro:real-salary';
+
+/** Diferencia en puntos porcentuales entre dos variaciones; null si falta alguna. */
+const pointsOver = (a: string | undefined, b: string | null | undefined) =>
+  a === undefined || b == null ? null : Number(a) - Number(b);
+
+function SalaryVerdict({
+  label,
+  hint,
+  points,
+  detail,
+  unit = 'puntos',
+}: {
+  label: string;
+  hint: string;
+  points: number | null;
+  detail?: string;
+  unit?: string;
+}) {
+  return (
+    <div className="grid gap-0.5" title={hint}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          'text-lg font-medium tabular-nums',
+          points === null
+            ? 'text-muted-foreground'
+            : points >= 0
+              ? 'text-positive'
+              : 'text-negative',
+        )}
+      >
+        {points === null
+          ? '—'
+          : `${points > 0 ? '+' : ''}${points.toFixed(1).replace('.', ',')} ${unit}`}
+      </span>
+      {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
+    </div>
+  );
+}
+
+function RealSalary({ ctx }: { ctx: CardContext }) {
+  const title = DASHBOARD_CARDS.real_salary.title;
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  const [saved, setSaved] = useState(() => localStorage.getItem(SALARY_CATEGORY_KEY) ?? undefined);
+  // Una categoría borrada se ignora.
+  const pick =
+    saved && categories.length > 0 && !categories.some((c) => c.id === saved) ? undefined : saved;
+  const choose = (id: string | undefined) => {
+    setSaved(id);
+    if (id) localStorage.setItem(SALARY_CATEGORY_KEY, id);
+    else localStorage.removeItem(SALARY_CATEGORY_KEY);
+  };
+  const [year, setYear] = useState(() => Number(ctx.to.slice(0, 4)));
+  const { data } = useQuery(realSalaryQuery({ year, categoryId: pick }));
+  const selected = pick ?? data?.categoryId ?? undefined;
+  const action = (
+    <div className="flex flex-wrap gap-1.5">
+      {categories.length > 0 && (
+        <CategoryCombobox value={selected} onSelect={(id) => choose(id ?? undefined)} align="end">
+          <Button
+            variant="outline"
+            size="sm"
+            role="combobox"
+            aria-label="Categoría"
+            className="max-w-44 font-normal"
+          >
+            <CategoryValue id={selected} placeholder="Categoría" />
+          </Button>
+        </CategoryCombobox>
+      )}
+      <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
+    </div>
+  );
+  const chartMotion = useChartEntrance(!!data);
+  if (!data)
+    return (
+      <CardFrame title={title}>
+        {action}
+        <Loading variant="bars" />
+      </CardFrame>
+    );
+  if (!data.categoryId)
+    return (
+      <CardFrame title={title}>
+        {action}
+        <Empty>Elegí la categoría de tu salario</Empty>
+      </CardFrame>
+    );
+  const paid = data.months.filter((m) => m.ars !== null);
+  if (paid.length === 0)
+    return (
+      <CardFrame title={title}>
+        {action}
+        <Empty>Sin cobros en esta categoría este año</Empty>
+      </CardFrame>
+    );
+
+  const points = data.months.map((m) => ({
+    label: monthLabel(m.month),
+    ars: m.ars === null ? null : Number(m.ars),
+    usd: m.usd === null ? null : Number(m.usd),
+    inflation: m.withInflation === null ? null : Number(m.withInflation),
+  }));
+  const config = {
+    ars: { label: 'Cobraste', color: 'var(--chart-3)' },
+    inflation: { label: 'Para seguir a la inflación', color: 'var(--chart-2)' },
+  } satisfies ChartConfig;
+  const { summary } = data;
+  const lastIpc = data.lastIpcMonth ? monthLabel(data.lastIpcMonth) : null;
+  const usdCount = paid.filter((m) => m.usd !== null).length;
+  const avgArs = formatMoney(String(Number(data.totalArs) / paid.length), 'ARS');
+  const avgUsd = usdCount > 0 ? formatMoney(String(Number(data.totalUsd) / usdCount), 'USD') : null;
+  const pctText = (v: string | null | undefined) =>
+    v == null ? '' : `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(1).replace('.', ',')} %`;
+  const span = summary ? `${monthLabel(summary.from)} a ${monthLabel(summary.to)}` : '';
+  return (
+    <CardFrame title={title}>
+      {action}
+      <div className="grid gap-3">
+        <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
+          <div className="grid gap-0.5" title="Suma de los cobros del año en pesos.">
+            <span className="text-xs text-muted-foreground">Cobrado en {data.year}</span>
+            <span className="text-lg font-medium tabular-nums">
+              {formatMoney(data.totalArs, 'ARS')}
+            </span>
+            <span className="text-xs text-muted-foreground">Promedio {avgArs} por mes</span>
+          </div>
+          <div
+            className="grid gap-0.5"
+            title="Cada cobro dividido por el dólar oficial (venta) del día en que lo cobraste."
+          >
+            <span className="text-xs text-muted-foreground">Equivale a</span>
+            <span className="text-lg font-medium tabular-nums">
+              {formatMoney(data.totalUsd, 'USD')}
+            </span>
+            {avgUsd && (
+              <span className="text-xs text-muted-foreground">Promedio {avgUsd} por mes</span>
+            )}
+          </div>
+          <SalaryVerdict
+            label="Contra la inflación"
+            hint="Cuánto subió tu salario en pesos menos cuánto subieron los precios, del primer al último mes con cobro e IPC publicado. Positivo: le ganaste a la inflación."
+            points={pointsOver(summary?.arsPct, summary?.inflationPct)}
+            detail={
+              summary
+                ? `Salario ${pctText(summary.arsPct)} · precios ${pctText(summary.inflationPct)}`
+                : undefined
+            }
+          />
+          <SalaryVerdict
+            label="Contra el dólar"
+            hint="Cuánto subió o bajó tu salario medido en dólares oficiales del día de cobro, del primer al último mes comparable."
+            points={summary?.usdPct == null ? null : Number(summary.usdPct)}
+            detail={summary?.usdPct == null ? undefined : `En dólares, ${span}`}
+            unit="%"
+          />
+        </div>
+        {!summary && (
+          <span className="text-xs text-muted-foreground">
+            Hacen falta dos meses con cobro y con IPC publicado para comparar
+            {lastIpc ? ` (IPC hasta ${lastIpc})` : ''}.
+          </span>
+        )}
+        <div className="flex gap-3 text-xs text-muted-foreground">
+          {Object.values(config).map((c) => (
+            <span key={c.label} className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full" style={{ background: c.color }} />
+              {c.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="grid min-h-0 flex-1 gap-3 @xl:grid-cols-[3fr_2fr]">
+        <div className="min-h-32">
+          <ChartContainer config={config} className="aspect-auto h-full w-full">
+            <ComposedChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis {...monthAxis} />
+              <YAxis {...yAxisProps} />
+              <ChartTooltip
+                cursor={{ strokeDasharray: '3 3' }}
+                content={
+                  <ChartTooltipContent
+                    formatter={(value, name, item) => (
+                      <span className="flex w-full justify-between gap-4">
+                        <span className="text-muted-foreground">
+                          {config[name as keyof typeof config]?.label}
+                        </span>
+                        <span className="font-medium tabular-nums">
+                          {formatMoney(String(value), 'ARS')}
+                          {name === 'ars' && item.payload.usd != null
+                            ? ` · ${formatMoney(String(item.payload.usd), 'USD')}`
+                            : ''}
+                        </span>
+                      </span>
+                    )}
+                  />
+                }
+              />
+              <Bar
+                dataKey="ars"
+                fill="var(--color-ars)"
+                fillOpacity={0.85}
+                radius={[3, 3, 0, 0]}
+                isAnimationActive={false}
+              />
+              <Line
+                {...chartMotion}
+                dataKey="inflation"
+                type="monotone"
+                stroke="var(--color-inflation)"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                dot={false}
+                connectNulls={false}
+              />
+            </ComposedChart>
+          </ChartContainer>
+        </div>
+        {/* Los sueldos registrados mes a mes, en pesos y en dólares del día de cobro. */}
+        <div className="max-h-44 overflow-y-auto text-xs @xl:max-h-none">
+          <table className="w-full tabular-nums">
+            <thead className="sticky top-0 bg-card text-muted-foreground">
+              <tr>
+                <th className="py-1 text-left font-normal">Mes</th>
+                <th className="py-1 text-right font-normal">Pesos</th>
+                <th className="py-1 text-right font-normal">Dólares</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paid.map((m) => (
+                <tr key={m.month} className="border-t">
+                  <td className="py-1 text-left">{monthLabel(m.month)}</td>
+                  <td className="py-1 text-right">{formatMoney(m.ars!, 'ARS')}</td>
+                  <td className="py-1 text-right text-muted-foreground">
+                    {m.usd === null ? '—' : formatMoney(m.usd, 'USD')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </CardFrame>
   );
 }
@@ -2102,6 +2491,8 @@ export function DashboardCard({ cardKey, ctx }: { cardKey: DashboardCardKey; ctx
       return <CapitalMonthly {...ctx} />;
     case 'category_evolution':
       return <CategoryEvolution ctx={ctx} />;
+    case 'real_salary':
+      return <RealSalary ctx={ctx} />;
     case 'category_vs_inflation':
       return <CategoryVsInflation ctx={ctx} />;
     case 'card_spending_by_month':

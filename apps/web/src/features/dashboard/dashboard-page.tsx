@@ -10,23 +10,24 @@ import {
   type DashboardCardKey,
   type DashboardLayout,
   DEFAULT_DASHBOARD_LAYOUT,
-  LABELS,
+  isDashboardCardEnabled,
 } from '@monetro/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { LayoutGrid, Pencil, Plus, RotateCcw, WalletCards } from '@/components/icons';
+import {
+  Check,
+  Filter,
+  LayoutGrid,
+  Pencil,
+  Plus,
+  RotateCcw,
+  WalletCards,
+} from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState, PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { api } from '@/lib/api';
 import {
   accountsQuery,
@@ -35,27 +36,41 @@ import {
   useApiMutation,
 } from '@/lib/queries';
 import { AddCardDialog } from './add-card-dialog';
+import { DashboardFilters } from './dashboard-filters';
 import { DashboardGrid } from './dashboard-grid';
 import {
   comparisonLabel,
   type DateRange,
   presetRange,
-  RANGE_PRESETS,
+  rangeLabel,
   type RangePreset,
 } from './range';
 import { PageTutorial } from '@/features/tutorial/page-tutorial';
+
+const VIEW_KEY = 'dashboard-currency';
+interface ViewOption {
+  value: string;
+  label: string;
+}
 
 export function DashboardPage() {
   const [preset, setPreset] = useState<RangePreset>('month');
   const [range, setRange] = useState<DateRange>(() => presetRange('month'));
   const [draft, setDraft] = useState<DashboardLayout | null>(null);
   const [adding, setAdding] = useState(false);
+  const [filtering, setFiltering] = useState(false);
 
   const { data: accounts = [], isPending: loadingAccounts } = useQuery(accountsQuery);
   const { data: saved } = useQuery(dashboardLayoutQuery);
-  // Una sección por moneda en la que el usuario tiene cuentas: cada valor en su moneda, sin convertir.
-  const present = CURRENCIES.filter((c) => accounts.some((a) => a.currency === c));
-  const currencies: Currency[] = present.length > 0 ? present : ['ARS'];
+  // Monedas de las cuentas que cuentan en el dashboard (las excluidas no).
+  const present = CURRENCIES.filter((c) =>
+    accounts.some((a) => a.currency === c && !a.excludeFromStats),
+  );
+  const options: ViewOption[] = present.map((c) => ({ value: c, label: c }));
+  const [stored, setStored] = useState(() => localStorage.getItem(VIEW_KEY));
+  const view = options.find((o) => o.value === stored) ?? options[0];
+  const currency = (view?.value ?? 'ARS') as Currency;
+  const { data } = useQuery(dashboardDataQuery({ currency, convert: 'false', ...range }));
   const save = useApiMutation(
     (layout: DashboardLayout) => api('/users/me/dashboard', { method: 'PUT', body: layout }),
     [['dashboard-layout']],
@@ -83,11 +98,12 @@ export function DashboardPage() {
   }
 
   const editing = draft !== null;
-  const layout = draft ?? saved;
+  // Las cards desactivadas se ocultan; siguen guardadas hasta que se reactiven.
+  const layout = (draft ?? saved)?.filter((c) => isDashboardCardEnabled(c.cardKey));
 
-  const pickPreset = (value: RangePreset) => {
-    setPreset(value);
-    if (value !== 'custom') setRange(presetRange(value));
+  const pickCurrency = (value: string) => {
+    localStorage.setItem(VIEW_KEY, value);
+    setStored(value);
   };
   const add = (key: DashboardCardKey, bare: boolean) => {
     const { w, h } = DASHBOARD_CARDS[key];
@@ -108,52 +124,53 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {layout && !editing && layout.length > 0 && (
-            <Button
-              variant="outline"
-              onClick={() => setDraft(saved ?? DEFAULT_DASHBOARD_LAYOUT)}
-              data-tutorial="dashboard-edit"
-              disabled={!saved}
-            >
-              <Pencil /> Editar dashboard
-            </Button>
+          <span className="mr-1 text-sm text-muted-foreground tabular-nums">
+            {rangeLabel(range)}
+            {options.length > 1 && ` · ${currency}`}
+          </span>
+          {/* Editar y filtros siempre a la vista; mientras se edita, el lápiz pasa a ser el tilde que guarda. */}
+          {layout && (layout.length > 0 || editing) && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {editing ? (
+                  <Button
+                    size="icon"
+                    aria-label="Guardar cambios"
+                    disabled={save.isPending}
+                    onClick={() => save.mutate(draft, { onSuccess: () => setDraft(null) })}
+                  >
+                    <Check />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Editar dashboard"
+                    onClick={() => setDraft(layout)}
+                    data-tutorial="dashboard-edit"
+                    disabled={!saved}
+                  >
+                    <Pencil />
+                  </Button>
+                )}
+              </TooltipTrigger>
+              <TooltipContent>{editing ? 'Guardar cambios' : 'Editar dashboard'}</TooltipContent>
+            </Tooltip>
           )}
-          {preset === 'custom' && (
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="date"
-                aria-label="Desde"
-                value={range.from}
-                max={range.to}
-                onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })}
-                className="w-36"
-              />
-              <Input
-                type="date"
-                aria-label="Hasta"
-                value={range.to}
-                min={range.from}
-                onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })}
-                className="w-36"
-              />
-            </div>
-          )}
-          <Select value={preset} onValueChange={(v) => pickPreset(v as RangePreset)}>
-            <SelectTrigger
-              data-tutorial="dashboard-period"
-              aria-label="Período"
-              className="h-9 w-44 rounded-lg"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {RANGE_PRESETS.map((p) => (
-                <SelectItem key={p.value} value={p.value}>
-                  {p.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Filtros"
+                data-tutorial="dashboard-period"
+                onClick={() => setFiltering(true)}
+              >
+                <Filter />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Filtros</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
@@ -172,18 +189,18 @@ export function DashboardPage() {
         />
       ) : (
         <div data-tutorial="dashboard-cards" className="grid grid-cols-[minmax(0,1fr)] gap-10">
-          {/* En edición se arma la disposición una sola vez; al guardar se ve en cada moneda. */}
-          {(editing ? currencies.slice(0, 1) : currencies).map((currency) => (
-            <CurrencySection
-              key={currency}
-              currency={currency}
-              titled={currencies.length > 1}
-              layout={layout}
-              editing={editing}
-              onChange={setDraft}
-              range={range}
-            />
-          ))}
+          <DashboardGrid
+            layout={layout}
+            editing={editing}
+            onChange={setDraft}
+            ctx={{
+              data,
+              currency,
+
+              vs: comparisonLabel(range),
+              ...range,
+            }}
+          />
         </div>
       )}
 
@@ -224,6 +241,18 @@ export function DashboardPage() {
         </>
       )}
 
+      <DashboardFilters
+        open={filtering}
+        onOpenChange={setFiltering}
+        value={{ preset, range, currency }}
+        currencies={options.map((o) => o.value)}
+        onApply={(next) => {
+          setPreset(next.preset);
+          setRange(next.range);
+          pickCurrency(next.currency);
+        }}
+      />
+
       <AddCardDialog
         open={adding}
         onOpenChange={setAdding}
@@ -231,39 +260,5 @@ export function DashboardPage() {
         onAdd={add}
       />
     </>
-  );
-}
-
-/** El dashboard de una moneda: sus datos sin convertir y la misma disposición de cards. */
-function CurrencySection({
-  currency,
-  titled,
-  layout,
-  editing,
-  onChange,
-  range,
-}: {
-  currency: Currency;
-  titled: boolean;
-  layout: DashboardLayout;
-  editing: boolean;
-  onChange: (layout: DashboardLayout) => void;
-  range: DateRange;
-}) {
-  const { data } = useQuery(dashboardDataQuery({ currency, convert: 'false', ...range }));
-  return (
-    <section className="grid min-w-0 gap-3">
-      {titled && (
-        <h2 className="text-sm font-medium text-muted-foreground">
-          {LABELS.currency[currency]} · {currency}
-        </h2>
-      )}
-      <DashboardGrid
-        layout={layout}
-        editing={editing}
-        onChange={onChange}
-        ctx={{ data, currency, vs: comparisonLabel(range), ...range }}
-      />
-    </section>
   );
 }
