@@ -36,14 +36,14 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       },
       {
         target: 'dashboard-period',
-        title: 'Período',
-        body: 'Elegí el rango que se analiza. Cada número se compara con el tramo anterior y la flecha muestra si subió o bajó. Si elegís un rango propio, aparecen las fechas Desde y Hasta.',
+        title: 'Filtros',
+        body: 'El ícono de filtros abre un panel para elegir el período (un atajo, uno o varios meses del año, o fechas exactas) y la moneda. Cada número se compara con el tramo anterior y la flecha muestra si subió o bajó.',
         example: 'Con "Este mes" ves si gastaste más o menos que el mes pasado.',
       },
       {
         target: 'dashboard-edit',
         title: 'Editar el dashboard',
-        body: 'Editar dashboard te deja mover, cambiar de tamaño, quitar o agregar cards. Restablecer vuelve al diseño inicial. Guardar cambios lo deja fijo y Cancelar descarta lo que moviste.',
+        body: 'El lápiz te deja mover, cambiar de tamaño, quitar o agregar cards. Restablecer vuelve al diseño inicial. Guardar cambios lo deja fijo y Cancelar descarta lo que moviste.',
         example: 'Arrastrá "Transacciones recientes" arriba de todo y tocá Guardar cambios.',
       },
     ],
@@ -97,7 +97,7 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
         target: 'accounts-new',
         title: 'Nueva cuenta',
         body: 'Creá una cuenta por banco, billetera o caja de efectivo. Podés ponerle alias y CBU: una transferencia desde otra de tus cuentas a ese CBU no suma en estadísticas. También podés agregar un plazo fijo en el mismo paso.',
-        example: 'Banco Santander con alias "La del sueldo" y saldo inicial de $900.000.',
+        example: 'Banco Santander con alias "La del salario" y saldo inicial de $900.000.',
       },
     ],
   },
@@ -286,6 +286,23 @@ export const TUTORIALS: Record<TutorialKey, TutorialContent> = {
       },
     ],
   },
+  'proyeccion-de-caja': {
+    screen: 'Proyección de caja',
+    steps: [
+      {
+        target: 'cash-assumptions',
+        title: 'Tus datos',
+        body: 'Elegí cuántos meses mirar, tu sueldo (por defecto, el promedio de tus cobros del año), los ingresos extra (aguinaldo, bono) y qué gastos fijos querés contar. Se guardan en este navegador.',
+        example: 'Sugerir aguinaldo agrega medio sueldo en junio y diciembre.',
+      },
+      {
+        target: 'cash-results',
+        title: 'Cuánta plata vas a tener',
+        body: 'El gráfico muestra tu plata día a día y la tabla, mes a mes. Tocá un mes para ver de dónde sale cada monto.',
+        example: 'Si aparece un aviso en rojo, ese día te quedás sin plata disponible.',
+      },
+    ],
+  },
   configuracion: {
     screen: 'Configuración',
     steps: [
@@ -350,6 +367,8 @@ export const TUTORIAL_INTROS: Record<TutorialKey, string> = {
   herramientas: 'Cálculos que no guardan nada: simulá una inversión sin tocar tus datos.',
   'interes-compuesto':
     'Simulá cuánto crece un capital con interés compuesto. Cambiá los datos y el resultado se recalcula al momento.',
+  'proyeccion-de-caja':
+    'Mirá cuánta plata vas a tener en los próximos meses con tu sueldo y tus gastos fijos.',
   configuracion:
     'Tu perfil, tus preferencias y tus integraciones bancarias. Cada cambio se guarda al confirmarlo.',
   santander:

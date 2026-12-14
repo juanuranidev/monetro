@@ -13,6 +13,7 @@ export const TUTORIAL_KEYS = [
   'reglas',
   'herramientas',
   'interes-compuesto',
+  'proyeccion-de-caja',
   'configuracion',
   'santander',
 ] as const;

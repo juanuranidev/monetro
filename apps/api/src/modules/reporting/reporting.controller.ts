@@ -2,9 +2,14 @@ import { Controller, Get, Query } from '@nestjs/common';
 import {
   type AccountBalance,
   type CardSpendingQuery,
+  type CashProjectionQuery,
+  cashProjectionQuerySchema,
   type CategoryInflationData,
   type CategoryInflationQuery,
   categoryInflationQuerySchema,
+  type RealSalaryData,
+  type RealSalaryQuery,
+  realSalaryQuerySchema,
   cardSpendingQuerySchema,
   type DashboardQuery,
   dashboardQuerySchema,
@@ -16,12 +21,15 @@ import { Decimal } from 'decimal.js';
 import { sql } from 'drizzle-orm';
 import { UserId } from '../../common/user-id.decorator.js';
 import { type Db, InjectDb } from '../../database/database.module.js';
-import { CurrenciesApi } from '../currencies/index.js';
+import { CurrenciesApi, ExchangeRatesApi } from '../currencies/index.js';
 import { FixedDepositsApi } from '../fixed-deposits/index.js';
+import { RecurringExpensesApi } from '../recurring-expenses/index.js';
+import { cashProjection } from './dashboard.cash-projection.js';
 import { followInflation, InflationApi } from '../inflation/index.js';
 import { categoriesUsage } from './categories-usage.js';
 import { capitalByMonth, fixedDepositsValueAt } from './dashboard.capital.js';
 import { cardSpending, dashboardData, yearlyData } from './dashboard.queries.js';
+import { realSalary } from './dashboard.salary.js';
 import { fixedDepositsForDashboard } from './dashboard.fixed-deposits.js';
 
 /** Solo lectura: consulta las tablas de los demás módulos con SQL directo. */
@@ -31,7 +39,9 @@ export class ReportingController {
     @InjectDb() private readonly db: Db,
     private readonly currencies: CurrenciesApi,
     private readonly fixedDeposits: FixedDepositsApi,
+    private readonly recurring: RecurringExpensesApi,
     private readonly inflation: InflationApi,
+    private readonly exchangeRates: ExchangeRatesApi,
   ) {}
 
   /**
@@ -55,6 +65,22 @@ export class ReportingController {
       group by a.id
     `);
     return rows satisfies AccountBalance[];
+  }
+
+  /** Saldo de hoy y proyección de caja por días y por mes, con lo ya comprometido y los supuestos pedidos. */
+  @Get('cash-projection')
+  cashProjection(
+    @UserId() userId: string,
+    @Query({ schema: cashProjectionQuerySchema }) query: CashProjectionQuery,
+  ) {
+    const rate = query.convert === 'true' ? this.currencies.dollarRate() : null;
+    return cashProjection(
+      this.db,
+      { recurring: this.recurring },
+      userId,
+      query,
+      rate?.sell ?? null,
+    );
   }
 
   /** Datos de todas las cards del dashboard, convertidos a la moneda pedida. */
@@ -157,5 +183,14 @@ export class ReportingController {
       months: points,
       summary,
     };
+  }
+
+  /** Cobros de una categoría por mes del año, en pesos y en dólares del día de cobro, contra el IPC. */
+  @Get('real-salary')
+  realSalary(
+    @UserId() userId: string,
+    @Query({ schema: realSalaryQuerySchema }) query: RealSalaryQuery,
+  ): Promise<RealSalaryData> {
+    return realSalary(this.db, this.exchangeRates, this.inflation.ipc(), userId, query);
   }
 }

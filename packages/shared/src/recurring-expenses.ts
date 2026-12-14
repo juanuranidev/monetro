@@ -181,3 +181,16 @@ export const KNOWN_SUBSCRIPTIONS = [
   { key: 'disney-plus', name: 'Disney+', matchHint: 'disney' },
 ] as const satisfies readonly { key: string; name: string; matchHint: string }[];
 export type KnownSubscription = (typeof KNOWN_SUBSCRIPTIONS)[number];
+
+/** Un vencimiento que todavía no se pagó, para proyectar la caja. */
+export interface RecurringUpcoming {
+  /** Id del gasto recurrente. */
+  id: string;
+  name: string;
+  /** AAAA-MM-DD. */
+  dueDate: string;
+  amount: string;
+  currency: Currency;
+  accountId: string;
+  creditCardId: string | null;
+}

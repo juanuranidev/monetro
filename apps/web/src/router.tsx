@@ -21,6 +21,7 @@ import { IntegrationsTab } from './features/settings/integrations-tab';
 import { IntegrationDetail } from './features/settings/integration-detail';
 import { TransactionsPage } from './features/transactions/transactions-page';
 import { CompoundInterestPage } from './features/tools/compound-interest-page';
+import { CashProjectionPage } from './features/tools/cash-projection-page';
 import { ToolsPage } from './features/tools/tools-page';
 import { LoginPage } from './features/auth/login-page';
 import { RegisterPage } from './features/auth/register-page';
@@ -112,6 +113,12 @@ const compoundInterestRoute = createRoute({
   component: CompoundInterestPage,
 });
 
+const cashProjectionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/tools/cash-projection',
+  component: CashProjectionPage,
+});
+
 const rulesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/rules',
@@ -179,6 +186,7 @@ const legacyRedirects = [
   { from: '/gastos-recurrentes', to: '/recurring-expenses' },
   { from: '/herramientas', to: '/tools' },
   { from: '/herramientas/interes-compuesto', to: '/tools/compound-interest' },
+  { from: '/herramientas/proyeccion-de-caja', to: '/tools/cash-projection' },
   { from: '/reglas', to: '/rules' },
   { from: '/configuracion', to: '/settings' },
   { from: '/categorias', to: '/categories' },
@@ -225,6 +233,7 @@ export function createAppRouter(queryClient: QueryClient) {
         recurringExpensesRoute,
         toolsRoute,
         compoundInterestRoute,
+        cashProjectionRoute,
         categoriesRoute,
         rulesRoute,
         settingsRoute.addChildren([integrationsRoute, integrationDetailRoute]),

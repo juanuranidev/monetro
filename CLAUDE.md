@@ -167,6 +167,13 @@ Desarrollo:
 - `GET /reporting/category-inflation` (card «Categoría vs inflación»): gasto de una categoría por mes del año elegido contra lo que habría costado siguiendo el IPC desde el primer mes con gasto. Meses sin gasto o sin IPC quedan en null. Solo pesos y gastos; no cuenta lo excluido (mismas reglas que la card anual de categoría).
 - El IPC se publica cerca del día 12 del mes siguiente, así que el último mes siempre queda sin comparar hasta entonces.
 
+## Proyección de caja
+
+- Herramienta en `/tools/cash-projection` (Herramientas), no una card. `GET /reporting/cash-projection` (`reporting/dashboard.cash-projection.ts` + `cash-projection.ts`, contrato en `@monetro/shared`): parte del saldo de hoy de las cuentas no excluidas y proyecta día a día y mes a mes hasta el fin del mes N (3, 6, 12 o 24).
+- Suma el sueldo (promedio de los ingresos ARS de categoría «Salario» del año, o el escrito; cae el día que suele cobrar y el mes en curso solo si todavía no pasó) y los extras por mes (solo Salario, Bono o Aguinaldo), y resta los recurrentes impagos que la persona deja tildados (`skipRecurring` excluye ids), los resúmenes de tarjeta con lo ya consumido y «otros gastos» (prorrateado el mes en curso). No adivina consumos futuros.
+- Primera versión sin plazos fijos: el saldo es solo el de las cuentas.
+- Los supuestos viven en `localStorage` de la web y viajan como query params; la API no guarda nada.
+
 ## Pendiente
 
 - Plantilla de Santander: ya lee consumos con tarjeta de crédito y anulaciones. Faltan las transferencias enviadas y recibidas (y débito, si llegan avisos): sumar sus `.eml` a `mail-ingestion/parsers/santander/fixtures/`, siempre sin datos personales (email, nombre, DNI, CBU, ids de seguimiento; los últimos 4 de la tarjeta se reemplazan por 4242).

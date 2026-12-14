@@ -8,6 +8,7 @@ import {
   type RecurringExpense,
   type RecurringOccurrence,
   type RecurringPaymentSuggestion,
+  type RecurringUpcoming,
   type RegisterRecurringPaymentInput,
   registerRecurringPaymentSchema,
   type UpdateRecurringExpenseInput,
@@ -142,6 +143,48 @@ export class RecurringExpensesApi {
     return rows
       .map((row) => this.toOccurrenceDto(row, names.get(row.recurringExpenseId) ?? '', paid))
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Vencimientos sin pagar entre dos fechas (AAAA-MM-DD), con el monto congelado si la ocurrencia ya
+   * existe. Los atrasados del mes de `from` salen con su fecha original; meses anteriores no se miran.
+   */
+  async upcoming(userId: string, from: string, to: string): Promise<RecurringUpcoming[]> {
+    const expenses = await this.activeRows(userId);
+    const periods: string[] = [];
+    for (let i = monthIndex(from.slice(0, 7)); i <= monthIndex(to.slice(0, 7)); i++) {
+      periods.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`);
+    }
+    if (expenses.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(recurringOccurrences)
+      .where(
+        and(eq(recurringOccurrences.userId, userId), inArray(recurringOccurrences.period, periods)),
+      );
+    const paid = await this.paidTransactions(userId, rows);
+    const byKey = new Map(rows.map((r) => [`${r.recurringExpenseId}|${r.period}`, r]));
+    return periods
+      .flatMap((period) =>
+        expenses.filter((e) => isActiveIn(e, period)).map((e) => ({ e, period })),
+      )
+      .flatMap(({ e, period }) => {
+        const row = byKey.get(`${e.id}|${period}`);
+        const dueDate = dueDateIn(period, e.dayOfMonth);
+        if (dueDate > to || (row?.transactionId && paid.has(row.transactionId))) return [];
+        return [
+          {
+            id: e.id,
+            name: e.name,
+            dueDate,
+            amount: row?.expectedAmount ?? e.amount,
+            currency: row?.currency ?? e.currency,
+            accountId: e.accountId,
+            creditCardId: e.creditCardId,
+          },
+        ];
+      })
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   }
 
   /** Crea el movimiento de pago (con la cuenta, tarjeta y categoría del gasto) y lo deja vinculado. */

@@ -222,6 +222,16 @@ export const DASHBOARD_CARDS = {
     minW: 4,
     minH: 6,
   },
+  real_salary: {
+    group: 'analysis',
+    title: 'Salario real',
+    description:
+      'Lo que cobraste cada mes en pesos y en dólares del día de cobro, contra la inflación y contra el dólar.',
+    w: 6,
+    h: 9,
+    minW: 4,
+    minH: 6,
+  },
   net_by_month: {
     group: 'annual',
     title: 'Neto mensual',
@@ -309,6 +319,19 @@ export function dashboardCardMaxH(key: DashboardCardKey): number {
   const meta = DASHBOARD_CARDS[key];
   return ('maxH' in meta ? meta.maxH : undefined) ?? DASHBOARD_MAX_H;
 }
+/**
+ * Cards que todavía no se ofrecen: faltan desarrollar los gastos con tarjeta. No aparecen en el
+ * catálogo ni en el tablero (un layout guardado que las tenga las oculta, sin perderlas). Para
+ * reactivarlas, quitalas de esta lista.
+ */
+export const DISABLED_DASHBOARD_CARDS: readonly DashboardCardKey[] = [
+  'cards_vs_limit',
+  'card_spending_by_month',
+  'card_spending_by_category',
+];
+export const isDashboardCardEnabled = (key: DashboardCardKey) =>
+  !DISABLED_DASHBOARD_CARDS.includes(key);
+
 export const DASHBOARD_CARD_KEYS = Object.keys(DASHBOARD_CARDS) as [
   DashboardCardKey,
   ...DashboardCardKey[],
@@ -345,8 +368,7 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = [
   { cardKey: 'income_by_category', x: 6, y: 15, w: 6, h: 8 },
   { cardKey: 'recent_transactions', x: 0, y: 23, w: 6, h: 8 },
   { cardKey: 'balance_history', x: 6, y: 23, w: 6, h: 8 },
-  { cardKey: 'cards_vs_limit', x: 0, y: 31, w: 6, h: 6 },
-  { cardKey: 'activity_heatmap', x: 6, y: 31, w: 6, h: 6 },
+  { cardKey: 'activity_heatmap', x: 0, y: 31, w: 12, h: 6 },
 ];
 
 // --- Datos anuales (GET /reporting/yearly)
@@ -415,6 +437,46 @@ export interface CategoryInflationData {
   months: CategoryInflationMonth[];
   /** Del primer mes con gasto al último con gasto e IPC. null si no hay dos meses para comparar. */
   summary: { from: string; to: string; paidPct: string; inflationPct: string } | null;
+}
+
+// --- Salario real (GET /reporting/real-salary)
+
+export const realSalaryQuerySchema = z.object({
+  year: z.coerce.number().int().min(1900).max(2100),
+  /** Sin categoría, la card usa la llamada «Salario». */
+  categoryId: z.uuid().optional(),
+});
+export type RealSalaryQuery = z.infer<typeof realSalaryQuerySchema>;
+
+export interface RealSalaryMonth {
+  /** "AAAA-MM" */
+  month: string;
+  /** Cobrado en pesos; null si no hubo cobro. */
+  ars: string | null;
+  /** Cada cobro dividido por la venta del dólar oficial de su día; null sin cobro o sin cotización. */
+  usd: string | null;
+  /** Lo que habría que cobrar para seguir a la inflación desde el primer mes con cobro; null sin IPC. */
+  withInflation: string | null;
+}
+
+export interface RealSalaryData {
+  year: number;
+  firstYear: number;
+  /** Categoría que se mide; null si no hay una «Salario» y el usuario no eligió otra. */
+  categoryId: string | null;
+  /** Último mes con IPC publicado ("AAAA-MM"). */
+  lastIpcMonth: string | null;
+  months: RealSalaryMonth[];
+  totalArs: string;
+  totalUsd: string;
+  /** Del primer mes con cobro al último con cobro e IPC. null si no hay dos meses para comparar. */
+  summary: {
+    from: string;
+    to: string;
+    arsPct: string;
+    usdPct: string | null;
+    inflationPct: string;
+  } | null;
 }
 
 // --- Gastos con tarjeta por meses (GET /reporting/card-spending)

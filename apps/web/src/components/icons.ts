@@ -111,6 +111,7 @@ export {
   IconBulb as Lightbulb,
   IconArrowsUpDown as ArrowUpDown,
   IconCalculator as Calculator,
+  IconTimeline as Timeline,
   IconSelector as ChevronsUpDown,
   IconFolderPlus as FolderPlus,
   IconLayoutDashboard as LayoutDashboard,

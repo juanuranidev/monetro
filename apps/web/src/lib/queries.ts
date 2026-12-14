@@ -1,4 +1,7 @@
 import type {
+  CashExtra,
+  CashProjection,
+  Currency,
   TransferSuggestion,
   Account,
   AccountBalance,
@@ -28,6 +31,8 @@ import type {
   CardSpendingQuery,
   CategoryInflationData,
   CategoryInflationQuery,
+  RealSalaryData,
+  RealSalaryQuery,
   YearlyData,
   YearlyQuery,
 } from '@monetro/shared';
@@ -265,5 +270,47 @@ export const categoryInflationQuery = (query: CategoryInflationQuery) =>
             .map(([k, v]) => [k, String(v)]),
         )}`,
       ),
+    placeholderData: (previous) => previous,
+  });
+
+export const realSalaryQuery = (query: RealSalaryQuery) =>
+  queryOptions({
+    queryKey: ['real-salary', query],
+    queryFn: () =>
+      api<RealSalaryData>(
+        `/reporting/real-salary?${new URLSearchParams(
+          Object.entries(query)
+            .filter(([, v]) => v !== undefined)
+            .map(([k, v]) => [k, String(v)]),
+        )}`,
+      ),
+    placeholderData: (previous) => previous,
+  });
+
+export interface CashProjectionParams {
+  currency: Currency;
+  months: number;
+  /** Vacío: el promedio de los sueldos del año. */
+  salary: string;
+  otherExpenses: string;
+  extras: CashExtra[];
+  /** Gastos recurrentes que no se descuentan. */
+  skipRecurring: string[];
+}
+
+export const cashProjectionQuery = (p: CashProjectionParams) =>
+  queryOptions({
+    queryKey: ['cash-projection', p],
+    queryFn: () => {
+      const params = new URLSearchParams({
+        currency: p.currency,
+        months: String(p.months),
+        otherExpenses: p.otherExpenses || '0',
+        extras: JSON.stringify(p.extras),
+        skipRecurring: p.skipRecurring.join(','),
+      });
+      if (p.salary) params.set('salary', p.salary);
+      return api<CashProjection>(`/reporting/cash-projection?${params}`);
+    },
     placeholderData: (previous) => previous,
   });
