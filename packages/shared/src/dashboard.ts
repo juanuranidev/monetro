@@ -228,9 +228,9 @@ export const DASHBOARD_CARDS = {
     description:
       'Lo que cobraste cada mes en pesos y en dólares del día de cobro, contra la inflación y contra el dólar.',
     w: 6,
-    h: 9,
+    h: 12,
     minW: 4,
-    minH: 6,
+    minH: 9,
   },
   net_by_month: {
     group: 'annual',

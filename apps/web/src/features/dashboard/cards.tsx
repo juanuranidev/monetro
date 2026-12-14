@@ -1254,12 +1254,27 @@ function useYear(ctx: CardContext, categoryId?: string) {
 }
 
 /** Tooltip de las cards por mes: la etiqueta ya es el mes. */
-function monthTooltip(config: ChartConfig, currency: Currency) {
+// Muestra, junto a cada nombre, el trazo de su línea (punteado si la serie es punteada).
+function LineKey({ color, dashed }: { color?: string; dashed?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className="w-4 shrink-0 border-t-2"
+      style={{ borderColor: color, borderTopStyle: dashed ? 'dashed' : 'solid' }}
+    />
+  );
+}
+
+function monthTooltip(config: ChartConfig, currency: Currency, dashed: string[] = []) {
   return (
     <ChartTooltipContent
-      formatter={(value, name) => (
-        <span className="flex w-full justify-between gap-4">
-          <span className="text-muted-foreground">{config[name as string]?.label}</span>
+      hideIndicator
+      formatter={(value, name, item) => (
+        <span className="flex w-full items-center justify-between gap-4">
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <LineKey color={item.color} dashed={dashed.includes(name as string)} />
+            {config[name as string]?.label}
+          </span>
           <span className="font-medium tabular-nums">
             {value == null ? '—' : formatMoney(String(value), currency)}
           </span>
@@ -1829,7 +1844,10 @@ function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
   }));
   const config = {
     paid: { label: 'Lo que pagaste', color: 'var(--chart-3)' },
-    withInflation: { label: 'Solo con la inflación', color: 'var(--chart-2)' },
+    withInflation: {
+      label: 'Con la inflación',
+      color: 'var(--chart-2)',
+    },
   } satisfies ChartConfig;
   const { summary } = data;
   const pct = (v: string) => `${Number(v) > 0 ? '+' : ''}${v.replace('.', ',')} %`;
@@ -1889,9 +1907,9 @@ function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
           </span>
         )}
         <div className="flex gap-3 text-xs text-muted-foreground">
-          {Object.values(config).map((c) => (
+          {Object.entries(config).map(([key, c]) => (
             <span key={c.label} className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full" style={{ background: c.color }} />
+              <LineKey color={c.color} dashed={key === 'withInflation'} />
               {c.label}
             </span>
           ))}
@@ -1905,7 +1923,7 @@ function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
             <YAxis {...yAxisProps} />
             <ChartTooltip
               cursor={{ strokeDasharray: '3 3' }}
-              content={monthTooltip(config, currency)}
+              content={monthTooltip(config, currency, ['withInflation'])}
             />
             <Line
               {...chartMotion}
@@ -1934,8 +1952,6 @@ function CategoryVsInflation({ ctx }: { ctx: CardContext }) {
 }
 
 // --- Salario real: pesos y dólares del día de cobro contra la inflación
-
-const SALARY_CATEGORY_KEY = 'monetro:real-salary';
 
 /** Diferencia en puntos porcentuales entre dos variaciones; null si falta alguna. */
 const pointsOver = (a: string | undefined, b: string | null | undefined) =>
@@ -1978,36 +1994,11 @@ function SalaryVerdict({
 
 function RealSalary({ ctx }: { ctx: CardContext }) {
   const title = DASHBOARD_CARDS.real_salary.title;
-  const { data: categories = [] } = useQuery(categoriesQuery);
-  const [saved, setSaved] = useState(() => localStorage.getItem(SALARY_CATEGORY_KEY) ?? undefined);
-  // Una categoría borrada se ignora.
-  const pick =
-    saved && categories.length > 0 && !categories.some((c) => c.id === saved) ? undefined : saved;
-  const choose = (id: string | undefined) => {
-    setSaved(id);
-    if (id) localStorage.setItem(SALARY_CATEGORY_KEY, id);
-    else localStorage.removeItem(SALARY_CATEGORY_KEY);
-  };
   const [year, setYear] = useState(() => Number(ctx.to.slice(0, 4)));
-  const { data } = useQuery(realSalaryQuery({ year, categoryId: pick }));
-  const selected = pick ?? data?.categoryId ?? undefined;
+  // Siempre la categoría de salario: solo se elige el año.
+  const { data } = useQuery(realSalaryQuery({ year }));
   const action = (
-    <div className="flex flex-wrap gap-1.5">
-      {categories.length > 0 && (
-        <CategoryCombobox value={selected} onSelect={(id) => choose(id ?? undefined)} align="end">
-          <Button
-            variant="outline"
-            size="sm"
-            role="combobox"
-            aria-label="Categoría"
-            className="max-w-44 font-normal"
-          >
-            <CategoryValue id={selected} placeholder="Categoría" />
-          </Button>
-        </CategoryCombobox>
-      )}
-      <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
-    </div>
+    <YearPicker value={year} options={yearOptions(data?.firstYear, year)} onChange={setYear} />
   );
   const chartMotion = useChartEntrance(!!data);
   if (!data)
@@ -2021,7 +2012,7 @@ function RealSalary({ ctx }: { ctx: CardContext }) {
     return (
       <CardFrame title={title}>
         {action}
-        <Empty>Elegí la categoría de tu salario</Empty>
+        <Empty>No hay una categoría de salario para calcular</Empty>
       </CardFrame>
     );
   const paid = data.months.filter((m) => m.ars !== null);
@@ -2033,15 +2024,30 @@ function RealSalary({ ctx }: { ctx: CardContext }) {
       </CardFrame>
     );
 
-  const points = data.months.map((m) => ({
-    label: monthLabel(m.month),
-    ars: m.ars === null ? null : Number(m.ars),
-    usd: m.usd === null ? null : Number(m.usd),
-    inflation: m.withInflation === null ? null : Number(m.withInflation),
-  }));
+  // Dólar implícito de cada mes: pesos cobrados / dólares equivalentes.
+  const rate = (m: { ars: string | null; usd: string | null }) =>
+    m.ars === null || m.usd === null || !Number(m.usd) ? null : Number(m.ars) / Number(m.usd);
+  const base = data.months.find((m) => rate(m) !== null);
+  const baseRate = base ? rate(base) : null;
+  const points = data.months.map((m) => {
+    const r = rate(m);
+    return {
+      label: monthLabel(m.month),
+      ars: m.ars === null ? null : Number(m.ars),
+      usd: m.usd === null ? null : Number(m.usd),
+      inflation: m.withInflation === null ? null : Number(m.withInflation),
+      // Lo que cobrarías si tu primer salario hubiera seguido al dólar.
+      dollar: base && baseRate && r ? (Number(base.ars) * r) / baseRate : null,
+      rate: r,
+    };
+  });
   const config = {
     ars: { label: 'Cobraste', color: 'var(--chart-3)' },
-    inflation: { label: 'Para seguir a la inflación', color: 'var(--chart-2)' },
+    dollar: { label: 'Con el dólar', color: 'var(--chart-1)' },
+    inflation: {
+      label: 'Con la inflación',
+      color: 'var(--chart-2)',
+    },
   } satisfies ChartConfig;
   const { summary } = data;
   const lastIpc = data.lastIpcMonth ? monthLabel(data.lastIpcMonth) : null;
@@ -2093,6 +2099,9 @@ function RealSalary({ ctx }: { ctx: CardContext }) {
             unit="%"
           />
         </div>
+        <span className="text-xs text-muted-foreground">
+          Solo cuenta lo que cargaste en la categoría Salario.
+        </span>
         {!summary && (
           <span className="text-xs text-muted-foreground">
             Hacen falta dos meses con cobro y con IPC publicado para comparar
@@ -2100,15 +2109,15 @@ function RealSalary({ ctx }: { ctx: CardContext }) {
           </span>
         )}
         <div className="flex gap-3 text-xs text-muted-foreground">
-          {Object.values(config).map((c) => (
+          {Object.entries(config).map(([key, c]) => (
             <span key={c.label} className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full" style={{ background: c.color }} />
+              <LineKey color={c.color} dashed={key === 'inflation' || key === 'dollar'} />
               {c.label}
             </span>
           ))}
         </div>
       </div>
-      <div className="grid min-h-0 flex-1 gap-3 @xl:grid-cols-[3fr_2fr]">
+      <div className="grid min-h-0 flex-1">
         <div className="min-h-32">
           <ChartContainer config={config} className="aspect-auto h-full w-full">
             <ComposedChart data={points} margin={{ left: 4, right: 4, top: 4 }}>
@@ -2119,19 +2128,38 @@ function RealSalary({ ctx }: { ctx: CardContext }) {
                 cursor={{ strokeDasharray: '3 3' }}
                 content={
                   <ChartTooltipContent
-                    formatter={(value, name, item) => (
-                      <span className="flex w-full justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          {config[name as keyof typeof config]?.label}
+                    hideIndicator
+                    formatter={(value, name, item) => {
+                      const dashed = name === 'inflation' || name === 'dollar';
+                      const ars = formatMoney(String(value), 'ARS');
+                      const usd =
+                        name === 'dollar'
+                          ? `US$ 1 = ${formatMoney(String(item.payload.rate ?? 0), 'ARS')}`
+                          : name === 'inflation' || item.payload.usd == null
+                            ? '----'
+                            : formatMoney(String(item.payload.usd), 'USD');
+                      return (
+                        // Columnas fijas: marca, nombre, pesos y dólares alineados en todas las filas.
+                        <span className="grid w-full grid-cols-[1rem_8.5rem_7rem_9.5rem] items-center gap-x-2 whitespace-nowrap">
+                          <span className="flex justify-center">
+                            {dashed ? (
+                              <LineKey color={item.color} dashed />
+                            ) : (
+                              <span
+                                aria-hidden
+                                className="h-2 w-4 rounded-sm"
+                                style={{ background: item.color }}
+                              />
+                            )}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {config[name as keyof typeof config]?.label}
+                          </span>
+                          <span className="text-right font-medium tabular-nums">{ars}</span>
+                          <span className="text-right font-medium tabular-nums">{usd}</span>
                         </span>
-                        <span className="font-medium tabular-nums">
-                          {formatMoney(String(value), 'ARS')}
-                          {name === 'ars' && item.payload.usd != null
-                            ? ` · ${formatMoney(String(item.payload.usd), 'USD')}`
-                            : ''}
-                        </span>
-                      </span>
-                    )}
+                      );
+                    }}
                   />
                 }
               />
@@ -2141,6 +2169,16 @@ function RealSalary({ ctx }: { ctx: CardContext }) {
                 fillOpacity={0.85}
                 radius={[3, 3, 0, 0]}
                 isAnimationActive={false}
+              />
+              <Line
+                {...chartMotion}
+                dataKey="dollar"
+                type="monotone"
+                stroke="var(--color-dollar)"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                dot={false}
+                connectNulls={false}
               />
               <Line
                 {...chartMotion}
@@ -2154,29 +2192,6 @@ function RealSalary({ ctx }: { ctx: CardContext }) {
               />
             </ComposedChart>
           </ChartContainer>
-        </div>
-        {/* Los sueldos registrados mes a mes, en pesos y en dólares del día de cobro. */}
-        <div className="max-h-44 overflow-y-auto text-xs @xl:max-h-none">
-          <table className="w-full tabular-nums">
-            <thead className="sticky top-0 bg-card text-muted-foreground">
-              <tr>
-                <th className="py-1 text-left font-normal">Mes</th>
-                <th className="py-1 text-right font-normal">Pesos</th>
-                <th className="py-1 text-right font-normal">Dólares</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paid.map((m) => (
-                <tr key={m.month} className="border-t">
-                  <td className="py-1 text-left">{monthLabel(m.month)}</td>
-                  <td className="py-1 text-right">{formatMoney(m.ars!, 'ARS')}</td>
-                  <td className="py-1 text-right text-muted-foreground">
-                    {m.usd === null ? '—' : formatMoney(m.usd, 'USD')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </div>
     </CardFrame>

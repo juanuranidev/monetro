@@ -441,7 +441,19 @@ function Results({ data }: { data: CashProjection }) {
   const lastMonth = data.months[data.months.length - 1]!.month;
   const perMonth = (end - start) / data.months.length;
   const goesNegative = Number(data.lowest.balance) < 0;
-  const series = data.days.map((d) => ({ date: d.date, balance: Number(d.balance) }));
+  const byDay = new Map<string, { label: string; amount: number }[]>();
+  for (const e of data.events) {
+    byDay.set(e.date, [...(byDay.get(e.date) ?? []), { label: e.label, amount: Number(e.amount) }]);
+  }
+  const series = data.days.map((d) => {
+    const events = byDay.get(d.date) ?? [];
+    return {
+      date: d.date,
+      balance: Number(d.balance),
+      events,
+      net: events.reduce((sum, e) => sum + e.amount, 0),
+    };
+  });
   const warnings = [
     data.salary.count === 0 &&
       Number(data.salary.used) === 0 &&
@@ -493,6 +505,9 @@ function Results({ data }: { data: CashProjection }) {
       <Card>
         <CardHeader>
           <CardTitle>Cuánta plata vas a tener</CardTitle>
+          <CardAction className="text-xs text-muted-foreground">
+            Cada punto es un día en que entra o sale plata
+          </CardAction>
         </CardHeader>
         <CardContent>
           <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
@@ -530,14 +545,41 @@ function Results({ data }: { data: CashProjection }) {
                       const date = payload?.[0]?.payload?.date as string | undefined;
                       return date ? dayLabel(date) : '';
                     }}
-                    formatter={(value) => (
-                      <span className="flex w-full justify-between gap-4">
-                        <span className="text-muted-foreground">Disponible</span>
-                        <span className="font-medium tabular-nums">
-                          {formatMoney(String(value), currency)}
-                        </span>
-                      </span>
-                    )}
+                    formatter={(value, _name, item) => {
+                      const events = (item.payload?.events ?? []) as {
+                        label: string;
+                        amount: number;
+                      }[];
+                      return (
+                        <div className="flex w-full flex-col gap-1">
+                          {events.map((e, i) => (
+                            <span key={i} className="flex justify-between gap-4">
+                              <span className="text-muted-foreground">{e.label}</span>
+                              <span
+                                className={cn(
+                                  'font-medium tabular-nums',
+                                  e.amount >= 0 ? 'text-positive' : 'text-negative',
+                                )}
+                              >
+                                {e.amount >= 0 ? '+' : '−'}
+                                {formatMoney(String(Math.abs(e.amount)), currency)}
+                              </span>
+                            </span>
+                          ))}
+                          <span
+                            className={cn(
+                              'flex justify-between gap-4',
+                              events.length > 0 && 'border-t border-border/60 pt-1',
+                            )}
+                          >
+                            <span className="text-muted-foreground">Disponible</span>
+                            <span className="font-medium tabular-nums">
+                              {formatMoney(String(value), currency)}
+                            </span>
+                          </span>
+                        </div>
+                      );
+                    }}
                   />
                 }
               />
@@ -547,11 +589,36 @@ function Results({ data }: { data: CashProjection }) {
                 stroke="var(--color-balance)"
                 strokeWidth={2}
                 fill="url(#fill-cash)"
-                dot={false}
+                dot={(p: {
+                  cx?: number;
+                  cy?: number;
+                  index?: number;
+                  payload?: { net: number; events: unknown[] };
+                }) =>
+                  p.payload && p.payload.events.length > 0 ? (
+                    <circle
+                      key={p.index}
+                      cx={p.cx}
+                      cy={p.cy}
+                      r={3.5}
+                      fill={p.payload.net >= 0 ? 'var(--positive)' : 'var(--negative)'}
+                      stroke="var(--card)"
+                      strokeWidth={1.5}
+                    />
+                  ) : (
+                    <g key={p.index} />
+                  )
+                }
+                activeDot={{ r: 5 }}
                 isAnimationActive={false}
               />
             </AreaChart>
           </ChartContainer>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Arranca con lo que tenés hoy en tus cuentas. Sube (punto verde) el día que cobrás y baja
+            (punto rosa) cuando vencen tus gastos fijos y la tarjeta; los otros gastos bajan el
+            último día de cada mes. Pasá el mouse por un punto para ver el detalle.
+          </p>
         </CardContent>
       </Card>
 
@@ -656,7 +723,9 @@ function MonthDetail({
     <Dialog open={!!month} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="first-letter:uppercase">{month && monthLabel(month.month)}</DialogTitle>
+          <DialogTitle className="first-letter:uppercase">
+            {month && monthLabel(month.month)}
+          </DialogTitle>
           <DialogDescription>
             Lo que entra y sale este mes y con cuánta plata cerrás.
           </DialogDescription>

@@ -67,6 +67,7 @@ export const DEFAULT_CATEGORIES = [
   { name: 'Mascotas', emoji: '🐕', icon: 'paw' },
   { name: 'Regalos', emoji: '🎁', icon: 'gift' },
   { name: 'Salario', emoji: '💵', icon: 'wallet' },
+  { name: 'Aguinaldo', emoji: '🎄', icon: 'coins' },
   { name: 'Otros ingresos', emoji: '💰', icon: 'coins' },
   { name: 'Tarjeta', emoji: '💳', icon: 'credit-card' },
   { name: 'Alquiler', emoji: '🏠', icon: 'home' },
